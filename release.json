@@ -1,37 +1,37 @@
 {
   "artwork_files": 90,
   "channel": "stable",
-  "distribution_inputs_sha256": "b776855052c001f4d6e93f6929d5e26af8643ed78301c0098cf7cca73ef7f0f8",
+  "distribution_inputs_sha256": "9d4e264b13c4b6bd139fb023d9f9471956f455afdf4b1aa1dc6a51e50d8c9697",
   "dlls": {
     "D3D.dll": {
-      "sha256": "a0718927c1c7118fbfd4f9199ae0b66cf8dd17d1791ba6d17605e18decd46720",
+      "sha256": "6a59335aab2e72037f295d5bcea0acc605ed01a7a9cdb147990732b2b07d7704",
       "size": 751104
     },
     "stta-re.dll": {
-      "sha256": "ed1769db42a9bfc1b20bcabcf0f83ebb9dd356b77dbe8bda45f706e7ebba0941",
+      "sha256": "1946bd10ebbfa2c74cfaa44b2b23f1786b1a6fbda6b6b97ab47196dd35d6c389",
       "size": 2593792
     }
   },
   "interactive_gameplay_tested": false,
   "manifest_entries": 109,
-  "manifest_sha256": "a88adb9998919798b6f504752007f0a91743524f7aaffd5371f5f9dc441981ed",
+  "manifest_sha256": "0be2a700c9aecaa5bc60c99d2e7d3d0c697639e3ce1041f319ff919c99eccc7d",
   "package": {
     "name": "Federation-War-v0.1.4.zip",
-    "sha256": "2a0daf064550b1ba32299422f4e1df1e6ae52557a15c566b2b05297c627e07ef",
-    "size": 5798537
+    "sha256": "6a8cf87da900dbdab872fc948444af7bcf71acf0f029bd52b29bf830b90e2515",
+    "size": 5800235
   },
   "package_entries": 110,
   "previous_public_version": "v0.1.3",
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
   "runtime_changed_since_previous_release": true,
-  "runtime_commit": "ca4b32dcb0d0f16cb68ca8d88eb52d88a69d5bb5",
+  "runtime_commit": "b8e30ac6f9180c47796c51e6169aa32d88dbe267",
   "schema": 1,
-  "source_inputs_sha256": "5b9d3e89c25c025581b55397d06f5f4089d51fced37808f3dea2062367784f92",
+  "source_inputs_sha256": "ca487c151cce6fae1781d950eb6a3cbd463e9fc2e53844b5b77a112ac011b35f",
   "symbols": {
     "name": "Federation-War-v0.1.4-symbols.zip",
-    "sha256": "778d72e7bc89a3c3f2b8867c0f4768a53cfa52510f800724f1ded29d5afbcdaf",
-    "size": 8298933
+    "sha256": "d3ccfd4a5fe0fbca85afc1ea9341baa7c133e0e0347e2cbfa65090a4e273f102",
+    "size": 8292518
   },
   "test_checks": {
     "ammo_capacity": 25,
@@ -41,6 +41,7 @@
     "crowd_neighbour": 413041,
     "crowd_pathfinding": 8606,
     "crowd_render": 4888,
+    "crowd_spawn": 122540,
     "equipment_frame": 66,
     "equipment_native_editor": 197,
     "equipment_native_ui": 926,
@@ -84,7 +85,8 @@
     "fw_crowd_neighbour_tests",
     "fw_crowd_render_tests",
     "fw_crowd_pathfinding_tests",
-    "fw_career_equipment_tests"
+    "fw_career_equipment_tests",
+    "fw_crowd_spawn_tests"
   ],
   "updater_validation": {
     "binary": {
@@ -102,6 +104,12 @@
   },
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_version": "0.3.1",
+  "user_reported_playtest": {
+    "mission": "C1M6 / Royalty I / Whiskey Outpost",
+    "outcome": "User reported completing the run without crash",
+    "runtime_commit": "b8e30ac6f9180c47796c51e6169aa32d88dbe267",
+    "verified_by_assistant": false
+  },
   "version": "v0.1.4",
-  "windows_runtime_test_programs": 35
+  "windows_runtime_test_programs": 36
 }

@@ -4,8 +4,8 @@ A battle stability update for **Starship Troopers: Terran Ascendancy**.
 
 ## New in this update
 
-- **More reliable large battles**, with fixes for crashes that could occur
-  during heavy fighting.
+- **More reliable large battles and nest spawning**, including improvements
+  for busy missions such as Whiskey Outpost.
 - **More reliable movement orders** when a route cannot be found.
 - **Power Armor access after promotion:** Majors and Colonels can equip the
   appropriate officer suits as the campaign progresses.

@@ -2,11 +2,19 @@
 
 Crowded-scene stability and equipment eligibility — 9 December 2026.
 
-This cumulative release uses runtime revision `ca4b32dcb0d0f16cb68ca8d88eb52d88a69d5bb5` for the
+This cumulative release uses runtime revision `b8e30ac6f9180c47796c51e6169aa32d88dbe267` for the
 **re-stta 0.3.1 rebuild**. The public game ZIP retains the exact bytes of its
 successful Windows build. The upstream version remains 0.3.1.
 
 ## Crowded-scene stability
+
+### Nest-spawn placement
+
+The placement of newly spawned bugs now copies only the vertical
+coordinate required by the native position calculation. This corrects
+an oversized local-vector transfer while retaining the same base
+selection, random draws, horizontal coordinates and collision query.
+Hive quotas, spawn timing and mission scripts keep their existing behavior.
 
 ### Render buffers and clipped geometry
 
@@ -144,8 +152,8 @@ for settings, installation and save compatibility.
 ## Validation
 
 Both DLLs built on Windows x86 under the existing `/W4 /WX` gate. All
-**35 native test programs passed** in the matching runtime workflow.
-The three crowd regressions execute extracted production code with controlled
+**36 native test programs passed** in the matching runtime workflow.
+The four crowd regressions execute extracted production code with controlled
 engine/resource endpoints:
 
 | Added test area | Passed checks |
@@ -153,6 +161,13 @@ engine/resource endpoints:
 | Native neighbour collection and packed output bounds | 413,041 |
 | Native render buffers, ownership and clipped index capacity | 4,888 |
 | Native path-search exhaustion, cleanup and retry | 8,606 |
+| Corrected native spawn position, random/collision contract and output bounds | 122,540 |
+
+The spawn suite exercises only the corrected production function. It
+covers the three native placement modes, terrain-query and fallback
+paths, exact vertical-coordinate bits, random-draw counts and output
+bounds, including repeated placement. These controlled checks do not
+simulate a full mission.
 
 The senior-officer suite passed **26,274 checks** on Windows x86.
 It executes the actual armor gate, native catalog collector and promotion
@@ -177,7 +192,7 @@ assignment, targeting, cancellation and consumption. Rendering tests include
 The complete test target list is recorded in `release.json`.
 
 The package retains **109 manifest entries**; the source bundle has
-**124 cumulative runtime inputs**. The English updater remains **3.0.0**
+**126 cumulative runtime inputs**. The English updater remains **3.0.0**
 with the same executable bytes and file policy. Its source suite has 17 tests;
 the publication workflow runs the real-package installation, preservation,
 rejection and rollback checks and reproduces the retained executable. Existing
@@ -185,19 +200,30 @@ public updater installations can install this game update directly.
 
 ### Limits of the evidence
 
-The user confirmed that the supplied logs were copied after relaunching the
-game. The log files are recreated at startup, so they do not preserve the
-earlier crash or connect it to one of these fixes. A logged exception is
-followed by normal activity; no crowd diagnostic or exact build identity is
-present. The files are private diagnostic inputs and are not distributed.
+The initial logs were copied after the game had been restarted. A later
+Royalty I report on the preceding private candidate described a freeze followed
+by manual termination; those logs did not contain the stalled thread's stack.
+Neither set of logs identifies the spawn-coordinate defect as the cause of
+that particular freeze. Private diagnostic inputs are not distributed.
 
-No interactive mission playthrough or particular graphics-driver outcome is
-claimed. The native **2,000-record unit pool remains a known limit** whose
-mandatory mission-actor callers need a broader recovery contract. The separate
-shared route-copy and command-pool boundaries are not certified as generally
-recoverable either. These local fixes do not promise unlimited hordes. Retain
-logs immediately after a failure, before relaunching the game, and record the
-installed runtime revision from `fw-update.json`.
+After installing this release's b8e30ac runtime, the user reported completing
+**Royalty I / Whiskey Outpost (C1M6) without a crash** and authorized stable
+publication. This is a user-reported completed run, separate from the automated
+Windows test results. The assistant did not independently observe or play the
+mission. `release.json` records that distinction in `user_reported_playtest`;
+its `interactive_gameplay_tested: false` field describes the automated build.
+
+The completed run supports release acceptance for the reported scenario; it
+does not establish coverage of every mission, configuration or graphics driver.
+The native **2,000-record unit pool remains a known limit** whose mandatory
+mission-actor callers need a broader recovery contract. The separate shared
+route-copy and command-pool boundaries are not certified as generally
+recoverable either. These local fixes do not promise unlimited hordes.
+
+Keep the three game logs immediately after a failure, before relaunching the
+game. For a freeze, capture the actual game process's memory dump while it is
+still unresponsive and before ending it. Record **INSTALLED BUILD** from the
+updater; the update ZIP also contains `fw-update.json` with the package identity.
 
 Field Endurance's medal rule remains reserved. Expanded saves require a
 compatible expanded runtime.
@@ -209,6 +235,12 @@ symbols, public updater and corresponding source as separate assets.
 `release.json` and `release-audit.json` identify the runtime package, DLLs and
 symbols by exact SHA-256 and size. `SHA256SUMS.txt` covers the final asset set.
 The source bundle includes the unchanged updater source and public build tools.
+
+The game ZIP and matching symbols retain the exact tested private-build
+bytes. Its embedded `README-CAREER.md` and `CROWD-STABILITY.md` preserve
+the candidate's build-time investigation notes, including the then-pending
+playtest and publication pause. The release acceptance recorded above and
+the public installation guide describe the subsequent stable publication.
 
 This release retains the v0.1.2 briefing-selection/ammunition changes and the
 v0.1.3 mission-shortcut correction. Each release has its own immutable source

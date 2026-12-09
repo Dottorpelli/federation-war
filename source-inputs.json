@@ -1,10 +1,10 @@
 {
   "files": [
     {
-      "git_blob": "5f1ab104277cd5db5355074fdfee5e75db8a6099",
+      "git_blob": "7b0dfac34868b82a95695daaa9f46cf3da9468fb",
       "path": "overlay/apply.py",
-      "sha256": "feec54e36dc81dac80ae2aaa6cca19c97dd74db0a737620d84525c47fee118de",
-      "size": 14726
+      "sha256": "00a7c2856c1687a73d0f4842fcd5437fa944a9dcaf4f51c5fcc4d6f0e8e5f80c",
+      "size": 14805
     },
     {
       "git_blob": "4d5d23dd897790cb163a53de08597bc559d2a17c",
@@ -41,6 +41,12 @@
       "path": "overlay/apply_crowd_render_tests.py",
       "sha256": "ec6e0272f3ce72ade3cf41ce1714000c83c30a06e21af49ccd2f7de3f7a92fc0",
       "size": 5978
+    },
+    {
+      "git_blob": "7814666911506386bf6c34c11fd08f32a1f7b967",
+      "path": "overlay/apply_crowd_spawn.py",
+      "sha256": "7b372e2c76de9a52f071d2c602489372230e787a12dad7f820e72f8d71228ded",
+      "size": 3179
     },
     {
       "git_blob": "fa247cdf3cf85f511ed508ed40b460be3c14728d",
@@ -577,6 +583,12 @@
       "size": 31764
     },
     {
+      "git_blob": "573d2c78aa5d0ede1626e81ef956de2573d2d511",
+      "path": "overlay/test_crowd_spawn.cpp",
+      "sha256": "a1949e65a4ec7fb4c88ad16eb428aa021440f3dec4e55f1b7f134c7daed4d838",
+      "size": 10167
+    },
+    {
       "git_blob": "7a071b39c21ed430d9c17f1777195d0998bc9655",
       "path": "overlay/test_equipment_campaign.cpp",
       "sha256": "ea398fb49f13816707eda5959830b2872c7aa2cb5889c7578671ab0eee9da535",
@@ -745,8 +757,8 @@
       "size": 10908
     }
   ],
-  "runtime_commit": "ca4b32dcb0d0f16cb68ca8d88eb52d88a69d5bb5",
-  "runtime_source_tree": "5c4cf242bf594c763d2711fe3930e6edaf559a4d",
+  "runtime_commit": "b8e30ac6f9180c47796c51e6169aa32d88dbe267",
+  "runtime_source_tree": "2843f563093d7355a8686b91df4b78b1b6f73bfe",
   "schema": 1,
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_notices": {

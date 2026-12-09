@@ -20,9 +20,9 @@ soldiers for longer battles and follow their careers through the campaign.
   new rank and medal artwork.
 - **Optional visual improvements** and configurable nest pressure.
 
-Version **v0.1.4** improves stability during crowded battles and difficult
-movement orders, and restores appropriate Power Armor access for Majors and
-Colonels. It includes the earlier fixes for **S / Stop** and the briefing
+Version **v0.1.4** improves stability during crowded battles, nest spawning
+and difficult movement orders, and restores appropriate Power Armor access
+for Majors and Colonels. It includes the earlier fixes for **S / Stop** and the briefing
 selection that keeps your chosen soldier selected while you assign equipment.
 See [what changed](RELEASE_NOTES.md).
 

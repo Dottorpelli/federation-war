@@ -26,6 +26,7 @@ from apply_crowd_neighbour_tests import apply_crowd_neighbour_tests
 from apply_crowd_render_tests import apply_crowd_render_tests
 from apply_crowd_pathfinding import apply_crowd_pathfinding
 from apply_career_equipment import apply_career_equipment
+from apply_crowd_spawn import apply_crowd_spawn
 root=Path(sys.argv[1]).resolve()
 here=Path(__file__).resolve().parent
 pin="86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
@@ -265,6 +266,7 @@ apply_platoon_ui(root,change)
 apply_platoon_debrief(root,change)
 apply_crowd_stability(root,change)
 apply_crowd_pathfinding(root,change)
+apply_crowd_spawn(root,change)
 apply_crowd_neighbour_tests(root,change)
 apply_crowd_render_tests(root,change)
 apply_equipment_core(root,change)

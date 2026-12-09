@@ -80,6 +80,11 @@ and cleanup when the finite path-search pool runs out. These are controlled
 regressions for specific failure paths, not a guarantee of unlimited unit
 counts or proof that every crowded mission and graphics driver is covered.
 
+The spawn-position regression executes the corrected production function
+with controlled random and collision endpoints. It checks base selection,
+vertical-coordinate bits, output bounds and repeated placement across the
+three native modes. It does not execute the old defective function.
+
 The senior-officer equipment regression executes the actual native armor gate.
 It checks the two newly reachable officer families against the existing top
 lieutenant family while preserving campaign class unlocks and native selection
@@ -92,7 +97,7 @@ require a player's own game installation.
 ## Source and release identity
 
 `source-inputs.json` binds the exported cumulative overlay to runtime revision
-`ca4b32dcb0d0f16cb68ca8d88eb52d88a69d5bb5`. `release.json` records the hashes of
+`b8e30ac6f9180c47796c51e6169aa32d88dbe267`. `release.json` records the hashes of
 the tested package, its DLLs and the matching symbols archive. A rebuilt DLL can differ in bytes
 because of compiler, SDK and linker details; do not relabel a new build as the
 previously tested binary package.
