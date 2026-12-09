@@ -1,0 +1,139 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <cstring>
+
+namespace fw031::equipment {
+
+inline constexpr int weapon_count = 2;
+inline constexpr int device_count = 4;
+inline constexpr int loadout_count = weapon_count + device_count;
+inline constexpr int legacy_device_count = 2;
+inline constexpr int extra_device_count = device_count - legacy_device_count;
+inline constexpr int legacy_allocation_size = 0xbc;
+inline constexpr int consumed_offset = 0xc4;
+inline constexpr int allocation_size = 0xc8;
+inline constexpr int empty_device = -1;
+inline constexpr int catalog_count = 214;
+inline constexpr int catalog_stride = 0x9c;
+inline constexpr int catalog_flags_offset = 0x94;
+inline constexpr int save_version = 1;
+
+inline constexpr std::array<int, device_count> device_offsets{{0x90, 0x94, 0xbc, 0xc0}};
+inline constexpr std::array<int, loadout_count> loadout_offsets{{0x88, 0x8c, 0x90, 0x94, 0xbc, 0xc0}};
+
+static_assert(sizeof(std::uint32_t) == 4 && sizeof(std::int32_t) == 4);
+static_assert(loadout_count == 6 && device_count == 4);
+static_assert(device_offsets[2] == legacy_allocation_size);
+static_assert(device_offsets[3] + 4 == consumed_offset);
+static_assert(consumed_offset + 4 == allocation_size);
+
+constexpr bool valid_device_index(int index) noexcept {
+    return index >= 0 && index < device_count;
+}
+constexpr bool valid_loadout_index(int index) noexcept {
+    return index >= 0 && index < loadout_count;
+}
+constexpr int device_offset(int index) noexcept {
+    return valid_device_index(index) ? device_offsets[static_cast<std::size_t>(index)] : -1;
+}
+constexpr int loadout_offset(int index) noexcept {
+    return valid_loadout_index(index) ? loadout_offsets[static_cast<std::size_t>(index)] : -1;
+}
+constexpr bool valid_type_id(int value) noexcept {
+    return value == empty_device || (value >= 0 && value < catalog_count);
+}
+
+// Soldier offsets are byte offsets, independent of host alignment or pointer size.
+// +0x98..+0xb4 are native medals and +0xb8 is the existing career word.
+inline std::uint32_t read_word(const void* soldier, int offset) noexcept {
+    std::uint32_t value = 0;
+    if (soldier && offset >= 0 && offset <= allocation_size - 4)
+        std::memcpy(&value, static_cast<const std::uint8_t*>(soldier) + offset, 4);
+    return value;
+}
+inline bool write_word(void* soldier, int offset, std::uint32_t value) noexcept {
+    if (!soldier || offset < 0 || offset > allocation_size - 4) return false;
+    std::memcpy(static_cast<std::uint8_t*>(soldier) + offset, &value, 4);
+    return true;
+}
+inline int read_loadout(const void* soldier, int index) noexcept {
+    if (!soldier || !valid_loadout_index(index)) return empty_device;
+    std::int32_t value = empty_device;
+    std::memcpy(&value, static_cast<const std::uint8_t*>(soldier) + loadout_offset(index), 4);
+    return value;
+}
+inline bool write_loadout(void* soldier, int index, int value) noexcept {
+    if (!soldier || !valid_loadout_index(index) || !valid_type_id(value)) return false;
+    const auto word = static_cast<std::int32_t>(value);
+    std::memcpy(static_cast<std::uint8_t*>(soldier) + loadout_offset(index), &word, 4);
+    return true;
+}
+inline int read_device(const void* soldier, int index) noexcept {
+    return valid_device_index(index) ? read_loadout(soldier, index + weapon_count) : empty_device;
+}
+inline bool write_device(void* soldier, int index, int value) noexcept {
+    return valid_device_index(index) && write_loadout(soldier, index + weapon_count, value);
+}
+inline int first_free_device(const void* soldier) noexcept {
+    if (!soldier) return -1;
+    for (int i = 0; i < device_count; ++i)
+        if (read_device(soldier, i) == empty_device) return i;
+    return -1;
+}
+inline int find_loadout(const void* soldier, int value) noexcept {
+    if (!soldier) return -1;
+    for (int i = 0; i < loadout_count; ++i)
+        if (read_loadout(soldier, i) == value) return i;
+    return -1;
+}
+
+// Keep native flags 0x80/0x100 for the original two devices. The new devices
+// use an appended word, so no unrelated native flag gains another meaning.
+constexpr int usage_offset(int index) noexcept {
+    return valid_device_index(index) ? (index < legacy_device_count ? 0x44 : consumed_offset) : -1;
+}
+constexpr std::uint32_t usage_mask(int index) noexcept {
+    return !valid_device_index(index) ? 0u
+           : index < legacy_device_count ? 0x80u << index
+           : 1u << (index - legacy_device_count);
+}
+inline bool device_used(const void* soldier, int index) noexcept {
+    return soldier && valid_device_index(index) &&
+           (read_word(soldier, usage_offset(index)) & usage_mask(index)) != 0;
+}
+inline bool set_device_used(void* soldier, int index, bool used) noexcept {
+    if (!soldier || !valid_device_index(index)) return false;
+    const int offset = usage_offset(index);
+    const std::uint32_t mask = usage_mask(index);
+    const std::uint32_t old = read_word(soldier, offset);
+    return write_word(soldier, offset, used ? old | mask : old & ~mask);
+}
+inline void clear_device_usage(void* soldier) noexcept {
+    if (!soldier) return;
+    write_word(soldier, 0x44, read_word(soldier, 0x44) & ~0x180u);
+    write_word(soldier, consumed_offset, 0);
+}
+inline void initialize_extra(void* soldier) noexcept {
+    if (!soldier) return;
+    for (int i = legacy_device_count; i < device_count; ++i)
+        write_device(soldier, i, empty_device);
+    write_word(soldier, consumed_offset, 0);
+}
+inline void clear_loadout(void* soldier) noexcept {
+    if (!soldier) return;
+    for (int i = 0; i < loadout_count; ++i) write_loadout(soldier, i, empty_device);
+    clear_device_usage(soldier);
+}
+
+inline bool valid_catalog_device(int value, const void* catalog) noexcept {
+    if (value == empty_device) return true;
+    if (!catalog || value < 0 || value >= catalog_count) return false;
+    std::uint32_t flags = 0;
+    std::memcpy(&flags, static_cast<const std::uint8_t*>(catalog) +
+               value * catalog_stride + catalog_flags_offset, 4);
+    return (flags & 0x20u) != 0;
+}
+
+} // namespace fw031::equipment

@@ -1,0 +1,140 @@
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// This is the explicitly reviewed legacy payload surface, not a directory
+// wildcard. New content needs a deliberate updater policy change before it
+// can become part of the stable channel. Release metadata and source archives
+// are separate downloads and never belong in the installed game payload.
+var stablePayloadModes = func() map[string]string {
+	modes := map[string]string{
+		"stta-re.dll":                   "replace",
+		"d3d.dll":                       "replace",
+		"federationwar/progression.ini": "replace",
+		"federationwar/ranks.ini":       "replace",
+		"federationwar/medals.ini":      "preserve",
+		"federationwar/ui.ini":          "preserve",
+		"federationwar/enemies.ini":     "preserve",
+		"federationwar/visuals.ini":     "preserve",
+		"briefing-layout.md":            "replace",
+		"crowd-stability.md":            "replace",
+		"equipment-expansion.md":        "replace",
+		"hud-detail.md":                 "replace",
+		"mission-hive-audit.md":         "replace",
+		"platoon-expansion.md":          "replace",
+		"re-stta-license.txt":           "replace",
+		"re-stta-notice.txt":            "replace",
+		"readme-career.md":              "replace",
+		"sha256.txt":                    "replace",
+		"visual-upgrade.md":             "replace",
+	}
+	medals := []string{
+		"00_SealOfReturn", "01_FlintNeedle", "02_WatchOrbit", "03_CopperBreach",
+		"04_BlackMeridian", "05_BughouseI", "06_KlendathuService",
+		"07_AssaultQualified", "08_FieldEndurance", "09_SectionLeader",
+	}
+	for _, medal := range medals {
+		for _, suffix := range []string{"_hd.png", "_hd.ppm", "_hd_l.ppm"} {
+			modes["federationwar/medals/"+strings.ToLower(medal)+suffix] = "replace"
+		}
+	}
+	for grade := 0; grade < 15; grade++ {
+		for _, suffix := range []string{".png", ".ppm", "_hd.png", "_l.ppm"} {
+			modes[fmt.Sprintf("federationwar/ranks/grade%02d_v5%s", grade, suffix)] = "replace"
+		}
+	}
+	return modes
+}()
+
+func validateStablePayloadPath(path, mode string) error {
+	if err := safePath(path); err != nil {
+		return err
+	}
+	expected, ok := stablePayloadModes[strings.ToLower(path)]
+	if !ok {
+		return fmt.Errorf("File is outside the stable legacy payload: %s", path)
+	}
+	if mode != expected {
+		return fmt.Errorf("Invalid install mode for %s: expected %s", path, expected)
+	}
+	return nil
+}
+
+// Required files are identified by their installed roles. This checks an
+// existing legacy installation, not ownership or authenticity of game data.
+// The updater never supplies the original EXE, original renderer or missions.
+func existingInstallation(root string) error {
+	if strings.TrimSpace(root) == "" {
+		return fmt.Errorf("Select an existing re-stta 0.3.1 game folder")
+	}
+	info, err := os.Lstat(root)
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("Game folder does not exist or is not a directory: %s", root)
+	}
+	if err = checkReparse(root); err != nil {
+		return err
+	}
+	for _, rel := range []string{
+		"StarshipTroopers.exe", "stta-re.dll", "D3D.dll", "units/st_db_attr.txt",
+	} {
+		if err = requiredInstalledFile(root, rel); err != nil {
+			return err
+		}
+	}
+	// The native renderer supports its generated image and its original DLL
+	// forwarding mode. Require usable source data for at least one of them.
+	if requiredInstalledFile(root, "D3D_orig.dll") != nil &&
+		requiredInstalledFile(root, "stta-d3d-image.bin") != nil {
+		return fmt.Errorf("This folder lacks a usable D3D_orig.dll or stta-d3d-image.bin; install re-stta 0.3.1 first")
+	}
+	missionPath, err := installedPath(root, "missions")
+	if err != nil {
+		return err
+	}
+	info, err = os.Lstat(missionPath)
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("Existing game missions directory is missing")
+	}
+	dir, err := os.Open(missionPath)
+	if err != nil {
+		return fmt.Errorf("Cannot read the existing missions directory: %w", err)
+	}
+	_, readErr := dir.Readdirnames(1)
+	closeErr := dir.Close()
+	if readErr == io.EOF {
+		return fmt.Errorf("The existing missions directory is empty")
+	}
+	if readErr != nil {
+		return fmt.Errorf("Cannot read the existing missions directory: %w", readErr)
+	}
+	return closeErr
+}
+
+func installedPath(root, rel string) (string, error) {
+	p := root
+	for _, component := range strings.Split(rel, "/") {
+		p = filepath.Join(p, component)
+		if err := checkReparse(p); err != nil {
+			return "", err
+		}
+	}
+	return p, nil
+}
+
+func requiredInstalledFile(root, rel string) error {
+	p, err := installedPath(root, rel)
+	if err != nil {
+		return err
+	}
+	info, err := os.Lstat(p)
+	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+		return fmt.Errorf("Required installed game file is missing, empty or not a regular file: %s", rel)
+	}
+	return nil
+}

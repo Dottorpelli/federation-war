@@ -1,0 +1,46 @@
+#pragma once
+#include <array>
+
+namespace fw031 {
+// Match build-rank-art.py. Logical badge dimensions preserve the accepted
+// portrait proportions; its source cell follows the physical HUD pixel size.
+constexpr int rank_atlas_size=512;
+struct RankTile { int size,x,y; };
+constexpr RankTile rank_physical_tile(int pixels) {
+    if(pixels<10||pixels>48) return {0,0,0};
+    const int index=pixels-10;
+    // At least eight empty pixels isolate every cell from its neighbours.
+    return {pixels,(index%8)*64+(64-pixels)/2,(index/8)*64+(64-pixels)/2};
+}
+inline constexpr std::array<RankTile,6> rank_tiles{{
+    rank_physical_tile(10),rank_physical_tile(12),rank_physical_tile(16),
+    rank_physical_tile(18),rank_physical_tile(20),rank_physical_tile(24)
+}};
+constexpr RankTile rank_tile(int size) {
+    for(const auto& t:rank_tiles) if(t.size==size) return t;
+    return {0,0,0};
+}
+constexpr RankTile rank_sample_tile(int logical_size,int scale_percent) {
+    if(rank_tile(logical_size).size==0) return {0,0,0};
+    const int percent=scale_percent<100?100:scale_percent>200?200:scale_percent;
+    return rank_physical_tile((logical_size*percent+99)/100);
+}
+constexpr int rank_size_for_portrait(int preferred,int width,int height) {
+    if(preferred<=0 || width<14 || height<14) return 0;
+    const int shorter=width<height?width:height;
+    const int room=shorter-4;
+    // Measure both axes in the same native UI coordinates. Scaling the whole
+    // HUD therefore preserves the badge/portrait proportion and two-pixel inset.
+    const int fraction=static_cast<int>(static_cast<long long>(shorter)*38/100);
+    int size=0;
+    for(const auto& t:rank_tiles)
+        if(t.size<=preferred && t.size<=room && t.size<=fraction) size=t.size;
+    // An unusually small portrait uses the existing native-picture fallback;
+    // the caller still draws its rank when no custom tile fits these limits.
+    return size;
+}
+struct RankPosition { float x,y; };
+constexpr RankPosition rank_top_right(float left,float top,int width,int size) {
+    return {left+static_cast<float>(width-size-2),top+2.f};
+}
+}

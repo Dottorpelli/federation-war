@@ -1,0 +1,84 @@
+{
+  "artwork_files": 90,
+  "channel": "stable",
+  "distribution_inputs_sha256": "778853fec01d70a67510505e6b53fbe83372a0df11cbf43374318260cc4fe194",
+  "dlls": {
+    "D3D.dll": {
+      "sha256": "b854e7784a5700482348019ee8f9e3750ed132cce3060fd18e976443c102b05c",
+      "size": 751616
+    },
+    "stta-re.dll": {
+      "sha256": "9c3cfbbe0c5f14a9d6f844a65c8829742a89ba3210282de54c7db74b5288a817",
+      "size": 2593280
+    }
+  },
+  "interactive_gameplay_tested": false,
+  "manifest_entries": 109,
+  "manifest_sha256": "b8971c4a939798c9758d824f4d719c864ecf3677a9379dbaabffd917c96cee34",
+  "package": {
+    "name": "Federation-War-v0.1.0.zip",
+    "sha256": "698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346",
+    "size": 5793389
+  },
+  "package_entries": 110,
+  "public_repository": "https://github.com/Dottorpelli/federation-war",
+  "public_runtime_bytes_unchanged": true,
+  "runtime_commit": "de726a18d1116cc018129ae25178f0bac73b7eae",
+  "schema": 1,
+  "source_inputs_sha256": "2ea9517f5e6e11133a5de0c07db448fd178d9ea997ce2aa14b14da992d7f02ba",
+  "test_checks": {
+    "equipment_frame": 66,
+    "equipment_native_editor": 197,
+    "equipment_native_ui": 926,
+    "equipment_ui": 93,
+    "platoon_label_render": 930,
+    "platoon_ui": 154422
+  },
+  "test_programs": [
+    "re_tests",
+    "fw_career_tests",
+    "fw_hud_scale_tests",
+    "fw_hive_pressure_tests",
+    "fw_visual_texture_tests",
+    "fw_visual_geometry_tests",
+    "fw_visual_terrain_tests",
+    "fw_hud_detail_tests",
+    "fw_hud_text_tests",
+    "fw_hud_text_gdi_tests",
+    "fw_platoon_core_tests",
+    "fw_platoon_save_tests",
+    "fw_platoon_native_tests",
+    "fw_platoon_campaign_tests",
+    "fw_platoon_formation_tests",
+    "fw_platoon_ui_tests",
+    "fw_platoon_ui_render_tests",
+    "fw_platoon_debrief_tests",
+    "fw_platoon_native_debrief_tests",
+    "fw_equipment_core_tests",
+    "fw_equipment_save_tests",
+    "fw_equipment_runtime_tests",
+    "fw_equipment_campaign_tests",
+    "fw_equipment_ui_tests",
+    "fw_equipment_frame_tests",
+    "fw_equipment_native_ui_tests",
+    "fw_equipment_native_editor_tests"
+  ],
+  "updater_validation": {
+    "binary": {
+      "name": "FW-Updater.exe",
+      "sha256": "d2e8d3042462ecf1cb9c9ead3be0647eb5211cd70af37aff87205707814bb035",
+      "size": 7370240
+    },
+    "deterministic_crossbuild": true,
+    "go_version": "1.27.5",
+    "interactive_gui_tested": false,
+    "live_public_channel_tested": false,
+    "platform": "Windows x86 GUI",
+    "version": "3.0.0",
+    "windows_test_cases": 17
+  },
+  "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
+  "upstream_version": "0.3.1",
+  "version": "v0.1.0",
+  "windows_runtime_test_programs": 27
+}

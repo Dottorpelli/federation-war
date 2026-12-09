@@ -1,0 +1,162 @@
+{
+  "files": [
+    {
+      "path": ".gitattributes",
+      "sha256": "5d42a9ec63844f450c993a61c4cecedb307174e033550a6ecaa5c2f3c4e2fae7",
+      "size": 77
+    },
+    {
+      "path": ".github/workflows/stable-release.yml",
+      "sha256": "fa832d5ccb71143c203459911d709ea2aa05974c5ab1397e7efcbc8a4448eac3",
+      "size": 3626
+    },
+    {
+      "path": "ARTWORK.md",
+      "sha256": "432675841587760f6e5349d4cd7c0d571c75b4bd3d3d60c44b74c6a389a56525",
+      "size": 3179
+    },
+    {
+      "path": "BUILDING.md",
+      "sha256": "ba1c5d36e3e3afb23c36e10520430ac7a22643be3b71cee9bb45b2c4e7ca7229",
+      "size": 3718
+    },
+    {
+      "path": "GO-LICENSE.txt",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+      "size": 1453
+    },
+    {
+      "path": "GO-PATENTS.txt",
+      "sha256": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+      "size": 1303
+    },
+    {
+      "path": "INSTALL.md",
+      "sha256": "ba87cf4c636a88d3cc509cf080fdf65c787fc64076fd3a6fd40447df879ea2b7",
+      "size": 6093
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "size": 11358
+    },
+    {
+      "path": "MAINTAINING.md",
+      "sha256": "d9e20610456f10d8c88b12259de285eab1cbdc5751afe4b227ab854a864c41d0",
+      "size": 3879
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "4874b8256c601fff088c3b5a765a659ef235c65fe7e03bf3d0fab881ad56498f",
+      "size": 1778
+    },
+    {
+      "path": "README.md",
+      "sha256": "9cf3f2bbf20d4b370e33d9270a5deafd3ed508c6c6a951b773a415abefb4e7bb",
+      "size": 6504
+    },
+    {
+      "path": "RELEASE_NOTES.md",
+      "sha256": "b5daf1a7a8f2af5b6dbf46625fd5e9cbf8730ca973ddec2a82454717db665404",
+      "size": 4673
+    },
+    {
+      "path": "SOURCE.md",
+      "sha256": "4082b2c1156426813bb959e9a18662cda6bfe32bee07ee34e7e0327799256a10",
+      "size": 4248
+    },
+    {
+      "path": "tools/build_runtime.py",
+      "sha256": "548fb37a97684efc099c2c4e4c6725270f10b0e16cc8e313cb0bfaae103ae7e7",
+      "size": 7565
+    },
+    {
+      "path": "tools/publish_release.py",
+      "sha256": "d399b54d1801add0c0144333342844b03a5cc53c141fc313f8f5a67fece443e2",
+      "size": 40555
+    },
+    {
+      "path": "tools/test_publish_release.py",
+      "sha256": "65453a99d6dd227bf1fe19d9f24ff0a0a96fc97d8249f0a662b2fdde5f6603d4",
+      "size": 29923
+    },
+    {
+      "path": "updater/PROVENANCE.md",
+      "sha256": "16369f3d931dccb4cb49c5460167fe453ff6f14db18dc7f658bdf3c709df81af",
+      "size": 1575
+    },
+    {
+      "path": "updater/README.md",
+      "sha256": "afce17075436efc9bd9dabbc5a1e2095fcb28611add78a5cc897fdba879166cb",
+      "size": 8174
+    },
+    {
+      "path": "updater/go.mod",
+      "sha256": "c717575a9a2a4023a7e46e2813b4b7c23b105d5a7bf5fd1bea4d531f0fda9ce6",
+      "size": 26
+    },
+    {
+      "path": "updater/gui_windows.go",
+      "sha256": "5de28e05cc5298744e307e9c9758c153233209e0c91812af4cbbd94a9056c1dd",
+      "size": 26579
+    },
+    {
+      "path": "updater/launch.go",
+      "sha256": "61b89b23f038a918000c899b3096de4ad6de3e8e53f530eed24d3ddbae6b6591",
+      "size": 621
+    },
+    {
+      "path": "updater/launch_test.go",
+      "sha256": "c6e667d8f3240267f201e6568d1b6e63705ac714ac0eefe078c0e6ac463ef1d8",
+      "size": 1184
+    },
+    {
+      "path": "updater/main.go",
+      "sha256": "b01678992d789e8a449052bcb7b10a8401b4d1d5dedf3d8f1d5f87cdd5b8e9fe",
+      "size": 15861
+    },
+    {
+      "path": "updater/main_test.go",
+      "sha256": "d35ceaa5771167418cb0815d13e2a0393e442818689d0223d3fb4afa4d30a5b3",
+      "size": 8763
+    },
+    {
+      "path": "updater/platform_other.go",
+      "sha256": "b3e8f92ba65609fc3f4a2183dff759f8ac018191a97f4d48be3ce01af944f8a0",
+      "size": 638
+    },
+    {
+      "path": "updater/platform_windows.go",
+      "sha256": "7fa4aeda0f59d402ad8aacf7e04815a4530c761cdeeebdb66380f1236bbce469",
+      "size": 1499
+    },
+    {
+      "path": "updater/platform_windows_test.go",
+      "sha256": "ff81817f34ef4074f8bae3cd696c05c1fe48574e073971e6a43d1251a8e829e7",
+      "size": 889
+    },
+    {
+      "path": "updater/policy.go",
+      "sha256": "4fa9b4762989e180e2cdc2b5a67bb9750772055080afbd10d76f9b4e059404d0",
+      "size": 4723
+    },
+    {
+      "path": "updater/policy_test.go",
+      "sha256": "11a410fac4f57e7b448d2e21a9f9a7945cf1be65d7189db76de7f26facd39a7e",
+      "size": 6060
+    },
+    {
+      "path": "updater/releases.go",
+      "sha256": "40bd8d4b456c17d75f390017a398b3b8175e0a6f8925cb53e8d1fc2684fb6b2a",
+      "size": 9477
+    },
+    {
+      "path": "updater/releases_test.go",
+      "sha256": "0fe569c39f7b3ee6cc0cd28e3db54bcb089d39be74c07c6cad0d9f29e351e7c5",
+      "size": 10479
+    }
+  ],
+  "schema": 1,
+  "scope": "Public updater, documentation and build/release tooling; separate from runtime inputs",
+  "version": "v0.1.0"
+}

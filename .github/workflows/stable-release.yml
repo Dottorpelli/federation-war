@@ -1,0 +1,94 @@
+name: Publish a reviewed stable release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Prepared draft release tag, for example v0.1.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-stable-release
+  cancel-in-progress: false
+
+jobs:
+  validate-and-publish:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      FW_VERSION: ${{ inputs.version }}
+      GOOS: windows
+      GOARCH: '386'
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+    steps:
+      - name: Check out the prepared release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Fetch and verify the draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python tools/publish_release.py download-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory candidate --source-root .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $descriptor = Get-Content candidate/fw-stable.json -Raw | ConvertFrom-Json
+          $package = (Resolve-Path (Join-Path candidate $descriptor.package.name)).Path
+          "FW_PUBLIC_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Test release preparation and publication constraints
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tools -p 'test_publish_release.py' -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Compile the matching source and run all native regressions
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/build_runtime.py --work build-release-validation
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Validate the candidate through the shipped updater policy
+        working-directory: updater
+        shell: pwsh
+        run: |
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 -v ./... | Tee-Object -FilePath ../updater-windows-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Reproduce the separate English updater
+        working-directory: updater
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ../review-updater | Out-Null
+          $linkFlags = '-H=windowsgui -s -w -X main.publicRepository=' + $env:GITHUB_REPOSITORY
+          go build -trimpath -buildvcs=false -ldflags $linkFlags -o ../review-updater/FW-Updater.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Publish the verified draft as the latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python tools/publish_release.py publish-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory candidate --source-root . --expected-updater review-updater/FW-Updater.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Retain the validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stable-release-validation-${{ inputs.version }}
+          path: |
+            build-release-validation/build-validation.json
+            updater-windows-tests.log
+          if-no-files-found: warn

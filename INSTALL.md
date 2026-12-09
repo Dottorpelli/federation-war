@@ -1,0 +1,122 @@
+# Install Federation War
+
+## Requirements
+
+- Your own installed copy of **Starship Troopers: Terran Ascendancy**.
+- A working **re-stta 0.3.1 rebuild** installation. Its upstream target is the
+  English game with the Nvidia patch. Use the upstream installer appropriate to
+  your game installation before installing this mod.
+- The game and launcher closed while their files are updated.
+
+The mod supplies Windows x86 DLLs. The public updater is intended for current
+Windows installations; support for older Windows versions has not been
+established by this release. The mod does not supply the retail executable,
+`D3D_orig.dll`, `stta-d3d-image.bin`, a launcher or the game's data archives.
+
+## Recommended: public updater
+
+1. Download `FW-Updater.exe` from the
+   [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest).
+2. Use **BROWSE…** to select the folder containing your existing re-stta game installation.
+3. Select **01 CHECK FOR UPDATES**. For the initial release, the proposed mod version is
+   **v0.1.0**, with runtime revision **de726a1**.
+4. Review the file changes and choose **02 INSTALL UPDATE**. The updater validates the
+   downloaded package and creates a backup of files it replaces.
+5. Use **03 LAUNCH STTA** or your existing re-stta launcher to start the game.
+
+The public updater needs no GitHub login, personal access token or private
+repository access. It installs versioned public release packages. Use this
+updater for the public stable channel; an earlier private development updater
+may follow a different feed.
+
+## Settings and files
+
+| Path | Update policy |
+| --- | --- |
+| `stta-re.dll`, `D3D.dll` | Replace together, after backup. |
+| `FederationWar/ranks.ini` | Replace after backup to deliver the release's career balance. |
+| `FederationWar/progression.ini` | Replace after backup to deliver the release's mission-XP setting. |
+| `FederationWar/medals.ini` | Keep an existing file; install the default if absent. |
+| `FederationWar/ui.ini` | Keep an existing file; install the default if absent. |
+| `FederationWar/enemies.ini` | Keep an existing file; install the default if absent. |
+| `FederationWar/visuals.ini` | Keep an existing file; install the default if absent. |
+| Rank/medal artwork and release documentation | Replace with the matching release files. |
+
+Campaign saves, `sessione`, `portraits`, `launcher.ini`, original executables,
+original renderer files and existing unrelated game assets are outside the
+update payload. The updater does not execute programs or scripts from the game
+package.
+
+Useful settings, applied after restarting the game:
+
+- `FederationWar/ui.ini`: `[HUD] ScalePercent=100`, `150`, `200` or `0` for
+  automatic sizing. The delivered default is `150`; small windows are capped to
+  retain sufficient logical UI space. `Detail=0` restores the original sampling
+  treatment while retaining the selected scale.
+- `FederationWar/visuals.ini`: `[Visuals] Enabled=0` selects the Classic visual
+  presentation.
+- `FederationWar/enemies.ini`: `[Enemies] HivePressure=0` restores native/current
+  nest parameters on the next fresh mission load. Re-enter the mission from its
+  briefing when comparing this setting.
+
+## Manual installation
+
+1. Download `Federation-War-v0.1.0.zip` from the same release page. Its expected
+   SHA-256 is:
+
+   ```text
+   698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346
+   ```
+
+   Windows PowerShell can check it with:
+
+   ```powershell
+   Get-FileHash .\Federation-War-v0.1.0.zip -Algorithm SHA256
+   ```
+
+2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and
+   campaign saves before copying anything.
+3. Extract the package into a temporary directory. Copy both DLLs and the
+   release's artwork/documentation to the game directory.
+4. Apply the INI policy in the table above: keep existing `medals.ini`, `ui.ini`,
+   `enemies.ini` and `visuals.ini`; replace `ranks.ini` and `progression.ini`
+   only after retaining their backups. File Explorer's blanket overwrite option
+   does not implement these preservation rules for you.
+5. Launch through the existing re-stta launcher.
+
+Use the matched pair of DLLs from one package. The ZIP is a cumulative update,
+so earlier Federation War releases do not need to be installed in sequence.
+
+## Saves and rollback
+
+The runtime creates a `.pre-platoon28.bak` checkpoint before overwriting an old
+platoon save, and a `.pre-equipment4.bak` checkpoint before overwriting an older
+equipment save. These are compatibility checkpoints made by the game runtime;
+they are separate from the updater's file backup.
+
+For a rollback, close the game and restore a matched pair of earlier DLLs and
+their corresponding mod files. Use **ROLLBACK** for files replaced by a completed
+update, or **RECOVER** if an installation was interrupted. **OPEN BACKUPS** opens
+the backup location. To return to an earlier save format, also restore the matching
+earlier campaign save/checkpoint. Keep a separate copy of the current expanded
+save before doing so.
+
+## First launch and troubleshooting
+
+In preparation, assign and replace an item in each of the four device slots.
+Check that the normal and gold frames cover the entire row, the four squad
+labels read 1–4, and the map/Xenograph remains clear of the deployment header.
+Enter a mission and verify that squad labels remain beside their rows.
+
+If the updater rejects a folder, select the actual existing re-stta installation
+and check that the upstream game starts before retrying. Do not copy original
+renderer files from another installation to bypass this check.
+
+If a later package reports a file outside the supported stable payload, download
+the latest `FW-Updater.exe` from that release and retry. The updater's explicit
+file policy must be updated before a release can add new installation paths or
+change configuration preservation rules.
+
+After a game crash, save `stta-re.log`, `stta-d3d.log` and `btlog.log` before
+restarting. Include the mod version, mission, enemy/HUD/visual settings and steps
+to reproduce the issue in a report.

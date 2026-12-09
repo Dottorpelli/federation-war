@@ -1,0 +1,37 @@
+re-stta
+Copyright 2026 Michael Malura (https://malura.de)
+
+This product includes software developed by Michael Malura.
+If you use or redistribute this code, keep this notice and credit Michael Malura.
+
+Starship Troopers: Terran Ascendancy, its game data and its trademarks belong to their
+respective owners and are not covered by this license.
+
+Federation War v0.1.0
+
+Federation War is an independent modification maintained by Dottorpelli.
+The distributed stta-re.dll and D3D.dll contain cumulative Federation War
+modifications to re-stta 0.3.1, upstream commit
+86b09fb9666b5cdabc0cf05d503260a80d25c5e6.
+The modified runtime revision is de726a18d1116cc018129ae25178f0bac73b7eae.
+
+Federation War's owner-authored mod source, standalone updater source and
+project documentation are distributed under the Apache License, Version 2.0.
+The standalone updater is a separate project component; its provenance is
+recorded in updater/PROVENANCE.md. Its license is chosen by this project and
+is not inferred from re-stta's license.
+
+Retain this notice and the original re-stta attribution when redistributing
+the software. Source preparation marks every modified upstream source file
+and retains its existing notices.
+
+Artwork is supplied under the separate scope described in ARTWORK.md. This
+notice grants no rights in original game assets or third-party trademarks.
+No original game files, fonts, save data or private repository history are
+included in the public source snapshot.
+
+FW-Updater.exe includes the Go runtime and standard library.
+Copyright 2009 The Go Authors.
+Those components retain their BSD-style terms in GO-LICENSE.txt, with the
+Go project's additional patent grant retained in GO-PATENTS.txt. The project
+Apache-2.0 license does not replace those component terms.
