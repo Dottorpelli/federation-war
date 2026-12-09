@@ -29,7 +29,7 @@ jobs:
       - name: Check out the prepared release tag
         uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ inputs.version }}
+          ref: 97e2c163705dda9dbde7dc397a8371a7226e26f8
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -38,6 +38,34 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
+      - name: Bind the first reviewed draft to its immutable source tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          @'
+          import os
+          import sys
+          sys.path.insert(0, "tools")
+          from publish_release import GitHubAPI, public_repository, find_release, require_draft, tag_commit, check
+          version = os.environ["FW_VERSION"]
+          repository = os.environ["GITHUB_REPOSITORY"]
+          commit = "97e2c163705dda9dbde7dc397a8371a7226e26f8"
+          check(version == "v0.1.0" and repository == "Dottorpelli/federation-war", "This one-time promotion is only for the reviewed initial public release")
+          api = GitHubAPI(os.environ["GH_TOKEN"])
+          base = public_repository(api, repository)
+          draft = find_release(api, base, version)
+          check(draft is not None, "The reviewed initial draft is missing")
+          require_draft(draft, version)
+          check(draft["target_commitish"] == commit, "Draft target differs from the reviewed public source")
+          current = tag_commit(api, base, version)
+          check(current is None or current == commit, "Existing tag points elsewhere; refusing to move it")
+          if current is None:
+              api.json("POST", base + "/git/refs", {"ref": "refs/tags/" + version, "sha": commit})
+          check(tag_commit(api, base, version) == commit, "The version tag did not resolve to the reviewed source")
+          print("Initial stable tag verified; proceeding with all standard publication gates")
+          '@ | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Fetch and verify the draft assets
         env:
           GH_TOKEN: ${{ github.token }}
