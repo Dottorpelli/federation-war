@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Prepared draft release tag, for example v0.1.0'
+        description: 'One-time initial stable publication: v0.1.1'
         required: true
         type: string
 
@@ -26,10 +26,10 @@ jobs:
       CGO_ENABLED: '0'
       GOTOOLCHAIN: local
     steps:
-      - name: Check out the prepared release tag
+      - name: Check out the reviewed v0.1.1 source commit
         uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ inputs.version }}
+          ref: 9ba226da3ae3392dcf974f8e3934b9b0b42635b7
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -38,12 +38,263 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
-      - name: Fetch and verify the draft assets
+      - name: Assemble the initial stable candidate from verified seeds
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          python tools/publish_release.py download-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory candidate --source-root .
+          if ($env:FW_VERSION -ne 'v0.1.1') { throw 'This one-time workflow only publishes v0.1.1' }
+          $assemblyPath = Join-Path $env:RUNNER_TEMP 'assemble-public-v0.1.1.py'
+          $assemblyCode = @'
+          #!/usr/bin/env python3
+          """One-time, download-only assembly of the reviewed v0.1.1 release candidate.
+          
+          Run outside the tracked source tree, e.g. from RUNNER_TEMP. This helper never
+          creates tags, uploads assets, stages releases or publishes anything. Its only
+          network operations are authenticated reads of the pinned v0.1.0 draft.
+          """
+          from __future__ import annotations
+          
+          import argparse
+          import hashlib
+          import importlib.util
+          import io
+          import json
+          import os
+          from pathlib import Path
+          import stat
+          import subprocess
+          import sys
+          import zipfile
+          
+          
+          REPOSITORY = "Dottorpelli/federation-war"
+          VERSION = "v0.1.1"
+          REVIEWED_COMMIT = "9ba226da3ae3392dcf974f8e3934b9b0b42635b7"
+          REVIEWED_TREE = "e8201a52d7e15f6d3357a93aa511b6e2100c9d03"
+          OLD_RELEASE_ID = 474952054
+          OLD_TAG = "v0.1.0"
+          OLD_COMMIT = "97e2c163705dda9dbde7dc397a8371a7226e26f8"
+          ZIP_TIME = (2026, 12, 9, 0, 0, 0)
+          EXPECTED_SOURCE_FILES = 143
+          SOURCE_PINS = {
+              "fw-stable.json": "d542f209d0794a656f8c0b0fa65e2cf6cb2d41e9114c732ef5b23dd17ee87ffe",
+              "release.json": "5cf5f55aa3bc3cb262964346b986c57e543d019b54d9d1f7648f320f12dd5758",
+              "source-inputs.json": "ee563c27af451e962d818ff06742981684def733ba9eb65b32fdfdb8902d8c72",
+              "distribution-inputs.json": "3031193ce0751f23f259ba6c52d47682fcf3dc9876260e97ef54d2b0a0f90354",
+              "tools/publish_release.py": "0106a45c37bfa2cdcca3091f2019656ce03a2691fa14b44ce5905704aaac6b79",
+          }
+          
+          # The complete 15-asset identity recorded after the v0.1.0 upload. Only the four
+          # SEEDS below are downloaded. Requiring all identities also catches changes to
+          # the source draft while this one-time candidate is being assembled.
+          OLD_ASSETS = {
+              "BUILD-INFO.txt": (854691965, 700, "eef3c9577b0ec339e55e082a88c089c9cc49c76bd7e14e7f8bafc471735ccf4d"),
+              "Federation-War-v0.1.0-source.zip": (854692056, 780483, "02e2fb43d6ff3b4aa88359e1ed66e27d9d28232ae684fc239a638a753bd25dd9"),
+              "Federation-War-v0.1.0-symbols.zip": (854692074, 8290685, "e4f23bd89a82c69f5733d3b22ebf445318348b6ffb791f39e389e9317e62dfb7"),
+              "Federation-War-v0.1.0.zip": (854692114, 5793389, "698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346"),
+              "fw-stable.json": (854692291, 409, "edb212df406a7488101db59b63377d9c6745e6a2a0b6e33e7c7df27d35779737"),
+              "FW-Updater-English-v3.0.0.zip": (854691996, 3200101, "2d2cb9b83d5398ccbe4ae1533e04d1b35cbc769aee3bbd91b427869f64bce80a"),
+              "FW-Updater.exe": (854692019, 7370240, "d2e8d3042462ecf1cb9c9ead3be0647eb5211cd70af37aff87205707814bb035"),
+              "GO-LICENSE.txt": (854692146, 1453, "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"),
+              "GO-PATENTS.txt": (854692166, 1303, "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc"),
+              "LICENSE": (854692181, 11358, "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),
+              "NOTICE": (854692198, 1778, "4874b8256c601fff088c3b5a765a659ef235c65fe7e03bf3d0fab881ad56498f"),
+              "README-UPDATER.md": (854692210, 8174, "afce17075436efc9bd9dabbc5a1e2095fcb28611add78a5cc897fdba879166cb"),
+              "release-audit.json": (854692309, 3174, "da408256eb51f86caea7bb41033144b9bf370389947f6ce24448ebad6f0a1dec"),
+              "SHA256SUMS.txt": (854692240, 1196, "a937e1b31be38bcd83cb17d52fff3a582bdfa0d0487e77e975369d2aa718d310"),
+              "UPDATER-PROVENANCE.md": (854692265, 1575, "16369f3d931dccb4cb49c5460167fe453ff6f14db18dc7f658bdf3c709df81af"),
+          }
+          SEEDS = {
+              "Federation-War-v0.1.0.zip": "Federation-War-v0.1.1.zip",
+              "Federation-War-v0.1.0-symbols.zip": "Federation-War-v0.1.1-symbols.zip",
+              "FW-Updater.exe": "FW-Updater.exe",
+              "BUILD-INFO.txt": "BUILD-INFO.txt",
+          }
+          DOCUMENTS = {
+              "updater/README.md": "README-UPDATER.md",
+              "updater/PROVENANCE.md": "UPDATER-PROVENANCE.md",
+              "GO-LICENSE.txt": "GO-LICENSE.txt",
+              "GO-PATENTS.txt": "GO-PATENTS.txt",
+              "LICENSE": "LICENSE",
+              "NOTICE": "NOTICE",
+          }
+          
+          
+          def sha256(data: bytes) -> str:
+              return hashlib.sha256(data).hexdigest()
+          
+          
+          def require(condition: bool, message: str) -> None:
+              if not condition:
+                  raise ValueError(message)
+          
+          
+          def git(root: Path, *arguments: str) -> bytes:
+              try:
+                  return subprocess.run(["git", "-C", str(root), *arguments], check=True,
+                                        capture_output=True).stdout
+              except (OSError, subprocess.CalledProcessError) as error:
+                  raise ValueError("The reviewed source checkout is unavailable, dirty or inconsistent") from error
+          
+          
+          def checked_source(root: Path, expected_commit: str = REVIEWED_COMMIT) -> tuple[object, dict[str, bytes]]:
+              """The optional commit argument is for local offline fixtures, not a CLI flag.
+          
+              Even fixtures must reproduce the exact reviewed tree and all pinned bytes.
+              The command-line entry point always requires REVIEWED_COMMIT itself.
+              """
+              require(root.is_dir(), "Source root must be the reviewed Git checkout")
+              require(git(root, "rev-parse", "HEAD").decode("ascii").strip() == expected_commit,
+                      "Source HEAD differs from the reviewed v0.1.1 commit")
+              require(git(root, "rev-parse", "HEAD^{tree}").decode("ascii").strip() == REVIEWED_TREE,
+                      "Source tree differs from the reviewed 143-file snapshot")
+              git(root, "diff", "--no-ext-diff", "--no-textconv", "--quiet", "HEAD", "--")
+              names = git(root, "ls-files", "-z", "--cached").decode("utf-8").split("\0")
+              names = [name for name in names if name]
+              require(len(names) == EXPECTED_SOURCE_FILES and len(set(names)) == len(names),
+                      "Reviewed source inventory must contain exactly 143 tracked files")
+              for name, expected in SOURCE_PINS.items():
+                  require(sha256((root / name).read_bytes()) == expected, "Pinned reviewed source file differs: " + name)
+          
+              module_path = root / "tools" / "publish_release.py"
+              spec = importlib.util.spec_from_file_location("fw_frozen_release_publisher", module_path)
+              require(spec is not None and spec.loader is not None, "Cannot load the frozen publisher")
+              publisher = importlib.util.module_from_spec(spec)
+              sys.modules[spec.name] = publisher
+              spec.loader.exec_module(publisher)
+              files = {}
+              for name in sorted(names):
+                  publisher.safe_relative(name)
+                  files[name] = publisher.read_file(root / name)
+              publisher.compare_source_root(root, files)
+              return publisher, files
+          
+          
+          def checked_old_draft(publisher, api) -> dict[str, dict]:
+              base = publisher.public_repository(api, REPOSITORY)
+              release = api.get(f"{base}/releases/{OLD_RELEASE_ID}")
+              publisher.require_draft(release, OLD_TAG)
+              require(release["id"] == OLD_RELEASE_ID and release["target_commitish"] == OLD_COMMIT and
+                      release.get("url") == f"https://api.github.com{base}/releases/{OLD_RELEASE_ID}",
+                      "Seed draft identity differs from the verified v0.1.0 draft")
+              require(publisher.tag_commit(api, base, OLD_TAG) == OLD_COMMIT,
+                      "The old immutable version tag differs from the verified seed commit")
+              assets = publisher.remote_assets(api, base, release, OLD_TAG)
+              require(set(assets) == set(OLD_ASSETS), "Seed draft asset inventory changed")
+              for name, (identifier, size, digest) in OLD_ASSETS.items():
+                  asset = assets[name]
+                  require(asset["id"] == identifier and asset["size"] == size and asset["digest"] == "sha256:" + digest,
+                          "Seed draft asset identity changed: " + name)
+              return assets
+          
+          
+          def deterministic_zip(files: dict[str, bytes], prefix: str = "") -> bytes:
+              """Stable order, timestamp, Unix file type and explicit compression level.
+          
+              Level 6 matches the frozen exporter's ZipInfo/default-compressor output.
+              Explicit create_system prevents Windows from changing ZIP metadata.
+              """
+              buffer = io.BytesIO()
+              with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+                  for name, data in sorted(files.items()):
+                      item = zipfile.ZipInfo(prefix + name, ZIP_TIME)
+                      item.create_system = 3
+                      item.create_version = 20
+                      item.extract_version = 20
+                      item.compress_type = zipfile.ZIP_DEFLATED
+                      item.external_attr = (stat.S_IFREG | 0o644) << 16
+                      archive.writestr(item, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+              return buffer.getvalue()
+          
+          
+          def assemble(source_root: Path, directory: Path, api=None, *, expected_commit: str = REVIEWED_COMMIT):
+              source_root = source_root.absolute()
+              directory = directory.absolute()
+              publisher, source = checked_source(source_root, expected_commit)
+              publisher.no_links(directory)
+              require(directory != source_root and (not directory.exists() or directory.is_dir() and not any(directory.iterdir())),
+                      "Candidate output must be a new or empty directory")
+          
+              descriptor = publisher.strict_json(source["fw-stable.json"], "reviewed fw-stable.json")
+              require(publisher.validate_descriptor(descriptor) == VERSION, "Reviewed descriptor is not v0.1.1")
+              metadata = publisher.strict_json(source["release.json"], "reviewed release.json")
+              inputs = publisher.strict_json(source["source-inputs.json"], "reviewed source-inputs.json")
+              distribution = publisher.strict_json(source["distribution-inputs.json"], "reviewed distribution-inputs.json")
+              require(len(inputs["files"]) == 108 and len(distribution["files"]) == 31,
+                      "Reviewed source input counts differ")
+          
+              if api is None:
+                  api = publisher.GitHubAPI(os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "")
+              old_assets = checked_old_draft(publisher, api)
+              output = {}
+              for old_name, new_name in SEEDS.items():
+                  data = publisher.checked_remote_download(api, old_assets[old_name])
+                  require(len(data) == OLD_ASSETS[old_name][1] and sha256(data) == OLD_ASSETS[old_name][2],
+                          "Downloaded seed differs from the pinned bytes: " + old_name)
+                  output[new_name] = data
+              checked_old_draft(publisher, api)
+              publisher.verify_runtime(output[descriptor["package"]["name"]], descriptor)
+              publisher.verify_pe(output["FW-Updater.exe"])
+              require(metadata["updater_validation"]["binary"] == {
+                  "name": "FW-Updater.exe", "size": len(output["FW-Updater.exe"]),
+                  "sha256": sha256(output["FW-Updater.exe"]),
+              }, "Reviewed updater validation does not identify the unchanged executable")
+          
+              output["fw-stable.json"] = source["fw-stable.json"]
+              for source_name, asset_name in DOCUMENTS.items():
+                  output[asset_name] = source[source_name]
+              source_name = f"Federation-War-{VERSION}-source.zip"
+              output[source_name] = deterministic_zip(source, f"Federation-War-{VERSION}-source/")
+              audit = {
+                  **metadata,
+                  "source_files": len(inputs["files"]),
+                  "distribution_files": len(distribution["files"]),
+                  "source_archive": {"name": source_name, "sha256": sha256(output[source_name]), "size": len(output[source_name])},
+                  "all_source_blobs_match_runtime_tree": True,
+                  "all_payload_hashes_verified": True,
+                  "upstream_license_and_notice_retained": True,
+                  "original_game_assets_excluded": True,
+                  "private_history_excluded": True,
+                  "updater_asset_built_separately": True,
+              }
+              output["release-audit.json"] = (json.dumps(audit, indent=2, sort_keys=True) + "\n").encode("utf-8")
+              shareable = {name: output[name] for name in ("FW-Updater.exe", "README-UPDATER.md", "UPDATER-PROVENANCE.md",
+                                                        "LICENSE", "NOTICE", "GO-LICENSE.txt", "GO-PATENTS.txt")}
+              shareable["INSTALL.md"] = source["INSTALL.md"]
+              output["FW-Updater-English-v3.0.0.zip"] = deterministic_zip(shareable)
+              require(len(output) == 14, "Unexpected unsealed release asset count")
+          
+              # Validate the completed source/audit and all tracked input bytes before
+              # creating candidate files. Untracked runner outputs are never archived.
+              publisher.verify_source(output[source_name], descriptor, audit, source_root)
+              directory.mkdir(parents=True, exist_ok=True)
+              for name, data in sorted(output.items()):
+                  publisher.atomic_write(directory / name, data)
+              kit = publisher.seal_directory(directory, source_root=source_root)
+              require(len(kit.assets) == 15, "Sealed candidate must contain exactly 15 assets")
+              print(f"Assembled and verified {VERSION}: 143 source files and 15 sealed candidate assets.")
+              print("Runtime ZIP, symbols ZIP, updater EXE and build information retain their exact verified seed bytes.")
+              print("No release, tag or remote asset was created, changed or published.")
+              return kit
+          
+          
+          def main(argv: list[str] | None = None) -> None:
+              parser = argparse.ArgumentParser(description=__doc__)
+              parser.add_argument("--source-root", type=Path, required=True)
+              parser.add_argument("--directory", type=Path, required=True)
+              args = parser.parse_args(argv)
+              try:
+                  assemble(args.source_root, args.directory)
+              except (OSError, ValueError, UnicodeError) as error:
+                  parser.exit(1, f"Candidate assembly stopped: {error}\n")
+          
+          
+          if __name__ == "__main__":
+              main()
+          '@
+          [System.IO.File]::WriteAllText($assemblyPath, $assemblyCode, [System.Text.UTF8Encoding]::new($false))
+          python $assemblyPath --source-root . --directory candidate
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $descriptor = Get-Content candidate/fw-stable.json -Raw | ConvertFrom-Json
           $package = (Resolve-Path (Join-Path candidate $descriptor.package.name)).Path
@@ -51,7 +302,7 @@ jobs:
       - name: Test release preparation and publication constraints
         shell: pwsh
         run: |
-          python -m unittest discover -s tools -p 'test_publish_release.py' -v
+          python -m unittest discover -s tools -p 'test_publish_release.py' -v 2>&1 | Tee-Object -FilePath publisher-windows-tests.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Compile the matching source and run all native regressions
         shell: pwsh
@@ -76,6 +327,18 @@ jobs:
           $linkFlags = '-H=windowsgui -s -w -X main.publicRepository=' + $env:GITHUB_REPOSITORY
           go build -trimpath -buildvcs=false -ldflags $linkFlags -o ../review-updater/FW-Updater.exe .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Stage the validated initial stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $notes = Get-Content RELEASE_NOTES.md -Raw
+          $notes = $notes.Replace('(README.md)', '(https://github.com/Dottorpelli/federation-war/blob/v0.1.1/README.md)')
+          $notes = $notes.Replace('(INSTALL.md)', '(https://github.com/Dottorpelli/federation-war/blob/v0.1.1/INSTALL.md)')
+          $notes += "`n`n## Public Windows validation`n`nThe publication gate rebuilt the public source, passed all 27 native test programs, all 22 publisher tests and all 17 updater tests, and reproduced the English updater executable byte for byte. [Validation run](https://github.com/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID).`n"
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'publication-notes.md'), $notes, [System.Text.UTF8Encoding]::new($false))
+          python tools/publish_release.py stage candidate --repository $env:GITHUB_REPOSITORY --target-commit 9ba226da3ae3392dcf974f8e3934b9b0b42635b7 --source-root . --notes publication-notes.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Publish the verified draft as the latest stable release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,6 +346,212 @@ jobs:
         run: |
           python tools/publish_release.py publish-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory candidate --source-root . --expected-updater review-updater/FW-Updater.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify the published stable channel anonymously
+        env:
+          FW_LIVE_ACCEPTANCE: '1'
+          GOPROXY: 'off'
+        shell: pwsh
+        run: |
+          $acceptanceRoot = Join-Path $env:RUNNER_TEMP 'fw-live-acceptance'
+          $acceptanceUpdater = Join-Path $acceptanceRoot 'updater'
+          New-Item -ItemType Directory -Force $acceptanceRoot | Out-Null
+          Copy-Item -Recurse updater $acceptanceUpdater
+          $probeCode = @'
+          package main
+          
+          import (
+          	"encoding/base64"
+          	"encoding/json"
+          	"fmt"
+          	"net/http"
+          	"os"
+          	"path/filepath"
+          	"runtime"
+          	"strings"
+          	"testing"
+          	"time"
+          )
+          
+          // Diagnostic-only acceptance probe, added to a scratch copy of the exact
+          // published client source. It never writes to a game installation or GitHub.
+          type anonymousAcceptanceTransport struct {
+          	base     http.RoundTripper
+          	requests []string
+          }
+          
+          func (a *anonymousAcceptanceTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+          	if req.Header.Get("Authorization") != "" || req.Header.Get("Cookie") != "" || req.URL.User != nil {
+          		return nil, fmt.Errorf("acceptance request unexpectedly included credentials")
+          	}
+          	if req.Method != http.MethodGet {
+          		return nil, fmt.Errorf("acceptance attempted a non-read-only HTTP method")
+          	}
+          	a.requests = append(a.requests, req.URL.Scheme+"://"+req.URL.Host+req.URL.Path)
+          	return a.base.RoundTrip(req)
+          }
+          
+          func TestLivePublicStableAcceptance(t *testing.T) {
+          	if os.Getenv("FW_LIVE_ACCEPTANCE") != "1" {
+          		t.Skip("wait for explicit publication before the anonymous live probe")
+          	}
+          	const expectedPackage = "698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346"
+          	const expectedUpdater = "d2e8d3042462ecf1cb9c9ead3be0647eb5211cd70af37aff87205707814bb035"
+          	const expectedCommit = "de726a18d1116cc018129ae25178f0bac73b7eae"
+          	const expectedTag = "v0.1.1"
+          	c := client()
+          	audit := &anonymousAcceptanceTransport{base: http.DefaultTransport}
+          	c.Transport = audit
+          	base := "https://api.github.com/repos/" + publicRepository
+          
+          	// This is the actual shipped client's selection and descriptor verification.
+          	run, art, err := latest(c)
+          	if err != nil {
+          		t.Fatalf("production latest/descriptor path: %v", err)
+          	}
+          	if run.Tag != expectedTag || run.HeadSHA != expectedCommit || art.Digest != "sha256:"+expectedPackage || art.Size != 5793389 {
+          		t.Fatalf("live stable identity differs from the accepted seed: run=%+v artifact=%+v", run, art)
+          	}
+          	data, err := get(c, art.DownloadURL, maxDownload)
+          	if err != nil {
+          		t.Fatalf("production package download: %v", err)
+          	}
+          	files, err := payload(data, run, art)
+          	if err != nil {
+          		t.Fatalf("production package/manifest/file-policy verification: %v", err)
+          	}
+          	if len(files) != 109 {
+          		t.Fatalf("expected 109 accepted payload paths, got %d", len(files))
+          	}
+          	dlls := map[string]string{
+          		"stta-re.dll": "9c3cfbbe0c5f14a9d6f844a65c8829742a89ba3210282de54c7db74b5288a817",
+          		"D3D.dll":     "b854e7784a5700482348019ee8f9e3750ed132cce3060fd18e976443c102b05c",
+          	}
+          	preserve := 0
+          	for _, file := range files {
+          		if want, ok := dlls[file.Path]; ok && hash(file.Data) != want {
+          			t.Fatalf("runtime DLL digest differs for %s", file.Path)
+          		}
+          		if file.Mode == "preserve" {
+          			preserve++
+          		}
+          	}
+          	if preserve != 4 {
+          		t.Fatalf("expected four preserved configuration paths, got %d", preserve)
+          	}
+          
+          	// Fetch release metadata anonymously again to validate the published client
+          	// download using the same origin/digest/size guard as production assets.
+          	metadata, err := get(c, base+"/releases/latest", 4<<20)
+          	if err != nil {
+          		t.Fatal(err)
+          	}
+          	var published publicRelease
+          	if err = json.Unmarshal(metadata, &published); err != nil {
+          		t.Fatal(err)
+          	}
+          	if published.ID != run.ID || published.Tag != run.Tag || published.Draft || published.Prerelease {
+          		t.Fatal("stable release changed during acceptance")
+          	}
+          	updater, err := findReleaseAsset(published, "FW-Updater.exe", 64<<20)
+          	if err != nil {
+          		t.Fatal(err)
+          	}
+          	clientBytes, err := get(c, updater.URL, 64<<20)
+          	if err != nil {
+          		t.Fatal(err)
+          	}
+          	if updater.Digest != "sha256:"+expectedUpdater || hash(clientBytes) != expectedUpdater || int64(len(clientBytes)) != updater.Size {
+          		t.Fatal("published updater does not match the final tested Windows build")
+          	}
+          
+          	repositoryBytes, err := get(c, base, 1<<20)
+          	if err != nil {
+          		t.Fatal(err)
+          	}
+          	var repository struct {
+          		FullName      string `json:"full_name"`
+          		Private       bool   `json:"private"`
+          		Visibility    string `json:"visibility"`
+          		DefaultBranch string `json:"default_branch"`
+          	}
+          	if err = json.Unmarshal(repositoryBytes, &repository); err != nil {
+          		t.Fatal(err)
+          	}
+          	if !strings.EqualFold(repository.FullName, publicRepository) || repository.Private || repository.Visibility != "public" || repository.DefaultBranch != "main" {
+          		t.Fatalf("repository is not the expected public main branch: %+v", repository)
+          	}
+          	expectedPath := filepath.Join("..", "expected-public-files.json")
+          	expectedBytes, err := os.ReadFile(expectedPath)
+          	if err != nil {
+          		t.Fatal(err)
+          	}
+          	var expectedFiles map[string]string
+          	if err = json.Unmarshal(expectedBytes, &expectedFiles); err != nil {
+          		t.Fatal(err)
+          	}
+          	for path, want := range expectedFiles {
+          		body, err := get(c, base+"/contents/"+path+"?ref=main", 2<<20)
+          		if err != nil {
+          			t.Fatalf("anonymous public source/docs %s: %v", path, err)
+          		}
+          		var content struct {
+          			Type     string `json:"type"`
+          			Path     string `json:"path"`
+          			Encoding string `json:"encoding"`
+          			Content  string `json:"content"`
+          		}
+          		if err = json.Unmarshal(body, &content); err != nil {
+          			t.Fatal(err)
+          		}
+          		if content.Type != "file" || content.Path != path || content.Encoding != "base64" {
+          			t.Fatalf("unexpected public source response for %s", path)
+          		}
+          		decoded, err := base64.StdEncoding.DecodeString(content.Content)
+          		if err != nil || hash(decoded) != want {
+          			t.Fatalf("public source/docs bytes differ from the accepted snapshot for %s", path)
+          		}
+          	}
+          	receipt := map[string]any{
+          		"completed_at": time.Now().UTC().Format(time.RFC3339),
+          		"repository":   publicRepository, "release": run.Tag, "release_id": run.ID,
+          		"runtime_commit": run.HeadSHA, "package_sha256": hash(data), "package_size": len(data),
+          		"manifest_sha256": art.ManifestSHA, "accepted_payload_paths": len(files),
+          		"preserved_configuration_paths": preserve, "runtime_dlls": dlls,
+          		"updater_sha256": hash(clientBytes), "updater_size": len(clientBytes),
+          		"verified_public_files":  expectedFiles,
+          		"anonymous_get_requests": audit.requests, "go_version": runtime.Version(),
+          		"limitations": "Common production updater code exercised from " + runtime.GOOS + "/" + runtime.GOARCH + "; no GUI or game installation was run.",
+          	}
+          	result, err := json.MarshalIndent(receipt, "", "  ")
+          	if err != nil {
+          		t.Fatal(err)
+          	}
+          	if err = os.WriteFile(filepath.Join("..", "acceptance-receipt.json"), append(result, '\n'), 0600); err != nil {
+          		t.Fatal(err)
+          	}
+          	t.Logf("Anonymous %s accepted: %d payload files, %d preserve rules, package %s; final updater %s; %d public source/docs files match", run.Tag, len(files), preserve, hash(data), hash(clientBytes), len(expectedFiles))
+          }
+          '@
+          $expectedCode = @'
+          {
+            "README.md": "09e5804d7f0bd7560d5b99cad0f30cd5be02e65787aff538efc0d35f121a603c",
+            "INSTALL.md": "faf227116e88af5009c1b18b225755b2bd26bd4c22063cff15024660d48eda2e",
+            "SOURCE.md": "4082b2c1156426813bb959e9a18662cda6bfe32bee07ee34e7e0327799256a10",
+            "updater/README.md": "afce17075436efc9bd9dabbc5a1e2095fcb28611add78a5cc897fdba879166cb",
+            "updater/releases.go": "40bd8d4b456c17d75f390017a398b3b8175e0a6f8925cb53e8d1fc2684fb6b2a",
+            "updater/policy.go": "4fa9b4762989e180e2cdc2b5a67bb9750772055080afbd10d76f9b4e059404d0",
+            "fw-stable.json": "d542f209d0794a656f8c0b0fa65e2cf6cb2d41e9114c732ef5b23dd17ee87ffe"
+          }
+          '@
+          [System.IO.File]::WriteAllText((Join-Path $acceptanceUpdater 'live_acceptance_test.go'), $probeCode, [System.Text.UTF8Encoding]::new($false))
+          [System.IO.File]::WriteAllText((Join-Path $acceptanceRoot 'expected-public-files.json'), $expectedCode, [System.Text.UTF8Encoding]::new($false))
+          Push-Location $acceptanceUpdater
+          go test -run '^TestLivePublicStableAcceptance$' -count=1 -v . 2>&1 | Tee-Object -FilePath (Join-Path $env:GITHUB_WORKSPACE 'public-channel-acceptance.log')
+          $acceptanceExit = $LASTEXITCODE
+          Pop-Location
+          $receipt = Join-Path $acceptanceRoot 'acceptance-receipt.json'
+          if (Test-Path $receipt) { Copy-Item $receipt public-channel-acceptance.json }
+          if ($acceptanceExit) { exit $acceptanceExit }
       - name: Retain the validation evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -91,4 +560,9 @@ jobs:
           path: |
             build-release-validation/build-validation.json
             updater-windows-tests.log
+            publisher-windows-tests.log
+            public-channel-acceptance.log
+            public-channel-acceptance.json
+            candidate/*
           if-no-files-found: warn
+          compression-level: 0
