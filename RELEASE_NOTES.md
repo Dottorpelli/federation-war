@@ -1,103 +1,125 @@
-# Federation War v0.1.1
+# Federation War v0.1.2
 
-Initial public stable distribution — 9 December 2026.
+Briefing selection and carried ammunition — 9 December 2026.
 
-This release publishes the cumulative runtime revision
-`de726a18d1116cc018129ae25178f0bac73b7eae` for the **re-stta 0.3.1 rebuild**.
-The downloadable game package is byte-for-byte identical to the already tested
-runtime package; only its public filename is new. The mod's `v0.1.1` version
-does not change the required upstream version.
+This cumulative release uses runtime revision
+`8775dee553b7f828281a6903c6d5f602e13dd182` for the **re-stta 0.3.1 rebuild**.
+It includes all earlier Federation War changes. The public package retains the
+exact bytes of the matching tested Windows artifact; the upstream version
+remains 0.3.1.
 
-## Release preparation correction
+## Briefing selection
 
-The v0.1.0 candidate remained an **unpublished draft** after the Windows
-publication gate found that Python normalized backslashes in archive member
-names used by the publisher and its test fixtures. It was never promoted to
-the public stable channel.
+Normal interface refreshes now retain the selected soldier. Previously, a
+button's state-clearing message could be interpreted as a fresh click on its
+portrait, returning selection to the lieutenant. The handler now responds to
+the native activation message. Explicit portrait clicks and equipment changes
+continue through their original native paths.
 
-v0.1.1 checks the original ZIP member names before platform normalization and
-uses archive fixtures with literal filename bytes. This correction concerns
-the maintainer publication tools and their regression coverage. The cumulative
-game package and `FW-Updater.exe` remain byte-for-byte unchanged. The earlier
-v0.1.0 source tag is retained without moving it; v0.1.1 identifies the corrected
-public source snapshot and release metadata.
+## More carried ammunition
 
-## Latest fixes
+Finite Terran weapons receive **30% more carried magazine capacity**, starting
+from their native allowance. The result is rounded to the nearest whole
+magazine, with half-magazine ties rounded upward:
 
-- **Squad labels:** 1, 2, 3 and 4 are placed in their own plates in briefing and
-  mission views. The text path converts from native widget coordinates to the
-  rendering view, including nonzero origins and HUD scaling.
-- **Four-device frames:** both the normal equipment frame and its gold selection
-  highlight surround all four device slots. The native end caps and stock
-  column are retained.
-- **Equipment assignment:** cloned controls inherit the native drag category and
-  accepted-category mask. Native hit testing, dropping, assignment and item
-  replacement have been exercised for all four visible control centers,
-  including the two original controls after relocation.
-- **Briefing space:** reserve, tactical map and Xenograph panels fit above the
-  four-row deployment panel. The deployment count, title and Auto Select
-  control have their own space. Map markers follow the resized map; Xenograph
-  image and text capacity are preserved.
-- **Equipment clipping:** the soldier preview is proportionally reframed above
-  the loadout, quantity labels have a safe inset, and the reset control remains
-  inside its panel.
+| Native allowance | New allowance |
+| ---: | ---: |
+| 1 magazine | 1 magazine |
+| 2 magazines | 3 magazines |
+| 4 magazines | 5 magazines |
+| 5 magazines | 7 magazines |
+| 8 magazines | 10 magazines |
+| 10 magazines | 13 magazines |
 
-## Cumulative features
+The rounded result means the percentage change for an individual weapon can
+differ from exactly 30%. The original armor and combat-harness rules select the
+starting allowance; their existing benefits and restrictions remain. Twin-gun
+suits and weapons sharing an ammunition family keep their native accounting.
 
-Four squads grow through the campaign to 24 ordinary troopers plus four
-specialists. Four device slots accompany the two native weapon slots, with
-expanded campaign supplies and compatible load/save metadata. Configurable
-careers, fifteen visible grades, extra medal rules and authored rank/medal
-artwork are included.
+Deployment, ammunition HUD denominators and supply deficits use the same
+capacity query. Rounds per magazine, damage, firing speed, reload behavior and
+the cost of each native supply grant are unchanged. The original distinction
+between loaded and reserve clips is retained, including the native ability to
+refill the reserve while a magazine is loaded.
 
-The release also includes configurable HUD scale and detail, optional runtime
-visual enhancement, campaign nest-pressure settings, and crowd-path checks and
-diagnostics. See [README.md](README.md) for the feature overview and
-[INSTALL.md](INSTALL.md) for settings and save compatibility.
+This change needs no new configuration file or updater. It does not replace
+original weapon attributes, increase device charges or modify enemy weapons.
+Reading an existing save does not refill or repeatedly multiply its current
+ammunition. A fresh deployment or normal resupply uses the enlarged allowance.
+
+## Retained cumulative features
+
+- Four squads grow through the campaign to **24 ordinary troopers and four
+  specialists**. Each squad supports six ordinary members and one specialist.
+- **Four device slots** accompany the two native weapon slots. Briefing
+  assignment, normal and gold frames, mission targeting/consumption, and save
+  metadata cover the complete row.
+- Campaign supplies expand with native progression, including six designators
+  and field binoculars in campaign one and twelve from C2M1.
+- Squad labels **1–4**, the continuous side control, and the briefing
+  reserve/map/Xenograph layout retain the earlier corrections.
+- Careers, fifteen visible grades, extra medal rules, authored rank/medal art,
+  HUD scale/detail, optional visual enhancement, nest-pressure settings, and
+  crowd-path checks and diagnostics remain included.
+
+See [README.md](README.md) for the full overview and [INSTALL.md](INSTALL.md)
+for settings, installation and save compatibility.
 
 ## Validation
 
-The runtime build completed on Windows x86. All **27** test executables passed.
-The latest interface-specific results were:
+Both DLLs built on Windows x86, and all **30** native test programs passed.
+The three added programs cover briefing selection, portable ammunition rules
+and extracted native ammunition paths:
 
-| Test area | Passed checks |
+| Added test area | Passed checks |
 | --- | ---: |
-| Platoon interface geometry | 154,422 |
-| Label rendering path and tactical-map data | 930 |
-| Equipment layout | 93 |
-| Equipment normal/selected frame | 66 |
-| Extracted native mission equipment instructions | 926 |
-| Extracted native briefing hit/drop/assignment path | 197 |
+| Native briefing state and activation | 1,508 |
+| Ammunition capacity rules | 25 |
+| Native ammunition deployment, reload, HUD and supply | 634 |
 
-The equipment tests execute x86 instructions extracted from the applied source.
-Engine allocation, catalog and messaging boundaries are represented by test
-components. Rendering-path tests include 100%, 150% and 200% scales, nonzero
-origins and odd viewport dimensions. The package's 109 manifest entries were
-verified, and both DLLs are PE32 x86 files from the same build.
+The complete target list and additional interface-check counts are recorded in
+`release.json`.
 
-The separate English updater 3.0.0 passed all **17** Windows test cases with
-Go 1.27.5, including installation and rollback of the actual cumulative
-package. The Windows x86 GUI executable was reproduced byte for byte by a
-Linux cross-build using the same Go version and flags. These updater checks
-have not included an interactive GUI session or a live public-channel test.
+The native ammunition test runs production capacity, deployment, reload, HUD
+and supply functions, together with the extracted x86 grant/deficit branches.
+It checks separate and shared reserves, twin guns, paid supply budgets, native
+armor/harness selection, installed custom clip counts and unchanged saved
+state. The selection test exercises native message routing and the extracted
+click path. Engine allocation, catalog and messaging boundaries are represented
+by controlled fixtures.
 
-These checks do not replace interactive playtesting. The latest corrections
-have not yet completed an interactive session on the player's PC. The crowded
-Whiskey Outpost crash has not been conclusively reproduced, and the native
+Existing equipment tests exercise hit testing, drag/drop, assignment, mission
+targeting, cancellation and consumption. Rendering-path tests include 100%,
+150% and 200% scales, nonzero origins and odd viewport dimensions. The package
+retains **109 manifest entries** and the source bundle has **114 cumulative
+runtime inputs**.
+
+The English updater remains **3.0.0**, with unchanged executable bytes and file
+policy. Its original Windows build passed **17** tests using Go 1.27.5, and the
+executable was reproduced byte for byte with the same cross-build toolchain.
+The public publication gate also runs its real-package policy, installation and
+rollback tests against this release's new game package. Existing public updater
+3.0.0 installations can use this release without replacing the updater first.
+
+These checks do not replace interactive playtesting. The new corrections have
+not completed an interactive session on the player's PC. The crowded Whiskey
+Outpost crash has not been conclusively reproduced, and the native
 2,000-record unit-pool limit remains. Field Endurance's medal rule is reserved.
 Expanded saves require a compatible expanded runtime.
 
-## Release identities
+## Release identities and source
 
-| Component | SHA-256 |
-| --- | --- |
-| `Federation-War-v0.1.1.zip` | `698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346` |
-| `stta-re.dll` | `9c3cfbbe0c5f14a9d6f844a65c8829742a89ba3210282de54c7db74b5288a817` |
-| `D3D.dll` | `b854e7784a5700482348019ee8f9e3750ed132cce3060fd18e976443c102b05c` |
+The release supplies the cumulative package, stable descriptor, matching debug
+symbols, public updater and corresponding source as separate assets.
+`release.json` and `release-audit.json` identify the runtime package, both DLLs
+and symbols archive by exact SHA-256 and size. `SHA256SUMS.txt` covers the final
+downloadable asset set. The source bundle also includes the unchanged updater
+source and the public build/promotion tools.
 
-The stable descriptor, package, public updater and corresponding source are
-separate release assets. Download the package or updater to install the mod.
-The source archive is for reviewing and rebuilding it.
+The earlier v0.1.0 draft was held by the Windows publication gate; v0.1.1 fixed
+the publisher's raw ZIP-path validation and became the preceding stable release.
+Both earlier source tags retain their original identities. v0.1.2 is a new
+cumulative runtime release, with its own source snapshot and binary hashes.
 
 ## Attribution
 

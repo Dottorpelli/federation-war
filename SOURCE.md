@@ -8,7 +8,7 @@ The cumulative runtime is generated from two identified inputs:
    `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`, from
    <https://github.com/maluramichael/re-stta>.
 2. The complete Federation War cumulative overlay from runtime revision
-   `de726a18d1116cc018129ae25178f0bac73b7eae`, exported into `overlay/`.
+   `8775dee553b7f828281a6903c6d5f602e13dd182`, exported into `overlay/`.
 
 The source bundle contains every overlay Python module, C/C++ header, test
 source and test-generation template needed by `apply.py`, plus all six INI
@@ -28,8 +28,8 @@ rebuild it. See [BUILDING.md](BUILDING.md).
 The overlay covers both shipped DLLs: career/rank/medal changes, HUD scaling and
 detail, optional visual changes, nest pressure, four-squad ownership and saves,
 campaign integration, formation and interface changes, crowd checks, and all
-four-device equipment paths. It is the same cumulative input set used for the
-published runtime, not a patch containing only the latest UI corrections.
+four-device equipment paths, briefing selection and ammunition capacity. It is
+the complete cumulative input set used for the published runtime.
 
 The original exact-checkout and clean-tree guards in `apply.py` remain intact.
 The build helper adds a prominent Federation War modification notice to each
@@ -47,12 +47,12 @@ byte-identical to their recorded identities.
 - Saves, user portraits, launcher settings and updater state/backups.
 
 The source ZIP contains public documentation in place of historical development
-notes. The unchanged runtime ZIP retains its existing English technical notes;
+notes. The runtime ZIP retains its matching English technical notes;
 the public installation and channel instructions in [INSTALL.md](INSTALL.md)
 describe the stable distribution.
 
 The public updater source is included separately in `updater/`. Its provenance
-and release-tool input hashes are recorded separately from the 108 runtime
+and release-tool input hashes are recorded separately from the 114 runtime
 overlay inputs, so a new updater does not change the identity of the already
 tested DLL package.
 

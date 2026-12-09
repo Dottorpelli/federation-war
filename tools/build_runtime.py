@@ -12,17 +12,18 @@ import sys
 
 UPSTREAM_URL = "https://github.com/maluramichael/re-stta.git"
 UPSTREAM_COMMIT = "86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
-RUNTIME_COMMIT = "de726a18d1116cc018129ae25178f0bac73b7eae"
+RUNTIME_COMMIT = "8775dee553b7f828281a6903c6d5f602e13dd182"
 TESTS = (
     "re_tests", "fw_career_tests", "fw_hud_scale_tests", "fw_hive_pressure_tests",
     "fw_visual_texture_tests", "fw_visual_geometry_tests", "fw_visual_terrain_tests",
     "fw_hud_detail_tests", "fw_hud_text_tests", "fw_hud_text_gdi_tests",
     "fw_platoon_core_tests", "fw_platoon_save_tests", "fw_platoon_native_tests",
     "fw_platoon_campaign_tests", "fw_platoon_formation_tests", "fw_platoon_ui_tests",
-    "fw_platoon_ui_render_tests", "fw_platoon_debrief_tests", "fw_platoon_native_debrief_tests",
+    "fw_platoon_ui_render_tests", "fw_briefing_selection_tests", "fw_platoon_debrief_tests", "fw_platoon_native_debrief_tests",
     "fw_equipment_core_tests", "fw_equipment_save_tests", "fw_equipment_runtime_tests",
     "fw_equipment_campaign_tests", "fw_equipment_ui_tests", "fw_equipment_frame_tests",
     "fw_equipment_native_ui_tests", "fw_equipment_native_editor_tests",
+    "fw_ammo_capacity_tests", "fw_ammo_capacity_native_tests",
 )
 
 
@@ -140,7 +141,7 @@ def main() -> None:
             for name in ("stta-re.dll", "D3D.dll")
         }
     (work / "build-validation.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print("Prepared cumulative source" if args.prepare_only else "Built both DLLs and passed all 27 test programs")
+    print("Prepared cumulative source" if args.prepare_only else f"Built both DLLs and passed all {len(TESTS)} test programs")
     print("Work directory:", work)
 
 

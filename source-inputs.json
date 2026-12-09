@@ -1,10 +1,22 @@
 {
   "files": [
     {
-      "git_blob": "65293987c0d48b814eab4918b7383d09c1cf975b",
+      "git_blob": "d555cf9255641a86887c2849192783e836a104af",
       "path": "overlay/apply.py",
-      "sha256": "435eb5902ac2ad34c7fb8f0feb9795d218dcd1da3d8e084a4b335d112d5742a5",
-      "size": 13986
+      "sha256": "c9ee0572c01c5b5ac13ff277e51598139de2915c82dabf6fb3a111df8471616f",
+      "size": 14212
+    },
+    {
+      "git_blob": "c150ca630bca21e35e2c58a00c4789a287e2cf3a",
+      "path": "overlay/apply_ammo_capacity.py",
+      "sha256": "daffc4292149058dbec175c193b7fbb9b054f756ff245b503d25c9a6a2b79d0b",
+      "size": 7010
+    },
+    {
+      "git_blob": "409e87f44e5f2a5a6921add43e6ab81b7aef10c7",
+      "path": "overlay/apply_briefing_selection.py",
+      "sha256": "ccaebbfb9667ba221f441c8b3d9704f6b3aa4005e4f1cefb499eb650d4131dea",
+      "size": 3349
     },
     {
       "git_blob": "0cb4b281a573cae2c07fbab585b7dad9066521ee",
@@ -229,6 +241,12 @@
       "size": 687
     },
     {
+      "git_blob": "f3aa0169f7ad30206f990d081a03e2c723b4a1bd",
+      "path": "overlay/fw_ammo_capacity.h",
+      "sha256": "910e424779ff124d47424d26e48d8e5407856f3d66ee3e87392a1726567b1546",
+      "size": 1917
+    },
+    {
       "git_blob": "4d06833bc961b258c34c5e08e92673b20fd63741",
       "path": "overlay/fw_career_rules.h",
       "sha256": "c7dfd4089dd6a1d6ba33f7428ec5710fa59954759e0252c9bc12bf37f233dbaa",
@@ -415,10 +433,10 @@
       "size": 6134
     },
     {
-      "git_blob": "4efd79ee6e8bfd7fa844fb2ee0f489090531fa37",
+      "git_blob": "040d9de450e49d1a9f6b0feb4f8d39274607cfa2",
       "path": "overlay/fw_platoon_ui.h",
-      "sha256": "134ecef99c5d1799e5b4134f4497497c2e9eae3bda7299baf4b31b289c1a1b61",
-      "size": 29341
+      "sha256": "2dd94c9edf908f2e0df4fb3650c2ddd7ae0acbfa52d31f27162612afc58c8ce0",
+      "size": 29570
     },
     {
       "git_blob": "ea07b4df088450da6d4ae3dc6cc2f6294c742db3",
@@ -479,6 +497,24 @@
       "path": "overlay/publish-update.py",
       "sha256": "a2f4255e32496f933b63029662146f4df72baba56fd7e4527635e4070b322f2f",
       "size": 3331
+    },
+    {
+      "git_blob": "77c9745d164d800866f9e2726bea5261d2b81102",
+      "path": "overlay/test_ammo_capacity.cpp",
+      "sha256": "48d44306e1dedb7367d6f7c5adaaa98ead89312de2480f688c150203f5b4db81",
+      "size": 2457
+    },
+    {
+      "git_blob": "c3a65ab2d8611f1cc5f143287ba6467514d75ea7",
+      "path": "overlay/test_ammo_capacity_native.cpp",
+      "sha256": "bc772274647e981416e46ec0ced6bdd8f9c79a835839a698239cd20a0ac9f2b4",
+      "size": 17939
+    },
+    {
+      "git_blob": "3420e262c61039e537129017a918980bf5cb3e7b",
+      "path": "overlay/test_briefing_selection.cpp",
+      "sha256": "fde51434e63f32e57c6134f5a2199aee97915ae91488d081dd9b1c89d3c57707",
+      "size": 12188
     },
     {
       "git_blob": "2f1d6ccaae288cb400616055072860d68efe874c",
@@ -649,8 +685,8 @@
       "size": 10908
     }
   ],
-  "runtime_commit": "de726a18d1116cc018129ae25178f0bac73b7eae",
-  "runtime_source_tree": "df48555f333253820f2347092bd555378a1ae286",
+  "runtime_commit": "8775dee553b7f828281a6903c6d5f602e13dd182",
+  "runtime_source_tree": "487af4d8802503b0c9be5332443768b89365908e",
   "schema": 1,
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_notices": {
@@ -658,5 +694,5 @@
     "NOTICE": "bdaef8b8dc591c36b927fa6fd32500aac44013f14bb8626b973beff22c2592e4"
   },
   "upstream_repository": "https://github.com/maluramichael/re-stta",
-  "version": "v0.1.1"
+  "version": "v0.1.2"
 }

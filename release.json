@@ -1,32 +1,42 @@
 {
   "artwork_files": 90,
   "channel": "stable",
-  "distribution_inputs_sha256": "3031193ce0751f23f259ba6c52d47682fcf3dc9876260e97ef54d2b0a0f90354",
+  "distribution_inputs_sha256": "27a18c8cd06bbe551eb02f57f5ac76d9cb9257685af7073d66ac22fe286d60ca",
   "dlls": {
     "D3D.dll": {
-      "sha256": "b854e7784a5700482348019ee8f9e3750ed132cce3060fd18e976443c102b05c",
+      "sha256": "d6affff84ec2c9abad764a4a268b5478f86c3e4a03302f26d3122416b7d56f87",
       "size": 751616
     },
     "stta-re.dll": {
-      "sha256": "9c3cfbbe0c5f14a9d6f844a65c8829742a89ba3210282de54c7db74b5288a817",
-      "size": 2593280
+      "sha256": "ad41e22927672b994c28029988bab0a93bf2fe0cc6a69a100755d96b9706720a",
+      "size": 2593792
     }
   },
   "interactive_gameplay_tested": false,
   "manifest_entries": 109,
-  "manifest_sha256": "b8971c4a939798c9758d824f4d719c864ecf3677a9379dbaabffd917c96cee34",
+  "manifest_sha256": "20faf4f67dc41627e26ea0fd4bde5a08b463ed61d2fff21a1bbb5f0990e0cad1",
   "package": {
-    "name": "Federation-War-v0.1.1.zip",
-    "sha256": "698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346",
-    "size": 5793389
+    "name": "Federation-War-v0.1.2.zip",
+    "sha256": "15d448e580dc70a6efd81f9dc22a08d2235c87a4501e0ab11ad0d67acb6ca10c",
+    "size": 5795847
   },
   "package_entries": 110,
+  "previous_public_version": "v0.1.1",
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
-  "runtime_commit": "de726a18d1116cc018129ae25178f0bac73b7eae",
+  "runtime_changed_since_previous_release": true,
+  "runtime_commit": "8775dee553b7f828281a6903c6d5f602e13dd182",
   "schema": 1,
-  "source_inputs_sha256": "ee563c27af451e962d818ff06742981684def733ba9eb65b32fdfdb8902d8c72",
+  "source_inputs_sha256": "b89b2bead23e5837531684b73f1a49bf23b21e918ce3aebcd8bc1bf51cbf1f61",
+  "symbols": {
+    "name": "Federation-War-v0.1.2-symbols.zip",
+    "sha256": "7405a554a04f142acb778dbbe169861dac9773b895dd4a2d2a3095edb6da8a64",
+    "size": 8290894
+  },
   "test_checks": {
+    "ammo_capacity": 25,
+    "ammo_capacity_native": 634,
+    "briefing_selection": 1508,
     "equipment_frame": 66,
     "equipment_native_editor": 197,
     "equipment_native_ui": 926,
@@ -52,6 +62,7 @@
     "fw_platoon_formation_tests",
     "fw_platoon_ui_tests",
     "fw_platoon_ui_render_tests",
+    "fw_briefing_selection_tests",
     "fw_platoon_debrief_tests",
     "fw_platoon_native_debrief_tests",
     "fw_equipment_core_tests",
@@ -61,7 +72,9 @@
     "fw_equipment_ui_tests",
     "fw_equipment_frame_tests",
     "fw_equipment_native_ui_tests",
-    "fw_equipment_native_editor_tests"
+    "fw_equipment_native_editor_tests",
+    "fw_ammo_capacity_tests",
+    "fw_ammo_capacity_native_tests"
   ],
   "updater_validation": {
     "binary": {
@@ -79,6 +92,6 @@
   },
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_version": "0.3.1",
-  "version": "v0.1.1",
-  "windows_runtime_test_programs": 27
+  "version": "v0.1.2",
+  "windows_runtime_test_programs": 30
 }

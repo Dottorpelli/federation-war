@@ -5,10 +5,10 @@ Ascendancy running through Michael Malura's re-stta 0.3.1 rebuild**. It expands
 the campaign platoon and equipment system, adds configurable personnel careers,
 and improves the readability of the original interface.
 
-**Public mod version: v0.1.1.** The mod version and the upstream re-stta version
+**Public mod version: v0.1.2.** The mod version and the upstream re-stta version
 are separate. This release uses re-stta **0.3.1**, pinned to
 `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`, with cumulative runtime revision
-`de726a18d1116cc018129ae25178f0bac73b7eae`.
+`8775dee553b7f828281a6903c6d5f602e13dd182`.
 
 ## Download and install
 
@@ -25,7 +25,7 @@ installation. The separate `restta.exe` engine rewrite uses a different runtime.
 
 For detailed installation, settings, backups and manual installation, read
 [INSTALL.md](INSTALL.md). The complete package is also available as
-`Federation-War-v0.1.1.zip` in the release. GitHub's automatic **Source code**
+`Federation-War-v0.1.2.zip` in the release. GitHub's automatic **Source code**
 downloads contain source files rather than an installable game update.
 
 The optional English updater ZIP bundles `FW-Updater.exe`, its instructions
@@ -37,10 +37,11 @@ and license notices for sharing. Keep those notices with redistributed copies.
 | --- | --- |
 | Four squads | Campaign deployment grows to 24 ordinary troopers and four specialists: six ordinary members and one specialist per squad. |
 | Equipment | Four device slots alongside the two native weapon slots. Briefing assignment, mission controls, consumed indicators and save handling cover all four. |
+| Carried ammunition | A 30% increase to the native magazine allowance for finite Terran weapons, rounded to the nearest whole magazine with ties upward. Existing armor and combat-harness allowances remain the starting point. |
 | Campaign supplies | Designator and field-binocular families receive six units in campaign one and twelve from C2M1. Common consumable and harness quantities follow the campaign's native increases with expanded stock multipliers. |
 | Careers | Fifteen visible grades within the original nine internal rank families, configurable bonuses and mission XP, custom rank devices, and extra medal rules. |
 | Readable HUD | Configurable mission HUD scale, denser supported text, filtered interface art, and rank atlas tiles selected for their actual display size. |
-| Briefing layout | Squad labels 1–4, a continuous side control, separate space for reserve/map/Xenograph and the deployment header, and complete four-device normal/selected frames. |
+| Briefing layout | Squad labels 1–4, a continuous side control, separate space for reserve/map/Xenograph and the deployment header, and complete four-device normal/selected frames. Normal interface refreshes preserve the selected soldier. |
 | Visual options | Optional runtime texture enhancement, bounded presentation-only model refinement and increased terrain detail preference. |
 | Crowd handling | Bounds and allocation checks in known pressure-sensitive paths, with additional `FW CROWD` diagnostics. |
 
@@ -55,23 +56,24 @@ this repository. `fw-stable.json` identifies the package, runtime revision,
 package size and hashes. The updater verifies the release assets, the embedded
 manifest and every installed payload file before applying changes.
 
-v0.1.1 packages the already built and tested cumulative runtime package
-without changing its bytes. The stable channel describes the distribution
-policy; it does not mean that every mission, hardware configuration or campaign
-save has completed interactive acceptance testing.
+v0.1.2 delivers a new cumulative runtime for briefing selection and carried
+ammunition. Its public game package retains the exact bytes produced by the
+matching Windows build. The English updater remains version 3.0.0;
+existing public-updater installations can install this release.
 
-The earlier v0.1.0 candidate remained an unpublished draft after the Windows
-publication gate caught a ZIP-path validation issue. v0.1.1 corrects the
-maintainer publisher and its archive fixtures. The game runtime and standalone
-updater executable are unchanged; see [RELEASE_NOTES.md](RELEASE_NOTES.md).
+The stable channel describes the distribution policy; it does not mean that
+every mission, hardware configuration or campaign save has completed interactive
+acceptance testing. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the changes and
+the scope of validation.
 
 ## Validation and known limits
 
-The runtime was compiled for Windows x86 and passed all **27** test programs in
-its build pipeline. These include native equipment hit testing, drag/drop and
-assignment for all four briefing controls, plus mission targeting, cancellation
-and consumption. The package's 109 manifest entries and both DLL hashes were
-verified. See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the scope of the checks.
+Both DLLs built for Windows x86, and all **30** native test programs passed.
+These include briefing selection through native message routing; equipment
+hit testing, drag/drop and assignment for all four controls; mission targeting,
+cancellation and consumption; and ammunition deployment, reload, HUD and paid
+resupply. The package retains the same 109 approved manifest paths. Exact
+validation results and both DLL identities are recorded in the release metadata.
 
 The latest UI corrections have not been verified through an interactive game
 session on the player's PC. The reported crowded Whiskey Outpost crash has not

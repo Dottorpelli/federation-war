@@ -15,25 +15,25 @@ the asset-free regression suite.
 ## Build from the public source
 
 Clone this public repository at the release tag or extract
-`Federation-War-v0.1.1-source.zip`. In PowerShell from that directory:
+`Federation-War-v0.1.2-source.zip`. In PowerShell from that directory:
 
 ```powershell
 python -m pip install Pillow==11.3.0
-python tools/build_runtime.py --work build-v0.1.1
+python tools/build_runtime.py --work build-v0.1.2
 ```
 
 The helper verifies all recorded overlay input hashes, fetches the exact public
 upstream commit, applies the unchanged guarded cumulative overlay, adds source
 modification notices, validates artwork, configures Visual Studio's Win32
-generator, builds both DLLs and all 27 test programs, then runs the tests.
+generator, builds both DLLs and all 30 test programs, then runs the tests.
 It uses a new work directory and does not install anything into a game folder.
 
 Successful outputs are:
 
-- `build-v0.1.1/build/Release/stta-re.dll`
-- `build-v0.1.1/build/Release/D3D.dll`
-- `build-v0.1.1/artwork/FederationWar/` with generated rank/medal assets
-- `build-v0.1.1/build-validation.json` with the rebuilt DLL hashes and test list
+- `build-v0.1.2/build/Release/stta-re.dll`
+- `build-v0.1.2/build/Release/D3D.dll`
+- `build-v0.1.2/artwork/FederationWar/` with generated rank/medal assets
+- `build-v0.1.2/build-validation.json` with the rebuilt DLL hashes and test list
 
 The expected upstream pin is:
 
@@ -44,11 +44,11 @@ The expected upstream pin is:
 To inspect the applied source without invoking a Windows compiler:
 
 ```powershell
-python tools/build_runtime.py --work review-v0.1.1 --prepare-only
+python tools/build_runtime.py --work review-v0.1.2 --prepare-only
 ```
 
 The preparation mode still verifies the inputs and invokes the real clean-tree
-and exact-commit guards. Its resulting source is in `review-v0.1.1/upstream`.
+and exact-commit guards. Its resulting source is in `review-v0.1.2/upstream`.
 For an already available clean clone, `--upstream-base PATH` uses that clone as
 the local source of the new work checkout; it does not modify the supplied clone.
 
@@ -61,6 +61,13 @@ execute the production x86 instruction paths with engine boundaries replaced
 by fixtures. UI rendering tests execute the production label helpers with the
 native transform equations.
 
+The briefing-selection test distinguishes real activation from refresh messages
+and exercises the extracted native click path. Ammunition tests cover native
+armor/harness capacity selection, rounded magazine counts, deployment, reload,
+HUD accounting, two weapons sharing ammunition, twin-gun suits and paid supply.
+Their allocation and message endpoints are controlled fixtures; they do not
+replace a mission playthrough.
+
 The full target list is maintained in `tools/build_runtime.py` and recorded in
 `release.json`. Interactive playtesting and hardware-specific rendering still
 require a player's own game installation.
@@ -68,8 +75,8 @@ require a player's own game installation.
 ## Source and release identity
 
 `source-inputs.json` binds the exported cumulative overlay to runtime revision
-`de726a18d1116cc018129ae25178f0bac73b7eae`. `release.json` records the hashes of
-the unchanged published package and its DLLs. A rebuilt DLL can differ in bytes
+`8775dee553b7f828281a6903c6d5f602e13dd182`. `release.json` records the hashes of
+the tested package, its DLLs and the matching symbols archive. A rebuilt DLL can differ in bytes
 because of compiler, SDK and linker details; do not relabel a new build as the
 previously tested binary package.
 

@@ -18,8 +18,8 @@ established by this release. The mod does not supply the retail executable,
 1. Download `FW-Updater.exe` from the
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest).
 2. Use **BROWSE…** to select the folder containing your existing re-stta game installation.
-3. Select **01 CHECK FOR UPDATES**. For the initial release, the proposed mod version is
-   **v0.1.1**, with runtime revision **de726a1**.
+3. Select **01 CHECK FOR UPDATES**. For this release, the proposed mod version is
+   **v0.1.2**, with runtime revision **8775dee**.
 4. Review the file changes and choose **02 INSTALL UPDATE**. The updater validates the
    downloaded package and creates a backup of files it replaces.
 5. Use **03 LAUNCH STTA** or your existing re-stta launcher to start the game.
@@ -61,17 +61,12 @@ Useful settings, applied after restarting the game:
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.1.zip` from the same release page. Its expected
-   SHA-256 is:
-
-   ```text
-   698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346
-   ```
-
-   Windows PowerShell can check it with:
+1. Download `Federation-War-v0.1.2.zip` and `SHA256SUMS.txt` from the same release
+   page. Compare the package's SHA-256 with its entry in that checksum file.
+   Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.1.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.2.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and
@@ -106,7 +101,17 @@ save before doing so.
 In preparation, assign and replace an item in each of the four device slots.
 Check that the normal and gold frames cover the entire row, the four squad
 labels read 1–4, and the map/Xenograph remains clear of the deployment header.
-Enter a mission and verify that squad labels remain beside their rows.
+Select a soldier other than the lieutenant and confirm that normal briefing
+refreshes retain that selection. Enter a fresh mission and verify that squad
+labels remain beside their rows and the carried ammunition matches the new
+allowance. For a common weapon with a native five-magazine allowance, the new
+allowance is seven; a native ten-magazine allowance becomes thirteen.
+
+The ammunition increase is part of the runtime and needs no new INI setting.
+It changes the allowance, not rounds per magazine, damage or firing speed.
+Loading an existing save preserves its current ammunition; normal deployment
+and resupply use the new allowance. Native armor and harness benefits remain,
+and the game keeps its existing distinction between loaded and reserve clips.
 
 If the updater rejects a folder, select the actual existing re-stta installation
 and check that the upstream game starts before retrying. Do not copy original

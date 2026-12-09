@@ -19,6 +19,8 @@ from apply_equipment_core import apply_equipment_core
 from apply_equipment_runtime import apply_equipment_runtime
 from apply_equipment_campaign import apply_equipment_campaign
 from apply_equipment_ui import apply_equipment_ui
+from apply_briefing_selection import apply_briefing_selection
+from apply_ammo_capacity import apply_ammo_capacity
 root=Path(sys.argv[1]).resolve()
 here=Path(__file__).resolve().parent
 pin="86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
@@ -261,6 +263,8 @@ apply_equipment_core(root,change)
 apply_equipment_runtime(root,change)
 apply_equipment_campaign(root,change)
 apply_equipment_ui(root,change)
+apply_briefing_selection(root,change)
+apply_ammo_capacity(root,change)
 subprocess.run(["git","-C",str(root),"diff","--check"],check=True)
-print("0.3.1 cumulative career, HD HUD, four-squad platoon, crowd stability and four-device equipment extension applied")
+print("0.3.1 cumulative career, HD HUD, four-squad platoon, crowd stability, four-device equipment, briefing selection and ammunition capacity extension applied")
 

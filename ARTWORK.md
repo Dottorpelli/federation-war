@@ -55,5 +55,6 @@ with this mod and its notices. No broader waiver of artwork or third-party
 rights is made here.
 
 The release's asset hashes and build-input identities are recorded in
-`source-inputs.json` and `release.json`. The public game ZIP retains the exact
-artwork bytes from runtime revision `de726a1`.
+`source-inputs.json` and `release.json`. Runtime revision `8775dee` retains all
+90 artwork files byte for byte from the preceding `de726a1` runtime. The public
+v0.1.2 game ZIP preserves those exact tested artifact bytes.

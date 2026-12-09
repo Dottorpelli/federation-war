@@ -17,7 +17,9 @@ prepared public source snapshot before publication.
    `distribution-inputs.json`, `release.json` and `fw-stable.json`. Update version
    constants, source identities and release notes together. A changed package
    must receive its own hashes and validation evidence; do not identify it as
-   a previous tested binary.
+   a previous tested binary. Record the matching symbols archive separately in
+   `release.json` as `symbols: {name, sha256, size}` and keep it from the same
+   successful runtime build.
 4. Build the public English updater from the exact source snapshot and its
    documented Go version. Include `LICENSE`, `NOTICE`, `GO-LICENSE.txt` and
    `GO-PATENTS.txt` in the source and updater distribution materials. Retain
@@ -29,11 +31,13 @@ policy change and a compatible updater. Merely adding a file to the runtime
 manifest does not make an older updater accept it. Run the real candidate ZIP
 through the updater tests with `FW_PUBLIC_PACKAGE` set to its absolute path.
 
-The first public release preserves the existing runtime ZIP byte for byte.
-Its source ZIP contains the filtered cumulative overlay, public updater,
-documentation and tooling, with a pinned public upstream dependency. Later
-source bundles must likewise describe their actual binaries and include all
-necessary inputs; they do not need private repository history.
+Each public runtime ZIP preserves the bytes of its corresponding tested build
+artifact. Its source ZIP contains the filtered cumulative overlay, public
+updater, documentation and tooling, with a pinned public upstream dependency.
+Source bundles must describe their actual binaries and include all necessary
+inputs; they do not need private repository history. v0.1.2 adds six runtime
+source inputs and three native test programs while retaining the same installed
+file paths and the unchanged updater 3.0.0 executable.
 
 ## Seal, stage and promote
 
@@ -58,7 +62,7 @@ the stable release.
 If the publication gate stops a draft and its source requires a correction,
 prepare a new patch version and source tag. Keep the previous tag unchanged;
 do not reuse it for different source bytes. The held v0.1.0 draft and corrected
-v0.1.1 candidate follow this rule.
+v0.1.1 stable release followed this rule; later releases retain both tags.
 
 Review the draft and run the manual **Publish a reviewed stable release**
 workflow with its `vX.Y.Z` tag. The workflow checks out that tag, verifies the

@@ -494,12 +494,15 @@ inline bool mission_message(void* self,unsigned message,void* data) {
     return true;
 }
 inline bool preparation_message(void* self,unsigned message,void* data) {
-    if(!data||(message!=0x822&&message!=0x82e)) return false;
+    // Native 405c90 emits 0x822 while clearing a button state, including
+    // refreshes caused by another control. Only 0x823 is activation (405a80).
+    // Treating state cleanup as a click silently reselects the lieutenant.
+    if(!data||(message!=0x823&&message!=0x82e)) return false;
     const int id=ui_field<int>(data,0x10);
     const bool captain=id==preparation_portrait_first_id;
     const bool capacity=id==preparation_capacity_id;
     if(id!=preparation_fourth_group_id&&id!=preparation_fourth_down_id&&id!=preparation_fourth_up_id&&
-       !capacity&&!(captain&&message==0x822))
+       !capacity&&!(captain&&message==0x823))
         return false;
     void* panel=ui_field<void*>(ui_field<void*>(self,0x2c),8);
     void* controller=ui_field<void*>(panel,0);

@@ -12,13 +12,13 @@
     },
     {
       "path": "ARTWORK.md",
-      "sha256": "432675841587760f6e5349d4cd7c0d571c75b4bd3d3d60c44b74c6a389a56525",
-      "size": 3179
+      "sha256": "e5378f6f9c8d245c46513da1212264ac3693edcf7e44ea8ae3caeca02b8b3f80",
+      "size": 3274
     },
     {
       "path": "BUILDING.md",
-      "sha256": "663909b2416242a2d2e210b2f7e6220fd636560aa73c56a93df75d9a54b3b53f",
-      "size": 3718
+      "sha256": "bd858debca982e47541154e039535d998acea8d665480352d4f2c30c0fc63722",
+      "size": 4159
     },
     {
       "path": "GO-LICENSE.txt",
@@ -32,8 +32,8 @@
     },
     {
       "path": "INSTALL.md",
-      "sha256": "faf227116e88af5009c1b18b225755b2bd26bd4c22063cff15024660d48eda2e",
-      "size": 6093
+      "sha256": "d933d82d58ad40548d40f9657879d8dc93f0dd719f5b3760e2489fbf14fbde00",
+      "size": 6757
     },
     {
       "path": "LICENSE",
@@ -42,33 +42,33 @@
     },
     {
       "path": "MAINTAINING.md",
-      "sha256": "efbe496648f0b7e8d5ad02e23264181c08e9cf35ee4da3279046e38fa9da0b73",
-      "size": 4148
+      "sha256": "dc8df25c4b7119095cce3140d06c6d4dff79ad14e59537a573efa70632d442b9",
+      "size": 4503
     },
     {
       "path": "NOTICE",
-      "sha256": "6e028929cadc25fb388562420408d405dfc3873c030888cbf76bb9eccbf25a8c",
+      "sha256": "47e848d56939b1ed361651b30d54bd80db794978fbf728b0f2803b5914571a66",
       "size": 1778
     },
     {
       "path": "README.md",
-      "sha256": "09e5804d7f0bd7560d5b99cad0f30cd5be02e65787aff538efc0d35f121a603c",
-      "size": 6807
+      "sha256": "017d109b3d500db485210a60ba18aadb4bb5bdc897a9b868f6230e62255aac7e",
+      "size": 7127
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "1e9bdaa38c89b815abfb32d5408449d0496d7ff2d60eb0ca33af6e8ace815b4a",
-      "size": 5399
+      "sha256": "3191491a41f801af030f5982a09175f9dddedf5ef495580b2ec63841cd2485ed",
+      "size": 6465
     },
     {
       "path": "SOURCE.md",
-      "sha256": "4082b2c1156426813bb959e9a18662cda6bfe32bee07ee34e7e0327799256a10",
-      "size": 4248
+      "sha256": "c23dae775de0a9c509c3cbb8f9533da3dd030e4e95b42a38a459ec9fff901f99",
+      "size": 4231
     },
     {
       "path": "tools/build_runtime.py",
-      "sha256": "548fb37a97684efc099c2c4e4c6725270f10b0e16cc8e313cb0bfaae103ae7e7",
-      "size": 7565
+      "sha256": "6307942f99433aecd5ee2f7bc3bbeeb1f9415287d73a3fb1779238d6c537e22a",
+      "size": 7670
     },
     {
       "path": "tools/publish_release.py",
@@ -158,5 +158,5 @@
   ],
   "schema": 1,
   "scope": "Public updater, documentation and build/release tooling; separate from runtime inputs",
-  "version": "v0.1.1"
+  "version": "v0.1.2"
 }
