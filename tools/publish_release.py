@@ -123,10 +123,16 @@ def zip_members(data: bytes, label: str) -> dict[str, bytes]:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             check(0 < len(archive.infolist()) <= 4096, f"Invalid entry count in {label}")
             for entry in archive.infolist():
+                # ZipInfo sanitizes filename before exposing it: on Windows it
+                # rewrites backslashes, and on every platform it truncates NUL.
+                # Validate the actual stored name before either transformation
+                # can conceal a malformed archive entry.
+                name = entry.orig_filename
+                safe_relative(name)
+                check(name == entry.filename, f"Archive path was normalized in {label}: {name!r}")
                 check(not entry.is_dir(), f"Directory entries are not needed in {label}")
-                safe_relative(entry.filename)
-                key = entry.filename.casefold()
-                check(key not in seen, f"Duplicate archive path in {label}: {entry.filename}")
+                key = name.casefold()
+                check(key not in seen, f"Duplicate archive path in {label}: {name}")
                 seen.add(key)
                 kind = stat.S_IFMT(entry.external_attr >> 16)
                 check(kind in {0, stat.S_IFREG} and not entry.flag_bits & 1, f"Linked, special or encrypted file in {label}")
@@ -134,7 +140,7 @@ def zip_members(data: bytes, label: str) -> dict[str, bytes]:
                 check(expanded <= MAX_ASSET and entry.file_size <= MAX_ASSET, f"Expanded archive too large: {label}")
                 content = archive.read(entry)
                 check(len(content) == entry.file_size, f"Incorrect entry size in {label}")
-                out[entry.filename] = content
+                out[name] = content
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as error:
         raise ReleaseError(f"Invalid ZIP archive: {label}") from error
     return out

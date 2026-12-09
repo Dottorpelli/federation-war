@@ -16,6 +16,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 import urllib.parse
 import zipfile
 
@@ -38,6 +39,32 @@ def archive_bytes(files: dict[str, bytes]) -> bytes:
         for name, data in sorted(files.items()):
             archive.writestr(name, data)
     return buffer.getvalue()
+
+
+def raw_name_archive(name: str) -> bytes:
+    """Serialize an exact invalid name without ZipInfo normalizing it first.
+
+    On Windows ZipInfo rewrites backslashes while writing and reading archives;
+    it also truncates NUL on every OS. Patch the two name fields in a valid ZIP,
+    keeping lengths, data, CRC and offsets intact, then inspect the raw headers.
+    """
+    wire_name = name.encode("ascii")
+    data = bytearray(archive_bytes({"x" * len(wire_name): b"content"}))
+    end = data.rfind(b"PK\x05\x06")
+    central = struct.unpack_from("<I", data, end + 16)[0]
+    local = struct.unpack_from("<I", data, central + 42)[0]
+    if data[local:local + 4] != b"PK\x03\x04" or data[central:central + 4] != b"PK\x01\x02":
+        raise AssertionError("Malformed test ZIP structure")
+    if struct.unpack_from("<H", data, local + 26)[0] != len(wire_name) or struct.unpack_from("<H", data, central + 28)[0] != len(wire_name):
+        raise AssertionError("Test ZIP name lengths changed")
+    data[local + 30:local + 30 + len(wire_name)] = wire_name
+    data[central + 46:central + 46 + len(wire_name)] = wire_name
+    if bytes(data[local + 30:local + 30 + len(wire_name)]) != wire_name or bytes(data[central + 46:central + 46 + len(wire_name)]) != wire_name:
+        raise AssertionError("Test ZIP does not contain the intended raw name")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if archive.infolist()[0].orig_filename != name:
+            raise AssertionError("Raw ZIP name differs from the intended test case")
+    return bytes(data)
 
 
 def synthetic_pe(marker: int = 0) -> bytes:
@@ -362,12 +389,25 @@ class ReleaseDirectoryTests(unittest.TestCase):
                     release.verify_runtime(data, descriptor)
 
     def test_zip_traversal_and_case_collision(self):
-        for path in ("../escape.txt", "C:/escape.txt", "folder\\escape.txt", "CON.txt", "folder/../escape"):
+        for path in ("../escape.txt", "C:/escape.txt", "folder\\escape.txt", "CON.txt", "folder/../escape", "safe.txt\0/../escape"):
             with self.subTest(path=path):
                 with self.assertRaises(release.ReleaseError):
-                    release.zip_members(archive_bytes({path: b"content"}), "malformed fixture")
+                    release.zip_members(raw_name_archive(path), "malformed fixture")
         with self.assertRaisesRegex(release.ReleaseError, "Duplicate archive path"):
             release.zip_members(archive_bytes({"FILE.txt": b"one", "file.txt": b"two"}), "collision fixture")
+
+        for path in ("folder\\escape.txt", "safe.txt\0/../escape"):
+            with self.subTest(path=path, windows_normalization=True):
+                data = raw_name_archive(path)
+                # Exercise the actual stdlib's Windows separator branch even
+                # when this offline regression suite runs on Linux.
+                with mock.patch.object(zipfile.os, "sep", "\\"):
+                    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                        member = archive.infolist()[0]
+                        self.assertEqual(member.orig_filename, path)
+                        self.assertNotEqual(member.filename, path)
+                    with self.assertRaises(release.ReleaseError):
+                        release.zip_members(data, "Windows-normalized fixture")
 
     def test_wrong_updater_architecture_or_subsystem_rejected_after_reseal(self):
         for offset, value in ((0x84, 0x8664), (0x98 + 68, 3)):

@@ -5,7 +5,7 @@ Ascendancy running through Michael Malura's re-stta 0.3.1 rebuild**. It expands
 the campaign platoon and equipment system, adds configurable personnel careers,
 and improves the readability of the original interface.
 
-**Public mod version: v0.1.0.** The mod version and the upstream re-stta version
+**Public mod version: v0.1.1.** The mod version and the upstream re-stta version
 are separate. This release uses re-stta **0.3.1**, pinned to
 `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`, with cumulative runtime revision
 `de726a18d1116cc018129ae25178f0bac73b7eae`.
@@ -25,7 +25,7 @@ installation. The separate `restta.exe` engine rewrite uses a different runtime.
 
 For detailed installation, settings, backups and manual installation, read
 [INSTALL.md](INSTALL.md). The complete package is also available as
-`Federation-War-v0.1.0.zip` in the release. GitHub's automatic **Source code**
+`Federation-War-v0.1.1.zip` in the release. GitHub's automatic **Source code**
 downloads contain source files rather than an installable game update.
 
 The optional English updater ZIP bundles `FW-Updater.exe`, its instructions
@@ -55,10 +55,15 @@ this repository. `fw-stable.json` identifies the package, runtime revision,
 package size and hashes. The updater verifies the release assets, the embedded
 manifest and every installed payload file before applying changes.
 
-v0.1.0 republishes the already built and tested cumulative runtime package
+v0.1.1 packages the already built and tested cumulative runtime package
 without changing its bytes. The stable channel describes the distribution
 policy; it does not mean that every mission, hardware configuration or campaign
 save has completed interactive acceptance testing.
+
+The earlier v0.1.0 candidate remained an unpublished draft after the Windows
+publication gate caught a ZIP-path validation issue. v0.1.1 corrects the
+maintainer publisher and its archive fixtures. The game runtime and standalone
+updater executable are unchanged; see [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## Validation and known limits
 

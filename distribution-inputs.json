@@ -17,7 +17,7 @@
     },
     {
       "path": "BUILDING.md",
-      "sha256": "ba1c5d36e3e3afb23c36e10520430ac7a22643be3b71cee9bb45b2c4e7ca7229",
+      "sha256": "663909b2416242a2d2e210b2f7e6220fd636560aa73c56a93df75d9a54b3b53f",
       "size": 3718
     },
     {
@@ -32,7 +32,7 @@
     },
     {
       "path": "INSTALL.md",
-      "sha256": "ba87cf4c636a88d3cc509cf080fdf65c787fc64076fd3a6fd40447df879ea2b7",
+      "sha256": "faf227116e88af5009c1b18b225755b2bd26bd4c22063cff15024660d48eda2e",
       "size": 6093
     },
     {
@@ -42,23 +42,23 @@
     },
     {
       "path": "MAINTAINING.md",
-      "sha256": "d9e20610456f10d8c88b12259de285eab1cbdc5751afe4b227ab854a864c41d0",
-      "size": 3879
+      "sha256": "efbe496648f0b7e8d5ad02e23264181c08e9cf35ee4da3279046e38fa9da0b73",
+      "size": 4148
     },
     {
       "path": "NOTICE",
-      "sha256": "4874b8256c601fff088c3b5a765a659ef235c65fe7e03bf3d0fab881ad56498f",
+      "sha256": "6e028929cadc25fb388562420408d405dfc3873c030888cbf76bb9eccbf25a8c",
       "size": 1778
     },
     {
       "path": "README.md",
-      "sha256": "9cf3f2bbf20d4b370e33d9270a5deafd3ed508c6c6a951b773a415abefb4e7bb",
-      "size": 6504
+      "sha256": "09e5804d7f0bd7560d5b99cad0f30cd5be02e65787aff538efc0d35f121a603c",
+      "size": 6807
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "b5daf1a7a8f2af5b6dbf46625fd5e9cbf8730ca973ddec2a82454717db665404",
-      "size": 4673
+      "sha256": "1e9bdaa38c89b815abfb32d5408449d0496d7ff2d60eb0ca33af6e8ace815b4a",
+      "size": 5399
     },
     {
       "path": "SOURCE.md",
@@ -72,13 +72,13 @@
     },
     {
       "path": "tools/publish_release.py",
-      "sha256": "d399b54d1801add0c0144333342844b03a5cc53c141fc313f8f5a67fece443e2",
-      "size": 40555
+      "sha256": "0106a45c37bfa2cdcca3091f2019656ce03a2691fa14b44ce5905704aaac6b79",
+      "size": 40952
     },
     {
       "path": "tools/test_publish_release.py",
-      "sha256": "65453a99d6dd227bf1fe19d9f24ff0a0a96fc97d8249f0a662b2fdde5f6603d4",
-      "size": 29923
+      "sha256": "a3737bf6d8291c8838a667a8d142ab38deaef081346fc581be93784e218beb31",
+      "size": 32327
     },
     {
       "path": "updater/PROVENANCE.md",
@@ -158,5 +158,5 @@
   ],
   "schema": 1,
   "scope": "Public updater, documentation and build/release tooling; separate from runtime inputs",
-  "version": "v0.1.0"
+  "version": "v0.1.1"
 }

@@ -55,6 +55,11 @@ with the public snapshot and creates or verifies the matching immutable tag.
 Staging creates a draft and uploads the reviewed assets. It does not publish
 the stable release.
 
+If the publication gate stops a draft and its source requires a correction,
+prepare a new patch version and source tag. Keep the previous tag unchanged;
+do not reuse it for different source bytes. The held v0.1.0 draft and corrected
+v0.1.1 candidate follow this rule.
+
 Review the draft and run the manual **Publish a reviewed stable release**
 workflow with its `vX.Y.Z` tag. The workflow checks out that tag, verifies the
 draft assets and corresponding source, rebuilds both DLLs and runs all native

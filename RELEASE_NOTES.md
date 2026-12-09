@@ -1,12 +1,26 @@
-# Federation War v0.1.0
+# Federation War v0.1.1
 
 Initial public stable distribution — 9 December 2026.
 
 This release publishes the cumulative runtime revision
 `de726a18d1116cc018129ae25178f0bac73b7eae` for the **re-stta 0.3.1 rebuild**.
 The downloadable game package is byte-for-byte identical to the already tested
-runtime package; only its public filename is new. The mod's `v0.1.0` version
+runtime package; only its public filename is new. The mod's `v0.1.1` version
 does not change the required upstream version.
+
+## Release preparation correction
+
+The v0.1.0 candidate remained an **unpublished draft** after the Windows
+publication gate found that Python normalized backslashes in archive member
+names used by the publisher and its test fixtures. It was never promoted to
+the public stable channel.
+
+v0.1.1 checks the original ZIP member names before platform normalization and
+uses archive fixtures with literal filename bytes. This correction concerns
+the maintainer publication tools and their regression coverage. The cumulative
+game package and `FW-Updater.exe` remain byte-for-byte unchanged. The earlier
+v0.1.0 source tag is retained without moving it; v0.1.1 identifies the corrected
+public source snapshot and release metadata.
 
 ## Latest fixes
 
@@ -77,7 +91,7 @@ Expanded saves require a compatible expanded runtime.
 
 | Component | SHA-256 |
 | --- | --- |
-| `Federation-War-v0.1.0.zip` | `698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346` |
+| `Federation-War-v0.1.1.zip` | `698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346` |
 | `stta-re.dll` | `9c3cfbbe0c5f14a9d6f844a65c8829742a89ba3210282de54c7db74b5288a817` |
 | `D3D.dll` | `b854e7784a5700482348019ee8f9e3750ed132cce3060fd18e976443c102b05c` |
 

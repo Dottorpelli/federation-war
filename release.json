@@ -1,7 +1,7 @@
 {
   "artwork_files": 90,
   "channel": "stable",
-  "distribution_inputs_sha256": "778853fec01d70a67510505e6b53fbe83372a0df11cbf43374318260cc4fe194",
+  "distribution_inputs_sha256": "3031193ce0751f23f259ba6c52d47682fcf3dc9876260e97ef54d2b0a0f90354",
   "dlls": {
     "D3D.dll": {
       "sha256": "b854e7784a5700482348019ee8f9e3750ed132cce3060fd18e976443c102b05c",
@@ -16,7 +16,7 @@
   "manifest_entries": 109,
   "manifest_sha256": "b8971c4a939798c9758d824f4d719c864ecf3677a9379dbaabffd917c96cee34",
   "package": {
-    "name": "Federation-War-v0.1.0.zip",
+    "name": "Federation-War-v0.1.1.zip",
     "sha256": "698814d69cd323c8a95e0dcbfb6328f3bc7f366b33275252861da7b96459a346",
     "size": 5793389
   },
@@ -25,7 +25,7 @@
   "public_runtime_bytes_unchanged": true,
   "runtime_commit": "de726a18d1116cc018129ae25178f0bac73b7eae",
   "schema": 1,
-  "source_inputs_sha256": "2ea9517f5e6e11133a5de0c07db448fd178d9ea997ce2aa14b14da992d7f02ba",
+  "source_inputs_sha256": "ee563c27af451e962d818ff06742981684def733ba9eb65b32fdfdb8902d8c72",
   "test_checks": {
     "equipment_frame": 66,
     "equipment_native_editor": 197,
@@ -79,6 +79,6 @@
   },
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_version": "0.3.1",
-  "version": "v0.1.0",
+  "version": "v0.1.1",
   "windows_runtime_test_programs": 27
 }
