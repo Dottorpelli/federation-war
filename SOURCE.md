@@ -8,7 +8,7 @@ The cumulative runtime is generated from two identified inputs:
    `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`, from
    <https://github.com/maluramichael/re-stta>.
 2. The complete Federation War cumulative overlay from runtime revision
-   `edf556983ed42da58f70648ebc5b58ec6528d6d3`, exported into `overlay/`.
+   `5f3b6256ac42742d7a07b189e405d20ddae2c95a`, exported into `overlay/`.
 
 The source bundle contains every overlay Python module, C/C++ header, test
 source and test-generation template needed by `apply.py`, plus all six INI
@@ -34,7 +34,9 @@ recoverable path-search exhaustion, native neighbour-collector regression
 coverage, the corrected nest-spawn coordinate transfer and bounded transfers
 into full route nodes. The HD front-end target, rank-v6 atlas density, adaptive
 bitmap icons and higher-density native font frames are included with their
-regressions. These 134 inputs are the complete cumulative runtime source set.
+regressions. The v0.1.6 source reconstruction, 1440p mission target, compact HUD,
+model refinement, longer draw LOD and terrain detail policies are also included.
+These 139 inputs are the complete cumulative runtime source set.
 
 The original exact-checkout and clean-tree guards in `apply.py` remain intact.
 The build helper adds a prominent Federation War modification notice to each

@@ -16,8 +16,9 @@ inline Settings& settings() {
         if(length && length<MAX_PATH) {
             value.enabled=GetPrivateProfileIntA("Visuals","Enabled",0,path)!=0 &&
                 GetPrivateProfileIntA("Geometry","Enabled",0,path)!=0;
-            value.percent=detail_percent(static_cast<int>(GetPrivateProfileIntA(
-                "Geometry","TerrainDetailPercent",150,path)));
+            const bool quality_preset=GetPrivateProfileIntA("Visuals","QualityPreset",1,path)!=0;
+            value.percent=effective_detail_percent(static_cast<int>(GetPrivateProfileIntA(
+                "Geometry","TerrainDetailPercent",150,path)),quality_preset);
         }
     }
     return value;

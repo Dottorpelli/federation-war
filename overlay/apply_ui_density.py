@@ -1,4 +1,4 @@
-"""Optional high-density front-end target; native logical coordinates stay 640x480.
+"""Optional dense frontend/mission targets; native logical coordinates stay intact.
 
 Only the existing display creation/release and final projected draw boundaries
 are amended. No native simulation, projection, widget, mouse or batch ownership
@@ -45,7 +45,8 @@ def apply_ui_density(root, change):
         "    // Optional raster-only upgrade after native setup, before features/textures/VBs exist.\n"
         "    RECT fw_client{};\n"
         "    GetClientRect(at<HWND>(ctx, 0x370), &fw_client);\n"
-        "    const auto fw_output = g_box_active ? g_box : d3d::fit(fw_client.right, fw_client.bottom, 640, 480);\n"
+        "    const auto fw_output = g_box_active ? g_box : d3d::fit(fw_client.right, fw_client.bottom,\n"
+        "        at(ctx, 0x3ac), at(ctx, 0x3b0));\n"
         "    fw031::ui_density::try_upgrade(ctx, g_box_active || at(ctx, 0x1a0) == 0, fw_output.w, fw_output.h);\n"
         "    return 1;")
     function(path, "10007560", "    purge_textures_100032d0()(obj);",
@@ -96,7 +97,7 @@ def apply_ui_density(root, change):
             raise RuntimeError(f"Frontend density: unhandled native final draw in {filename}")
     (root / "fw_ui_density_tests.cpp").write_text(
         (here / "test_ui_density.cpp").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
-    with (root / "CMakeLists.txt").open("a", encoding="utf-8") as file:
+    with (root / "CMakeLists.txt").open("a", encoding="utf-8", newline="\n") as file:
         file.write("\nadd_executable(fw_ui_density_tests fw_ui_density_tests.cpp)\n"
                    "target_include_directories(fw_ui_density_tests PRIVATE src/d3d/game src/d3d)\n"
                    "target_compile_features(fw_ui_density_tests PRIVATE cxx_std_20)\n"

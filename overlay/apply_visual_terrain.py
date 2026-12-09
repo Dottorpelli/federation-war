@@ -21,6 +21,6 @@ def apply_visual_terrain(root, change):
     change(path, old, new)
     (root / "fw_visual_terrain_tests.cpp").write_text(
         (here / "test_visual_terrain.cpp").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
-    with (root / "CMakeLists.txt").open("a", encoding="utf-8") as file:
+    with (root / "CMakeLists.txt").open("a", encoding="utf-8", newline="\n") as file:
         file.write("\nadd_executable(fw_visual_terrain_tests fw_visual_terrain_tests.cpp)\n"
                    "target_include_directories(fw_visual_terrain_tests PRIVATE src/d3d/game)\n")

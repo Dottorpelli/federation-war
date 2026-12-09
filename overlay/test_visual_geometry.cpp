@@ -1,4 +1,5 @@
 #include "fw_visual_geometry_rules.h"
+#include <bit>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
@@ -11,6 +12,54 @@ void require(bool condition,const char* text) {
     if(!condition) {std::fprintf(stderr,"FAIL: %s\n",text);std::exit(1);}
 }
 bool equal(Vec3 a,Vec3 b,float tolerance=1.0e-5f) {return length(a-b)<tolerance;}
+bool same(float a,float b) {
+    return std::bit_cast<std::uint32_t>(a)==std::bit_cast<std::uint32_t>(b);
+}
+void quality_policy_tests() {
+    require(effective_passes(1,true)==2,"quality preset upgrades the preserved one-pass default");
+    require(effective_passes(1,false)==1,"quality opt-out keeps the preserved one-pass setting");
+    require(effective_passes(2,true)==2&&effective_passes(2,false)==2,"custom two-pass setting is preserved");
+    require(effective_passes(0,true)==1&&effective_passes(100,true)==2,"pass count retains original safe bounds");
+    require(default_lod_distance_percent(true)==200&&default_lod_distance_percent(false)==100,
+            "missing LOD setting follows the quality preset");
+    require(lod_distance_percent(-1)==100&&lod_distance_percent(250)==200,
+            "LOD range has a bounded two-times maximum");
+    for(int percent=100;percent<=200;++percent)
+        require(lod_distance_percent(percent)==percent,"valid explicit LOD range is preserved");
+    for(const float input:{0.f,-0.f,-1.f,1.f,100.f,std::numeric_limits<float>::max(),
+            std::numeric_limits<float>::denorm_min(),std::numeric_limits<float>::infinity(),
+            -std::numeric_limits<float>::infinity(),std::bit_cast<float>(std::uint32_t{0x7fc12345})}) {
+        require(same(lod_distance_squared(input,false,200),input),"disabled geometry keeps exact distance bits");
+        require(same(lod_distance_squared(input,true,100),input),"literal 100 percent keeps exact distance bits");
+        if(!(input>0.f)||!std::isfinite(input))
+            require(same(lod_distance_squared(input,true,200),input),"invalid native distance is unchanged");
+        else {
+            const float result=lod_distance_squared(input,true,200);
+            require(std::isfinite(result)&&result>0.f&&result<=input,"LOD scaling is finite and cannot underflow to zero");
+        }
+    }
+    require(lod_distance_squared(400.f,true,200)==100.f,"twice the range uses one quarter of squared distance");
+    require(std::abs(lod_distance_squared(225.f,true,150)-100.f)<0.0001f,
+            "custom range scales squared rather than linear distance");
+    // Representative six-threshold selector. The native selector is left in
+    // place; this verifies level ordering, clamping, and a doubled transition
+    // range without claiming these invented values are game constants.
+    const auto select=[](float squared,unsigned max_level) {
+        const std::array<float,6> thresholds{100.f,400.f,900.f,1600.f,2500.f,3600.f};
+        unsigned level=0;
+        for(const auto threshold:thresholds) {if(squared<threshold) break;++level;}
+        return std::min(level,max_level);
+    };
+    for(unsigned max_level=0;max_level<=8;++max_level) for(int step=0;step<500;++step) {
+        const float distance=static_cast<float>(step)*0.25f,squared=distance*distance;
+        const auto native=select(squared,max_level);
+        const auto high=select(lod_distance_squared(squared,true,200),max_level);
+        require(high<=native,"longer draw range never selects a coarser original LOD");
+        require(high==select(squared*0.25f,max_level),"every representative LOD transition doubles its range");
+        require(select(lod_distance_squared(squared,false,200),max_level)==native,
+                "disabled draw range leaves the selected level unchanged");
+    }
+}
 Face face(const std::vector<Vertex>& vertices,std::uint32_t a,std::uint32_t b,std::uint32_t c) {
     Face f;f.index={a,b,c};
     f.normal=normalize(cross(vertices[b].position-vertices[a].position,
@@ -107,6 +156,26 @@ void geometry_tests() {
             capped.vertices.size()<=source.vertices.size()+4,"small budget produces bounded useful detail");
     const auto second=refine(detailed,{4096,96});
     require(second.faces.empty()||second.faces.size()<=96,"second optional pass respects absolute cap");
+    const auto twice=refine(detailed);
+    require(twice.faces.size()>detailed.faces.size()&&twice.faces.size()<=source.faces.size()*4,
+            "two useful passes remain at most four times the original faces");
+    require(std::memcmp(twice.vertices.data(),source.vertices.data(),source.vertices.size()*sizeof(Vertex))==0,
+            "two passes keep all original positions, normals, colors and UVs byte-identical");
+    uses.clear();
+    for(const auto& f:twice.faces) {
+        const auto center=(twice.vertices[f.index[0]].position+twice.vertices[f.index[1]].position+
+                           twice.vertices[f.index[2]].position)*(1.f/3.f);
+        require(dot(center,f.normal)>0,"second pass preserves outward face winding");
+        require(std::abs(length(f.normal)-1.f)<1.0e-5f,"second pass preserves unit face normals");
+        for(std::size_t j=0;j<3;++j)
+            ++uses[edge_key(twice.vertices[f.index[j]].position,twice.vertices[f.index[(j+1)%3]].position)];
+    }
+    for(const auto& [key,count]:uses) {(void)key;require(count==2,"two passes keep duplicated UV boundaries watertight");}
+    for(const auto& v:twice.vertices) {
+        require(dot(v.position,v.position)<=1.00001f,"two passes retain the original bounding sphere");
+        require(std::abs(v.position.x)<=1&&std::abs(v.position.y)<=1&&std::abs(v.position.z)<=1,
+                "two passes retain the original bounding box");
+    }
 
     Mesh plane;plane.vertices={vertex({0,0,0}),vertex({1,0,0}),vertex({1,1,0}),vertex({0,1,0})};
     plane.faces={face(plane.vertices,0,1,2),face(plane.vertices,0,2,3)};
@@ -134,7 +203,7 @@ void header_tests() {
 }
 }
 int main() {
-    geometry_tests();header_tests();
+    quality_policy_tests();geometry_tests();header_tests();
     std::printf("Visual geometry: %d invariant checks passed.\n",checks);
     return 0;
 }

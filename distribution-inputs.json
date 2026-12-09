@@ -17,7 +17,7 @@
     },
     {
       "path": "BUILDING.md",
-      "sha256": "8ce217ee852bf821538635de14eb6f285ce137795c1f94b368fbcd91b445ab42",
+      "sha256": "fdb68efc009d4421fc64a278dcd0c73a5ff376dd6ebea76ec86b0218391ab788",
       "size": 5508
     },
     {
@@ -32,8 +32,8 @@
     },
     {
       "path": "INSTALL.md",
-      "sha256": "cc703eb118b03d299fbf1bd721fc40d609967bda10d605e8a2de50bb06513bff",
-      "size": 6990
+      "sha256": "967110c691c9e7c7abcd65ae6f57ff95baf52833c5ab041b7cd4ff2f223a5d0e",
+      "size": 7823
     },
     {
       "path": "LICENSE",
@@ -42,37 +42,37 @@
     },
     {
       "path": "MAINTAINING.md",
-      "sha256": "138f54e871c241ea540537bdc5416b663eaf05c93dbce8e0dcbfcd80bd6e3311",
-      "size": 5171
+      "sha256": "269818d9a984588027b87d3f3eb14109a2149575fbc199d6ed6e87537a827774",
+      "size": 5319
     },
     {
       "path": "NOTICE",
-      "sha256": "5a596d589fa7ff9a6582afeee9dbae42060b15f9f71f94b5d010a0ec74c6a604",
+      "sha256": "39b0b01959df9d30aaff343996c70413838a6cb45fa850a7386f47aaf70740f0",
       "size": 1778
     },
     {
       "path": "README.md",
-      "sha256": "e6f09bbd826859e7c61ce85733852dfa246542def84447f60e3521f9bac0ffa7",
-      "size": 3819
+      "sha256": "f53425945a0eb6b4ddca7c6bf1eb4ccca836167baa4f625300952d6dc41cf251",
+      "size": 3825
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "d59e151751549434d02d89fe0f7f02082703f4bb2d464a49078767d3f323633c",
-      "size": 1529
+      "sha256": "62007a1f86349c732d67f6cc83bf65b4edce840e821a472eb8f9ddb89c0ba367",
+      "size": 1596
     },
     {
       "path": "SOURCE.md",
-      "sha256": "d92738e6c99048cdf692bfcd8686691900e054515baa43e3d63c325a0d978c81",
-      "size": 4652
+      "sha256": "853cbe6c8c89b2b1219c2cb37757cc090783344f010c4041faeeb0ac4ca50b93",
+      "size": 4802
     },
     {
       "path": "TECHNICAL_NOTES.md",
-      "sha256": "ee26e281b68f962e10164f1a933fd541ad05a2dd416f3e422ed20a66ae8a2597",
-      "size": 15098
+      "sha256": "4595f0d498ccacadd67e5185f7e7b11c31ecbbb67227c65d7254206ce9fcb03c",
+      "size": 19924
     },
     {
       "path": "tools/build_runtime.py",
-      "sha256": "23ccc8b2f6e8a9e9aab3bc1f0748b0fedd83dd054946b20e721c640360b792fb",
+      "sha256": "77cabcc38746f3e12abfe24241fb8de7ea35572d4f715d9330a2163bf276f4fc",
       "size": 8065
     },
     {
@@ -92,8 +92,8 @@
     },
     {
       "path": "updater/README.md",
-      "sha256": "9d5dd099770ceccaeaa4bf67105e62f24ff1615cd3839f4b45f41172b59088cb",
-      "size": 8362
+      "sha256": "032ae7b8742f18830fa161db4b106bd26326f76e275d0b43a6e178d64ada08ad",
+      "size": 8410
     },
     {
       "path": "updater/go.mod",
@@ -163,5 +163,5 @@
   ],
   "schema": 1,
   "scope": "Public updater, documentation and build/release tooling; separate from runtime inputs",
-  "version": "v0.1.5"
+  "version": "v0.1.6"
 }

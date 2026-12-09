@@ -5,7 +5,8 @@ from pathlib import Path
 def apply_visual_texture(root, change):
     root = Path(root)
     here = Path(__file__).resolve().parent
-    for filename in ("fw_visual_texture_rules.h", "fw_visual_texture.h"):
+    for filename in ("fw_visual_texture_rules.h", "fw_visual_texture_source.h", "fw_image_reconstruction.h",
+                     "fw_visual_texture_quality.h", "fw_visual_texture.h"):
         (root / "src/d3d/game" / filename).write_text(
             (here / filename).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     path = "src/d3d/game/d3d_0e.cpp"
@@ -41,6 +42,6 @@ def apply_visual_texture(root, change):
         change(path, body, updated)
     (root / "fw_visual_texture_tests.cpp").write_text(
         (here / "test_visual_texture.cpp").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
-    with (root / "CMakeLists.txt").open("a", encoding="utf-8") as file:
+    with (root / "CMakeLists.txt").open("a", encoding="utf-8", newline="\n") as file:
         file.write("\nadd_executable(fw_visual_texture_tests fw_visual_texture_tests.cpp)\n"
                    "target_include_directories(fw_visual_texture_tests PRIVATE src/d3d/game)\n")

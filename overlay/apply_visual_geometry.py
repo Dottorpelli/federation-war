@@ -26,6 +26,15 @@ def apply_visual_geometry(root: Path, change: Callable[[str, str, str], None]) -
                                                                at<uint32_t>(rec, 4), &g_data_5c69f0, g_data_5be674);'''
     change(source, before, after)
 
+    # This distance belongs only to object draw-LOD selection. Leave the
+    # selector itself and its BSP caller untouched. The resulting level still
+    # chooses the original hierarchy and is inherited by attached subobjects.
+    change(source, '''            const uint32_t lv = level_by_threshold_535860(
+                g_dat_5be670, d, at<uint32_t>(g_spw_types, at<int>(obj, 0x14) * 0x60 + 0x20) - 1);''',
+           '''            const uint32_t lv = level_by_threshold_535860(
+                g_dat_5be670, fw_visual::geometry::native_lod_distance_squared(d),
+                at<uint32_t>(g_spw_types, at<int>(obj, 0x14) * 0x60 + 0x20) - 1);''')
+
     # Invalidate before any release, allocation/reuse or bone-set replacement.
     for path, anchor in (
         ("src/re/game/text_53.cpp", "int __cdecl spw_type_build_5340e0(uint8_t* obj, uint8_t* t, uint8_t* m, uint8_t* names, float scale) {"),
@@ -53,4 +62,4 @@ def apply_visual_geometry(root: Path, change: Callable[[str, str, str], None]) -
 # Pure surface and native-header invariants; no original game assets required.
 add_executable(fw_visual_geometry_tests fw_visual_geometry_tests.cpp)
 target_include_directories(fw_visual_geometry_tests PRIVATE src/re/game)
-''', encoding="utf-8")
+''', encoding="utf-8", newline="\n")

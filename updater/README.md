@@ -8,7 +8,8 @@ browser runtime or separate Go installation is required to run the executable.
 
 ## Upgrade from updater 3.0.0
 
-Download this 3.0.1 executable manually before installing Federation War v0.1.5.
+An existing 3.0.1 executable can install Federation War v0.1.6 directly.
+Download 3.0.1 manually if you still use updater 3.0.0.
 Version 3.0.0 deliberately rejects the new rank v6 filenames. Version 3.0.1
 accepts the exact reviewed v5 and v6 rank sets, retaining the same preservation,
 backup and rollback rules. It does not replace its own executable.
@@ -51,8 +52,8 @@ Anonymous GitHub rate limits can be resolved by trying again later.
 
 ## Files and settings
 
-The v0.1.5 package is the accepted cumulative runtime at commit
-`edf556983ed42da58f70648ebc5b58ec6528d6d3`. It contains the matching `stta-re.dll`
+The v0.1.6 package is the accepted cumulative runtime at commit
+`5f3b6256ac42742d7a07b189e405d20ddae2c95a`. It contains the matching `stta-re.dll`
 and `D3D.dll`, authored rank and medal artwork, six configuration files and
 technical documentation: **109 manifest entries plus `fw-update.json`**.
 

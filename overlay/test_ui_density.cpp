@@ -73,6 +73,54 @@ void extent_and_input_tests() {
         }
     }
 }
+void scene_extent_and_input_tests() {
+    const ui::Extent logical{1280,720};
+    auto extent=ui::target_extent(2560,1440,logical);
+    CHECK(extent.width==2560&&extent.height==1440);
+    extent=ui::target_extent(3840,2160,logical);
+    CHECK(extent.width==3840&&extent.height==2160);
+    extent=ui::target_extent(7680,4320,logical);
+    CHECK(extent.width==3840&&extent.height==2160);
+    extent=ui::target_extent(2560,1440,logical,150);
+    CHECK(extent.width==1920&&extent.height==1080);
+    extent=ui::target_extent(2560,1440,ui::Extent{2560,1440});
+    CHECK(extent.width==2560&&extent.height==1440);
+    for(auto invalid:{ui::Extent{0,720},{1280,-1},{16385,720}}) {
+        extent=ui::target_extent(3840,2160,invalid);
+        CHECK(extent.width==640&&extent.height==480);
+    }
+    for(auto native:{logical,ui::Extent{1920,1080},ui::Extent{2560,1440}}) {
+        for(auto desktop:{ui::Extent{1280,720},{1920,1080},{2560,1440},{3440,1440},
+                          {3840,2160},{5120,2160},{7680,4320},{16384,16384}}) {
+            for(bool boxed:{false,true}) {
+                const auto view=boxed?d3d::letterbox(desktop.width,desktop.height,native.width,native.height):
+                                      d3d::fit(desktop.width,desktop.height,native.width,native.height);
+                const auto raster=ui::target_extent(view.w,view.h,native);
+                CHECK(raster.width>=native.width&&raster.height>=native.height);
+                CHECK(static_cast<std::uint64_t>(raster.width)*raster.height<=ui::maximum_target_pixels);
+                const auto scale=ui::scale_for(raster,native);
+                CHECK(scale.x<=4.5f&&scale.y<=4.5f);
+                // Projected world coordinates can straddle the clipped edges.
+                // Preserve normalized camera position, FOV, depth and the
+                // same published view rectangle used by native mouse picking.
+                for(int y=-180;y<=native.height+180;y+=180) for(int x=-160;x<=native.width+160;x+=160) {
+                    Vertex vertex{static_cast<float>(x)-.5f,static_cast<float>(y)-.5f,
+                                  .63f,.25f,0xdeadbeefu,0x01020304u,.35f,.85f};
+                    const Vertex original=vertex;
+                    if(ui::expanded(scale)) CHECK(ui::scale_xy(&vertex,1,sizeof(Vertex),scale));
+                    CHECK(std::memcmp(&vertex.z,&original.z,24)==0);
+                    const double normalized_x=(static_cast<double>(vertex.x)+.5)/raster.width;
+                    const double normalized_y=(static_cast<double>(vertex.y)+.5)/raster.height;
+                    CHECK(nearly_equal(normalized_x,static_cast<double>(x)/native.width));
+                    CHECK(nearly_equal(normalized_y,static_cast<double>(y)/native.height));
+                    const double screen_x=view.x+normalized_x*view.w,screen_y=view.y+normalized_y*view.h;
+                    CHECK(nearly_equal((screen_x-view.x)*native.width/view.w,x));
+                    CHECK(nearly_equal((screen_y-view.y)*native.height/view.h,y));
+                }
+            }
+        }
+    }
+}
 void vertex_tests() {
     for (float scale : {1.25f, 1.5f, 2.f, 3.f, 4.f, 4.5f}) {
         std::array<Vertex, 1002> vertices{};
@@ -137,7 +185,11 @@ struct Backend {
     unsigned allocations = 0, queries = 0;
     std::uintptr_t bound = 1;
     ui::Viewport viewport{};
-    Backend() { surfaces[1] = {2, {}, 2}; surfaces[2] = {2, {}, 0}; }
+    explicit Backend(ui::Extent logical={}) {
+        surfaces[1] = {2, logical, 2}; surfaces[2] = {2, logical, 0};
+        viewport.width=static_cast<std::uint32_t>(logical.width);
+        viewport.height=static_cast<std::uint32_t>(logical.height);
+    }
     std::uintptr_t create_color(ui::Extent e) {
         ++allocations; if (color_fail) return 0;
         surfaces[3] = {1, e, 0}; if (color_size_fail) --surfaces[3].extent.width; return 3;
@@ -163,7 +215,9 @@ struct Backend {
     }
     std::uintptr_t bound_target() { ++queries; return query_fail ? 0 : bound; }
     bool set_viewport(const ui::Viewport& v) {
-        if ((v.width == 640 && old_view_fail) || (v.width > 640 && high_view_fail)) return false;
+        const bool original=v.width==static_cast<std::uint32_t>(surfaces[1].extent.width)&&
+                            v.height==static_cast<std::uint32_t>(surfaces[1].extent.height);
+        if (original?old_view_fail:high_view_fail) return false;
         viewport = v; return true;
     }
     bool clear(bool depth) { CHECK(!depth || surfaces[bound].attachment != 0); return !clear_fail; }
@@ -185,8 +239,10 @@ struct Backend {
 };
 void allocation_tests() {
     ui::Target original{}; original.color = 1; original.depth = 2;
-    for (unsigned fail = 0; fail <= 16; ++fail) {
-        Backend api;
+    for(auto logical:{ui::Extent{},ui::Extent{1280,720}}) for (unsigned fail = 0; fail <= 16; ++fail) {
+        Backend api(logical);
+        original.size=logical;
+        const ui::Extent physical=logical.width==640?ui::Extent{2880,2160}:ui::Extent{2560,1440};
         switch (fail) {
         case 1: api.color_fail = true; break;
         case 2: api.color_size_fail = true; break;
@@ -205,7 +261,7 @@ void allocation_tests() {
         case 15: api.high_bind_fail = api.high_bind_changes_on_failure = api.old_bind_fail = api.query_fail = true; break;
         case 16: api.high_bind_fail = api.old_bind_fail = api.query_fail = true; break;
         }
-        const auto upgrade = ui::allocate_target(api, original, {2880, 2160}, true);
+        const auto upgrade = ui::allocate_target(api, original, physical, true);
         CHECK(upgrade.committed == (fail == 0 || fail == 10 || fail >= 14));
         CHECK(upgrade.pending_fallback == (fail == 10 || fail >= 14));
         CHECK(upgrade.pending_viewport == (fail == 11));
@@ -214,7 +270,7 @@ void allocation_tests() {
             CHECK(api.bound == (fail == 16 ? 1u : 3u) && upgrade.live.color == 3 && upgrade.live.depth == 4);
             CHECK(api.surfaces[1].refs == (api.bound == 1 ? 2u : 1u) && api.surfaces[2].refs == 2);
             CHECK(api.surfaces[3].refs == (api.bound == 3 ? 2u : 1u) && api.surfaces[4].refs == 2);
-            CHECK(upgrade.live.size.width == 2880 && upgrade.live.size.height == 2160);
+            CHECK(upgrade.live.size.width == physical.width && upgrade.live.size.height == physical.height);
             if (fail == 10 || fail >= 14) {
                 const auto failed_restore = ui::restore_target(api, upgrade.original);
                 CHECK(!failed_restore.bound);
@@ -226,14 +282,17 @@ void allocation_tests() {
         } else {
             CHECK(api.bound == 1 && api.surfaces[3].refs == 0 && api.surfaces[4].refs == 0);
             if (fail == 11) {
-                CHECK(api.viewport.width == 2880 && upgrade.original.viewport.width == 640);
+                CHECK(api.viewport.width == static_cast<std::uint32_t>(physical.width)&&
+                      upgrade.original.viewport.width == static_cast<std::uint32_t>(logical.width));
                 api.old_view_fail = false;
                 CHECK(api.set_viewport(upgrade.original.viewport));
             }
-            CHECK(api.viewport.width == 640 && api.viewport.height == 480);
+            CHECK(api.viewport.width == static_cast<std::uint32_t>(logical.width)&&
+                  api.viewport.height == static_cast<std::uint32_t>(logical.height));
         }
         api.shutdown(upgrade);
     }
+    original.size={};
     Backend api;
     const auto disabled = ui::allocate_target(api, original, {640, 480}, true);
     CHECK(!disabled.committed && api.allocations == 0);
@@ -244,6 +303,35 @@ void allocation_tests() {
     const auto upgrade = ui::allocate_target(no_depth, original, {1280, 960}, false);
     CHECK(upgrade.committed && upgrade.live.depth == 0 && no_depth.allocations == 1);
     no_depth.shutdown(upgrade);
+    // Nonstandard clip/depth conventions are retained, not reinterpreted. The
+    // optional allocation is discarded before changing the device binding.
+    for(int variant=0;variant<8;++variant) {
+        Backend clipped({1280,720});
+        ui::Target native{}; native.color=1;native.depth=2;native.size={1280,720};
+        switch(variant) {
+        case 0:clipped.viewport.x=1;break;
+        case 1:clipped.viewport.y=1;break;
+        case 2:--clipped.viewport.width;break;
+        case 3:--clipped.viewport.height;break;
+        case 4:clipped.viewport.minimum_z=-.1f;break;
+        case 5:clipped.viewport.maximum_z=1.1f;break;
+        case 6:clipped.viewport.minimum_z=1.f;clipped.viewport.maximum_z=0.f;break;
+        case 7:clipped.viewport.minimum_z=std::numeric_limits<float>::quiet_NaN();break;
+        }
+        const auto rejected=ui::allocate_target(clipped,native,{2560,1440},true);
+        CHECK(!rejected.committed&&!rejected.pending_fallback&&!rejected.pending_viewport);
+        CHECK(clipped.bound==1&&clipped.surfaces[3].refs==0&&clipped.surfaces[4].refs==0);
+        clipped.shutdown(rejected);
+    }
+    Backend depth_range({1280,720});
+    depth_range.viewport.minimum_z=.2f;depth_range.viewport.maximum_z=.8f;
+    original.size={1280,720};original.depth=2;
+    const auto ranged=ui::allocate_target(depth_range,original,{2560,1440},true);
+    CHECK(ranged.committed&&depth_range.viewport.minimum_z==.2f&&depth_range.viewport.maximum_z==.8f);
+    CHECK(ui::restore_target(depth_range,ranged.original).viewport_restored);
+    CHECK(depth_range.viewport.width==1280&&depth_range.viewport.height==720&&
+          depth_range.viewport.minimum_z==.2f&&depth_range.viewport.maximum_z==.8f);
+    depth_range.shutdown(ranged);
 }
 } // namespace
 
@@ -335,8 +423,9 @@ int __stdcall device_target(void* object, void* target, std::uint32_t flags) {
     auto& d = *static_cast<Device*>(object);
     auto* s = static_cast<Surface*>(target);
     CHECK(flags == 0 && s && s->refs > 0);
-    const bool fail = s->extent.width == 640 ? d.driver->fail_rollback : d.driver->fail_bind;
-    const bool changes = s->extent.width == 640 ? d.driver->old_changes_on_failure : d.driver->high_changes_on_failure;
+    const bool original=s==d.driver->surfaces.front().get();
+    const bool fail = original ? d.driver->fail_rollback : d.driver->fail_bind;
+    const bool changes = original ? d.driver->old_changes_on_failure : d.driver->high_changes_on_failure;
     if (fail && !changes) return -1;
     ++s->refs; if (d.bound) surface_release(d.bound); d.bound = s; return fail ? -1 : 0;
 }
@@ -352,7 +441,10 @@ int __stdcall device_get_view(void* object, ui::Viewport* viewport) {
 }
 int __stdcall device_set_view(void* object, const ui::Viewport* viewport) {
     auto& d = *static_cast<Device*>(object);
-    if (viewport->width == 640 ? d.driver->fail_old_view : d.driver->fail_high_view) return -1;
+    const auto native=d.driver->surfaces.front()->extent;
+    const bool original=viewport->width==static_cast<std::uint32_t>(native.width)&&
+                        viewport->height==static_cast<std::uint32_t>(native.height);
+    if (original ? d.driver->fail_old_view : d.driver->fail_high_view) return -1;
     d.viewport = *viewport; return 0;
 }
 int __stdcall device_clear(void* object, std::uint32_t count, void* rectangles,
@@ -387,7 +479,7 @@ struct Fixture {
     alignas(4) std::array<std::uint8_t, 0x3bc> owner{};
     alignas(4) std::array<std::uint8_t, 0x30> format{};
     Surface *original_color, *original_depth;
-    Fixture() {
+    explicit Fixture(ui::Extent logical={}) {
         ui::state() = {}; ui::state().configured = true;
         dd_table[6] = reinterpret_cast<void*>(driver_create); driver.table = dd_table.data();
         device_table[8] = reinterpret_cast<void*>(device_target);
@@ -398,7 +490,9 @@ struct Fixture {
         device_table[25] = reinterpret_cast<void*>(device_primitive);
         device_table[32] = reinterpret_cast<void*>(device_indexed);
         driver.device.table = device_table.data(); driver.device.driver = &driver;
-        original_color = make_surface(driver, {}); original_depth = make_surface(driver, {});
+        original_color = make_surface(driver, logical); original_depth = make_surface(driver, logical);
+        driver.device.viewport.width=static_cast<std::uint32_t>(logical.width);
+        driver.device.viewport.height=static_cast<std::uint32_t>(logical.height);
         surface_attach(original_color, original_depth);
         device_target(&driver.device, original_color, 0);
         ui::field<void*>(owner.data(), 0x354) = &driver;
@@ -408,14 +502,21 @@ struct Fixture {
         ui::field<void*>(owner.data(), 0x39c) = format.data();
         ui::field<std::uint32_t>(format.data(), 0x10) = 16;
         ui::field<std::uint32_t>(format.data(), 0x18) = 0xffffu;
-        ui::field<int>(owner.data(), 0x3ac) = 640; ui::field<int>(owner.data(), 0x3b0) = 480;
+        ui::field<int>(owner.data(), 0x3ac) = logical.width; ui::field<int>(owner.data(), 0x3b0) = logical.height;
         // SPPD_Modify restores user settings after creating the temporary mode.
-        ui::field<int>(owner.data(), 0x1c4) = 3840; ui::field<int>(owner.data(), 0x1c8) = 2160;
+        ui::field<int>(owner.data(), 0x1c4) = logical.width==640?3840:logical.width;
+        ui::field<int>(owner.data(), 0x1c8) = logical.width==640?2160:logical.height;
     }
     void upgrade(bool independent = true) {
         ui::ModeRequest request(0x83, 640, 480);
         ui::try_upgrade(owner.data(), independent, 2880, 2160);
         CHECK(ui::field<int>(owner.data(), 0x1c4) == 3840 && ui::field<int>(owner.data(), 0x1c8) == 2160);
+    }
+    void upgrade_scene(int output_width=2560,int output_height=1440,bool independent=true) {
+        const auto logical=original_color->extent;
+        ui::ModeRequest request(0x40,static_cast<std::uint32_t>(logical.width),static_cast<std::uint32_t>(logical.height));
+        ui::try_upgrade(owner.data(),independent,output_width,output_height);
+        CHECK(ui::field<int>(owner.data(),0x1c4)==logical.width&&ui::field<int>(owner.data(),0x1c8)==logical.height);
     }
     ~Fixture() {
         ui::before_driver_release(owner.data());
@@ -626,14 +727,125 @@ void tests() {
         CHECK(f.driver.creates == 0);
     }
 }
+void scene_tests() {
+    CHECK(ui::State{}.scene_enabled&&ui::State{}.frontend_enabled&&ui::State{}.enabled);
+    for(auto logical:{ui::Extent{1280,720},ui::Extent{1920,1080}}) {
+        Fixture f(logical);
+        ui::state().frontend_enabled=false; // Frontend and scene controls are independent.
+        const auto original_owner=f.owner;
+        f.driver.device.viewport.minimum_z=.15f;f.driver.device.viewport.maximum_z=.85f;
+        f.upgrade_scene(logical.width*2,logical.height*2);
+        CHECK(ui::state().active&&!ui::state().frontend&&ui::state().logical.width==logical.width);
+        CHECK(ui::raster_scale(f.owner.data()).x==2.f&&ui::raster_scale(f.owner.data()).y==2.f);
+        CHECK(f.driver.device.viewport.width==static_cast<std::uint32_t>(logical.width*2)&&
+              f.driver.device.viewport.height==static_cast<std::uint32_t>(logical.height*2));
+        CHECK(f.driver.device.viewport.minimum_z==.15f&&f.driver.device.viewport.maximum_z==.85f);
+        CHECK(f.driver.device.bound->extent.width==logical.width*2&&
+              f.driver.device.bound->depth->extent.height==logical.height*2);
+        // The entire display context is unchanged except for its two live
+        // surface handles and raster extents: saved mode, input and projection
+        // setup do not receive the physical dimensions.
+        for(std::size_t offset=0;offset<f.owner.size();++offset) {
+            if((offset>=0x368&&offset<0x370)||(offset>=0x3ac&&offset<0x3b4)) continue;
+            CHECK(f.owner[offset]==original_owner[offset]);
+        }
+        std::array<Vertex,3> points{{{-.5f,-.5f,.1f,2.f,1,2,.25f,.75f},
+            {static_cast<float>(logical.width)-.5f,static_cast<float>(logical.height)-.5f,.8f,1.f,3,4,1.f,0.f},
+            {static_cast<float>(logical.width)/2.f-.5f,static_cast<float>(logical.height)/2.f-.5f,.5f,.5f,5,6,.5f,.5f}}};
+        const auto original=points;
+        CHECK(ui::draw_primitive(f.owner.data(),6,points.data(),3)==17);
+        CHECK(std::memcmp(points.data(),original.data(),sizeof points)==0);
+        CHECK(f.driver.submitted[0].x==-.5f&&f.driver.submitted[1].x==static_cast<float>(logical.width*2)-.5f);
+        CHECK(f.driver.submitted[1].y==static_cast<float>(logical.height*2)-.5f);
+        CHECK(f.driver.submitted[2].x==static_cast<float>(logical.width)-.5f);
+        CHECK(std::memcmp(&f.driver.submitted[2].z,&points[2].z,24)==0);
+        for(std::uint32_t capacity:{256u,1000u}) {
+            std::vector<Vertex> vertices(capacity,points[2]);
+            std::vector<std::uint16_t> indices(capacity*3,0);
+            const auto original_indices=indices;
+            alignas(4) std::array<std::uint8_t,0x30> batch{};
+            ui::field<std::uint32_t>(batch.data(),8)=32;
+            ui::field<std::uint32_t>(batch.data(),0xc)=capacity;
+            ui::field<std::uint32_t>(batch.data(),0x10)=capacity;
+            ui::field<void*>(batch.data(),0x14)=vertices.data();
+            ui::field<void*>(batch.data(),0x28)=&vertices;
+            ui::field<void*>(batch.data(),0x2c)=indices.data();
+            ui::field<std::uint32_t>(batch.data(),0x20)=capacity*3;
+            CHECK(ui::finish_batch(f.owner.data(),batch.data(),[&](void* b) {
+                ui::field<void*>(b,0x14)=nullptr;return 0;
+            })==0);
+            for(const auto& vertex:vertices) {
+                CHECK(vertex.x==static_cast<float>(logical.width)-.5f&&vertex.y==static_cast<float>(logical.height)-.5f);
+                CHECK(std::memcmp(&vertex.z,&points[2].z,24)==0);
+            }
+            CHECK(ui::draw_indexed_batch(f.owner.data(),batch.data())==23);
+            CHECK(f.driver.indexed_capacity==capacity&&f.driver.indexed_count==capacity*3&&
+                  f.driver.indexed_vb==&vertices&&f.driver.indexed_indices==indices.data());
+            CHECK(indices==original_indices);
+        }
+        CHECK(ui::recover_present(f.owner.data()));
+        CHECK(!ui::state().active&&f.driver.device.bound==f.original_color);
+        CHECK(f.driver.device.viewport.width==static_cast<std::uint32_t>(logical.width)&&
+              f.driver.device.viewport.height==static_cast<std::uint32_t>(logical.height));
+        CHECK(f.driver.device.viewport.minimum_z==.15f&&f.driver.device.viewport.maximum_z==.85f);
+        CHECK(f.owner==original_owner);
+    }
+    for(int fail=0;fail<8;++fail) {
+        Fixture f({1280,720});
+        if(fail==0) ui::state().scene_enabled=false;
+        if(fail==2) f.driver.fail_depth=true;
+        if(fail==3) f.driver.fail_clear=f.driver.fail_old_view=true;
+        if(fail==4) f.driver.fail_bind=f.driver.high_changes_on_failure=true;
+        if(fail==5) f.driver.fail_bind=f.driver.high_changes_on_failure=f.driver.fail_rollback=f.driver.fail_get_target=true;
+        if(fail==6) f.driver.device.viewport.x=1;
+        if(fail==7) ui::state().enabled=false;
+        f.upgrade_scene(2560,1440,fail!=1);
+        CHECK(!ui::state().active);
+        CHECK(ui::field<int>(f.owner.data(),0x3ac)==1280&&ui::field<int>(f.owner.data(),0x3b0)==720);
+        if(fail==3||fail==5) {
+            CHECK(!ui::ready_for_scene(f.owner.data())&&!ui::begin_present(f.owner.data()));
+            CHECK(ui::draw_primitive(f.owner.data(),3,nullptr,0)==-1&&f.driver.primitive_calls==0);
+            CHECK(ui::draw_indexed_batch(f.owner.data(),nullptr)==-1&&f.driver.indexed_calls==0);
+            f.driver.fail_old_view=false;f.driver.fail_rollback=false;
+            CHECK(ui::ready_for_scene(f.owner.data())&&ui::begin_present(f.owner.data()));
+            CHECK(f.driver.device.viewport.width==1280&&f.driver.device.viewport.height==720);
+        }
+        CHECK(f.driver.device.bound==f.original_color);
+    }
+    {
+        Fixture f({2560,1440});f.upgrade_scene();
+        CHECK(f.driver.creates==0&&!ui::state().active); // Already a full-resolution scene.
+    }
+    {
+        Fixture f;ui::state().scene_enabled=false;f.upgrade();
+        CHECK(ui::state().active&&ui::state().frontend); // SceneHD=0 leaves FrontendHD available.
+    }
+    {
+        Fixture f({1280,720});f.upgrade_scene();
+        f.driver.fail_rollback=f.driver.old_changes_on_failure=f.driver.fail_old_view=true;
+        CHECK(ui::recover_present(f.owner.data()));
+        CHECK(!ui::state().active&&ui::state().pending_viewport&&f.driver.device.bound==f.original_color);
+        CHECK(!ui::ready_for_scene(f.owner.data()));
+        f.driver.fail_old_view=false;
+        CHECK(ui::ready_for_scene(f.owner.data())&&f.driver.device.viewport.width==1280);
+        CHECK(ui::field<int>(f.owner.data(),0x3ac)==1280&&ui::raster_scale(f.owner.data()).x==1.f);
+    }
+    // Fixture destruction exercises the real release adapter after each
+    // transition, including a dense scene abandoned without presentation.
+    for(int transition=0;transition<9;++transition) {
+        if(transition%3==1) {Fixture frontend;frontend.upgrade();CHECK(ui::state().frontend);}
+        else {Fixture scene({1280,720});scene.upgrade_scene();CHECK(!ui::state().frontend);}
+        CHECK(!ui::state().owner&&!ui::state().active&&!ui::state().staged.color);
+    }
+}
 } // namespace native_test
 #endif
 
 int main() {
-    extent_and_input_tests(); vertex_tests(); allocation_tests();
+    extent_and_input_tests(); scene_extent_and_input_tests(); vertex_tests(); allocation_tests();
 #if defined(_WIN32)
-    native_test::tests();
-    std::printf("Frontend density: %u checks, 0 failures (Win32 ABI, coordinates, input rectangle and surface rollback).\n", checks);
+    native_test::tests();native_test::scene_tests();
+    std::printf("Frontend density: %u checks, 0 failures (Win32 ABI, frontend/scene raster, camera coordinates, input rectangle and surface rollback).\n", checks);
 #else
     std::printf("Frontend density: %u checks, 0 failures (portable rules; native Win32 interface cases not run).\n", checks);
 #endif

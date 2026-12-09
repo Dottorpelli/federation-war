@@ -1,8 +1,8 @@
 # Install Federation War
 
-**For v0.1.5, download FW Updater 3.0.1 from this release.** Replace an older
-3.0.0 updater manually: it cannot recognise the new HD rank filenames. The
-new updater preserves the existing backup, rollback and personal-file policy.
+**FW Updater 3.0.1 installs v0.1.6 directly.** Keep using an existing 3.0.1
+executable. Replace an older 3.0.0 updater manually because it cannot recognise
+the HD rank filenames. Backups, rollback and personal-file preservation remain.
 
 
 ## Requirements
@@ -24,7 +24,7 @@ established by this release. The mod does not supply the retail executable,
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest).
 2. Use **BROWSE…** to select the folder containing your existing re-stta game installation.
 3. Select **01 CHECK FOR UPDATES**. For this release, the proposed mod version is
-   **v0.1.5**, with runtime revision **edf5569**.
+   **v0.1.6**, with runtime revision **5f3b625**.
 4. Review the file changes and choose **02 INSTALL UPDATE**. The updater validates the
    downloaded package and creates a backup of files it replaces.
 5. Use **03 LAUNCH STTA** or your existing re-stta launcher to start the game.
@@ -55,23 +55,33 @@ package.
 Useful settings, applied after restarting the game:
 
 - `FederationWar/ui.ini`: `[HUD] ScalePercent=100`, `150`, `200` or `0` for
-  automatic sizing. The delivered default is `150`; small windows are capped to
-  retain sufficient logical UI space. `Detail=0` restores the original sampling
-  treatment while retaining the selected scale.
+  automatic sizing. The compact default is `100`; small windows retain sufficient
+  logical UI space. `Compact=1` also treats an earlier shipped value of `150` as
+  `100`. Set `Compact=0` to keep that literal 150% size.
+- In the same `[HUD]` section, `SceneHD=1` enables the higher-resolution mission
+  target and `FrontendHD=1` enables the HD briefing/profile target. Set either
+  key to `0` to use its earlier native target. `Detail=0` restores original HUD
+  sampling; `DetailQuality=0` retains the previous bitmap filter. Supported
+  windowed/borderless and native letterboxed paths use the available display
+  area; unsupported modes or resource limits retain the native fallback.
 - `FederationWar/visuals.ini`: `[Visuals] Enabled=0` selects the Classic visual
-  presentation.
+  presentation for world textures and geometry. `QualityPreset=1` promotes the
+  earlier shipped texture/geometry defaults without rewriting the file. Set
+  `QualityPreset=0` to use literal individual values: `[Textures] Scale=2` and
+  `[Geometry] CurvedSurfacePasses=1`, `LODDistancePercent=100`,
+  `TerrainDetailPercent=150` reproduce the earlier quality choices.
 - `FederationWar/enemies.ini`: `[Enemies] HivePressure=0` restores native/current
   nest parameters on the next fresh mission load. Re-enter the mission from its
   briefing when comparing this setting.
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.5.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.6.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.5.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.6.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and

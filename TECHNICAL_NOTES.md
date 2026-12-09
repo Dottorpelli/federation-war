@@ -1,10 +1,90 @@
-# Technical changes and validation — v0.1.5
+# Technical changes and validation — v0.1.6
 
-HD interface, crowded-scene stability and equipment eligibility — 9 December 2026.
+1440p mission rendering, source texture detail and retained gameplay fixes — 9 December 2026.
 
-This cumulative release uses runtime revision `edf556983ed42da58f70648ebc5b58ec6528d6d3` for the
+This cumulative release uses runtime revision `5f3b6256ac42742d7a07b189e405d20ddae2c95a` for the
 **re-stta 0.3.1 rebuild**. The public game ZIP retains the exact bytes of its
 successful Windows build. The upstream version remains 0.3.1.
+
+## Sharper mission rendering and source reconstruction in v0.1.6
+
+The accepted runtime is `5f3b6256ac42742d7a07b189e405d20ddae2c95a`, from Windows
+run 48353773282, job 148481222954. Both the public runtime ZIP and matching
+symbols ZIP preserve the accepted artifacts byte for byte. The public source
+exports all 139 cumulative runtime inputs from that revision; its upstream pin
+remains re-stta 0.3.1 commit `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`.
+
+### Display resolution and HUD
+
+At a 2560×1440 output, launcher Auto can retain a 1280×720 logical scene.
+`SceneHD=1` renders supported mission scenes into a larger target before the
+native presentation step, reaching 2560×1440 in that case. Camera calculations,
+logical view dimensions, selection and pointer coordinates remain native.
+The target is bounded by an 8,294,400-pixel limit and 450% density, with native
+fallback for unsupported presentation paths or resource failures. Depth,
+viewport and render-target ownership use the same guarded lifecycle as the HD
+front-end. A successful COM return alone is not used to infer the active target;
+recovery verifies the actual target before permitting drawing or presentation.
+
+The compact HUD defaults to 100%. With `Compact=1`, an older shipped 150% value
+is interpreted as 100%; other explicit scale choices retain their meaning.
+The detail pass reconstructs supported bitmap icons directly from their source,
+with bounded colour ranges, alpha-aware samples and verified sprite-cell edges.
+Native bitmap font items retain the earlier crisp path. The earlier 64 MiB HUD
+detail budget is promoted to 128 MiB under the quality default, within the same
+128 MiB hard limit. Settings files retain their `preserve` installation mode.
+
+### World materials and geometry
+
+The world-texture path now supports a 4× top level. Where an existing authored
+2× master is available, its pixels form the exact middle level; the native lower
+mips remain unchanged. The reconstruction preserves parent alpha and unused bits
+in the supported packed pixel formats. Known effect cells are isolated during
+filtering. Unverified effect atlases retain an exact available master at 2× or
+the native image, avoiding guesses about sprite boundaries. The native texture
+sampler remains unchanged. Size, device and memory pressure can fall back to 2×
+or the original image, within the existing 256 MiB extra-texture budget.
+
+The quality preset promotes earlier shipped defaults to texture scale 4,
+two bounded curved-edge refinement passes and terrain detail 225%. The model
+selector keeps detailed draw LODs to twice their native distance by scaling only
+the render-distance input. The original LOD selection algorithm, model pose,
+attachments, bounds and gameplay geometry remain intact. Terrain uses the
+original height/grid data; it receives no invented height samples. Flat and
+protected hard features are retained rather than indiscriminately tessellated.
+`QualityPreset=0` uses the literal per-feature settings described in INSTALL.md.
+
+### Validation scope
+
+All 40 native Windows test programs passed for the accepted build with no
+compiler warnings or errors. Selected graphics checks are recorded below;
+the six crowd/equipment regressions and previous game-system tests remain.
+
+| Graphics regression | Accepted Windows checks |
+| --- | ---: |
+| Front-end and mission target, viewport, input and rollback | 357,351 |
+| HUD detail and cell/UV invariants | 3,164 |
+| HUD icon surface and density paths | 1,430 |
+| Rank atlas and logical geometry | 19,277 |
+| Model geometry invariants | 15,183 |
+| World texture reconstruction and native source paths | 22,810 |
+
+The texture test includes 18 original source-loading scenarios and 21 new
+quality scenarios. Additional local checks used original assets without
+including those assets in the release: 4,582 world texture files were exercised
+at 4×; the full eligible texture audit passed 829,246,549 invariant checks.
+Geometry checks covered 322 original models and passed 610,758 invariants.
+These are source/pixel/geometry checks, not a simultaneous GPU residency count
+or a frame-rate benchmark. Resident CPU texture reconstruction for the complete
+catalogue took about 114.7 seconds at the new quality versus 14.8 seconds for the
+previous 2× path on the audit host; this measures preprocessing only. Runtime
+loads and caches only requested resources within its budgets.
+
+The owner subsequently accepted this exact runtime as visually excellent and
+stable in their play session. Automated tests do not establish complete mission,
+driver or 4K performance coverage. The assistant has not performed an independent
+interactive Windows game test. Original game images, models, private inventories
+and diagnostic screenshots are excluded from both the runtime and source ZIPs.
 
 ## Crowded-scene stability
 
@@ -192,7 +272,7 @@ assignment, targeting, cancellation and consumption. Rendering tests include
 The complete test target list is recorded in `release.json`.
 
 The package retains **109 manifest entries**; the source bundle has
-**134 cumulative runtime inputs**. English updater **3.0.1** recognises the exact
+**139 cumulative runtime inputs**. English updater **3.0.1** recognises the exact
 new rank-v6 paths while retaining rank-v5 compatibility and all preservation
 rules. Its Windows suite has 17 tests; the publication workflow uses this real
 package for installation, preservation, rejection and rollback checks, and
@@ -207,8 +287,8 @@ by manual termination; those logs did not contain the stalled thread's stack.
 Neither set of logs identifies the spawn-coordinate defect as the cause of
 that particular freeze. Private diagnostic inputs are not distributed.
 
-The owner accepted the current HD interface and rank appearance and explicitly
-requested public release. `release.json` records this user-reported visual
+The owner accepted runtime 5f3b625 as visually excellent and stable in their
+play session, and explicitly requested public release. `release.json` records this user-reported visual
 acceptance separately from the automated Windows results. The assistant did
 not independently play a mission or measure rendering performance on the
 owner's machine; `interactive_gameplay_tested: false` preserves that distinction.
@@ -236,9 +316,8 @@ symbols by exact SHA-256 and size. `SHA256SUMS.txt` covers the final asset set.
 The source bundle includes the compatible updater source and public build tools.
 
 The game ZIP and matching symbols retain the exact tested private-build
-bytes. Its embedded `README-CAREER.md` and `CROWD-STABILITY.md` preserve
-the candidate's build-time investigation notes, including the then-pending
-playtest and publication pause. The release acceptance recorded above and
+bytes. Its embedded technical documents preserve the candidate's build-time
+investigation notes, including then-pending playtest or publication status. The release acceptance recorded above and
 the public installation guide describe the subsequent stable publication.
 
 This release retains the v0.1.2 briefing-selection/ammunition changes and the

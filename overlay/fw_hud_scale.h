@@ -16,8 +16,8 @@ using HudPhysicalFn=uint32_t(__cdecl*)(void*,void*,uint32_t,uint32_t,uint32_t);
 struct HudPhysicalBinding { void* table=nullptr; HudPhysicalFn original=nullptr; };
 struct HudScaleState {
     bool configured=false,transforming=false,logical_hit=false;
-    bool detail_enabled=true;
-    int requested=0,percent=100,draw_percent=100;
+    bool detail_enabled=true,compact=true;
+    int requested=100,percent=100,draw_percent=100;
     float physical_width=0.f,physical_height=0.f;
     // Only the two dimension fields are read through this metrics proxy.
     // It is never installed as an owner, display, camera, or renderer.
@@ -33,7 +33,8 @@ inline void hud_refresh_metrics() {
         char path[MAX_PATH]{};
         const DWORD length=GetFullPathNameA("FederationWar\\ui.ini",MAX_PATH,path,nullptr);
         if(length&&length<MAX_PATH) {
-            s.requested=static_cast<int>(GetPrivateProfileIntA("HUD","ScalePercent",0,path));
+            s.requested=static_cast<int>(GetPrivateProfileIntA("HUD","ScalePercent",100,path));
+            s.compact=GetPrivateProfileIntA("HUD","Compact",1,path)!=0;
             s.detail_enabled=GetPrivateProfileIntA("HUD","Detail",1,path)!=0;
         }
         s.configured=true;
@@ -45,11 +46,12 @@ inline void hud_refresh_metrics() {
     if(!(width>0.f&&height>0.f&&width<32768.f&&height<32768.f)) return;
     s.physical_width=width;
     s.physical_height=height;
-    s.percent=hud::effective_percent(s.requested,static_cast<int>(width),static_cast<int>(height));
+    const int requested=hud::configured_percent(s.requested,s.compact);
+    s.percent=hud::effective_percent(requested,static_cast<int>(width),static_cast<int>(height));
     // Installation precedes every proxy read. Failure retains native layout,
     // native input coordinates, and native drawing as one coherent fallback.
     const bool render_ready=s.percent==100||hud_install_physical_hook(display);
-    s.percent=hud::effective_percent(s.requested,static_cast<int>(width),static_cast<int>(height),render_ready);
+    s.percent=hud::effective_percent(requested,static_cast<int>(width),static_cast<int>(height),render_ready);
     const float logical_width=hud::to_logical(width,s.percent);
     const float logical_height=hud::to_logical(height,s.percent);
     std::memcpy(&s.metrics[4],&logical_width,4);
@@ -140,9 +142,9 @@ inline void* __cdecl hud_view_create(int order,int depth,const int* rect,const i
     if(!view) return nullptr;
     auto& s=hud_scale_state();
     s.views.add(view);
-    re::log("FW mission HUD: %d%%, logical %.1fx%.1f, display %.0fx%.0f",
+    re::log("FW mission HUD: layout=%d%%, logical=%.1fx%.1f, native_display=%.0fx%.0f, raster_density=%d%%, configured=%d%% Compact=%d",
         s.percent,hud::to_logical(s.physical_width,s.percent),hud::to_logical(s.physical_height,s.percent),
-        s.physical_width,s.physical_height);
+        s.physical_width,s.physical_height,hud_display_raster_percent(display,s.percent),s.requested,s.compact?1:0);
     return view;
 }
 struct HudDrawScope {

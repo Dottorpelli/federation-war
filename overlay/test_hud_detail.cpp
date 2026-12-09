@@ -83,6 +83,124 @@ void pixel_tests() {
         require(first>=.5f,"Native minus-half-pixel alignment keeps HD linear footprint inside ordinary cell");
     }
 }
+void native_atlas_pixel_tests() {
+    hd::Catalog catalog;
+    require(catalog.add_native_ui(),"Native cell metadata available for source filtering");
+    for(const char* path:{"sprites/cursor/select2.ppm","sprites/cursor/attackground.ppm","sprites/fonts/rom.ppm"}) {
+        const auto* item=catalog.find(path);
+        require(item!=nullptr,"Known native atlas descriptor");
+        auto source=image(static_cast<unsigned>(item->width),static_cast<unsigned>(item->height),0u);
+        const auto color=[](std::size_t n) {
+            // Distinct colors and partial coverage make contamination between
+            // neighboring animation/glyph cells observable without game art.
+            return (static_cast<std::uint32_t>(33u+n%223u)<<24)|
+                (static_cast<std::uint32_t>((n*47u)%256u)<<16)|
+                (static_cast<std::uint32_t>((n*113u)%256u)<<8)|static_cast<std::uint32_t>((n*23u)%256u);
+        };
+        for(std::size_t i=0;i<item->cells.size();++i) {
+            const auto c=item->cells[i];
+            for(int y=c.y;y<c.y+c.height;++y) for(int x=c.x;x<c.x+c.width;++x)
+                px::pixel(source,static_cast<unsigned>(x),static_cast<unsigned>(y),color(i));
+        }
+        const auto untouched=source.pixels;
+        px::Image high;
+        require(hd::upscale(source,item->cells,4,item->font,high),"Native cursor/ROM cell grid supports 4x treatment");
+        require(source.pixels==untouched,"Original cursor/ROM pixels remain unchanged");
+        for(std::size_t i=0;i<item->cells.size();++i) {
+            const auto c=item->cells[i];
+            for(const auto point:std::array<std::array<int,2>,5>{{
+                {{c.x*4,c.y*4}},{{(c.x+c.width)*4-1,c.y*4}},
+                {{c.x*4,(c.y+c.height)*4-1}},{{(c.x+c.width)*4-1,(c.y+c.height)*4-1}},
+                {{(c.x+c.width/2)*4,(c.y+c.height/2)*4}}}})
+                require(px::pixel(high,static_cast<unsigned>(point[0]),static_cast<unsigned>(point[1]))==color(i),
+                        "Native animation/glyph cell edge retains its own RGB and alpha");
+            auto clamp=hd::cell_uv_clamp(item->cells,item->width,item->height,4,
+                static_cast<float>(c.x)/static_cast<float>(item->width),
+                static_cast<float>(c.y)/static_cast<float>(item->height),
+                static_cast<float>(c.x+c.width)/static_cast<float>(item->width),
+                static_cast<float>(c.y+c.height)/static_cast<float>(item->height),
+                static_cast<float>(c.width)*4.5f,static_cast<float>(c.height)*4.5f);
+            require(clamp.active&&clamp.left>clamp.min_u&&clamp.right<clamp.max_u,
+                    "4K native cell draw has an isolated linear sampling footprint");
+        }
+    }
+}
+void reconstruction_tests() {
+    namespace reconstruction=fw031::image_reconstruction;
+    auto flat=image(5,3,0x31739bc1u);
+    const auto untouched=flat.pixels;
+    for(int factor:{2,4}) for(auto policy:{reconstruction::Alpha::reconstruct,reconstruction::Alpha::preserve_parent}) {
+        px::Image high;
+        require(reconstruction::upscale(flat,factor,high,policy),"Direct source reconstruction supports both alpha policies and densities");
+        bool exact=true;
+        for(unsigned y=0;y<high.height;++y) for(unsigned x=0;x<high.width;++x)
+            exact=exact&&px::pixel(high,x,y)==0x31739bc1u;
+        require(exact,"Flat source color and fractional alpha stay exact");
+    }
+    require(flat.pixels==untouched,"Direct reconstruction never rewrites source pixels");
+    auto edge=image(8,8,0x000000ffu);
+    for(unsigned y=0;y<8;++y) for(unsigned x=4;x<8;++x) px::pixel(edge,x,y,0xffff6030u);
+    px::Image high;
+    require(hd::upscale(edge,{{0,0,8,8}},4,false,high,true),"Sharp HUD path reconstructs transparent edges");
+    bool smooth=false,clean=true;
+    for(unsigned y=0;y<32;++y) for(unsigned x=0;x<32;++x) {
+        const auto p=px::pixel(high,x,y),alpha=p>>24;
+        if(alpha>0) clean=clean&&(p&0xffffffu)==0xff6030u;
+        if(alpha>0&&alpha<255) smooth=true;
+        if(x<31) {
+            const auto next=px::pixel(high,x+1,y);
+            if(alpha||(next>>24)) clean=clean&&(p&0xffffffu)==0xff6030u&&(next&0xffffffu)==0xff6030u;
+        }
+    }
+    require(smooth&&clean,"Direct premultiplied reconstruction has fractional coverage without hidden-blue or dark halos");
+    auto atlas=image(12,4,0x3540a020u);
+    for(unsigned y=0;y<4;++y) for(unsigned x=4;x<12;++x) px::pixel(atlas,x,y,0xc0d02080u);
+    require(hd::upscale(atlas,{{0,0,4,4},{4,0,8,4},{4,0,5,4}},4,false,high,true),
+            "Direct four-tap footprint supports adjacent and nested cells");
+    bool isolated=true;
+    for(unsigned y=0;y<16;++y) for(unsigned x=0;x<48;++x)
+        isolated=isolated&&px::pixel(high,x,y)==(x<16?0x3540a020u:0xc0d02080u);
+    require(isolated,"Wider cubic footprint cannot cross any recorded cell perimeter");
+    auto alpha_grid=image(7,5,0u);
+    for(unsigned y=0;y<5;++y) for(unsigned x=0;x<7;++x)
+        px::pixel(alpha_grid,x,y,((x*31u+y*47u)%256u)<<24|((x*29u)<<16)|((y*43u)<<8)|127u);
+    for(int factor:{2,4}) {
+        require(reconstruction::upscale(alpha_grid,factor,high,reconstruction::Alpha::preserve_parent),
+                "World reconstruction can preserve native parent alpha");
+        bool exact=true;
+        for(unsigned y=0;y<high.height;++y) for(unsigned x=0;x<high.width;++x)
+            exact=exact&&(px::pixel(high,x,y)>>24)==(px::pixel(alpha_grid,x/static_cast<unsigned>(factor),y/static_cast<unsigned>(factor))>>24);
+        require(exact,"Every world output alpha equals its native source parent exactly");
+    }
+    auto colors=image(8,8,0u);
+    for(unsigned y=0;y<8;++y) for(unsigned x=0;x<8;++x)
+        px::pixel(colors,x,y,((x+y)%2u)?0xffc0b090u:0xff304050u);
+    px::Image legacy;
+    require(hd::upscale(colors,{{0,0,8,8}},4,false,legacy,false)&&
+            hd::upscale(colors,{{0,0,8,8}},4,false,high,true),"Legacy and direct quality paths remain separately selectable");
+    require(high.pixels!=legacy.pixels,"New quality changes textured source output instead of only allocating more pixels");
+    bool bounded=true;
+    for(unsigned y=0;y<32;++y) for(unsigned x=0;x<32;++x) {
+        const auto p=px::pixel(high,x,y);
+        bounded=bounded&&(p>>24)==255u&&((p>>16)&255u)>=48u&&((p>>16)&255u)<=192u&&
+            ((p>>8)&255u)>=64u&&((p>>8)&255u)<=176u&&(p&255u)>=80u&&(p&255u)<=144u;
+    }
+    require(bounded,"Cubic reconstruction cannot overshoot source colors or add bright/dark ringing");
+    auto stem=image(8,8,0x00ffffffu);
+    for(unsigned y=0;y<8;++y) px::pixel(stem,3,y,0xffffffffu);
+    require(hd::upscale(stem,{{0,0,8,8}},4,true,high,true)&&hd::upscale(stem,{{0,0,8,8}},4,true,legacy,false),
+            "Decorative bitmap glyphs retain the established crisp reconstruction");
+    require(high.pixels==legacy.pixels,"Picture quality does not soften unchanged decorative glyph pixels");
+    require((px::pixel(high,12,16)>>24)==255u&&(px::pixel(high,15,16)>>24)==255u&&
+            (px::pixel(high,11,16)>>24)==0u&&(px::pixel(high,16,16)>>24)==0u,
+            "Decorative one-texel stem retains its width and full coverage");
+    const auto prior=high.pixels;
+    require(!hd::upscale(stem,{{0,0,9,8}},4,true,high,true)&&high.pixels==prior,
+            "Invalid reconstruction cells retain the previous output unchanged");
+    auto wide=image(513,1,0xffffffffu);
+    require(!reconstruction::upscale(wide,4,high)&&high.pixels==prior,
+            "Direct reconstruction obeys the existing 2048-pixel output limit");
+}
 } // namespace
 
 #if defined(_WIN32)
@@ -259,6 +377,8 @@ static void run() {
 int main() {
     run_hud_detail_catalog_tests(0,nullptr);
     pixel_tests();
+    native_atlas_pixel_tests();
+    reconstruction_tests();
 #if defined(_WIN32)
     runtime_test::run();
 #endif

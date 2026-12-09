@@ -18,18 +18,22 @@ inline void release(std::uintptr_t object) noexcept {
 }
 struct State {
     bool configured = false, enabled = true, requested_frontend = false;
+    bool frontend_enabled = true, scene_enabled = true, frontend = false;
     bool active = false, pending_fallback = false, pending_viewport = false;
     void* owner = nullptr;
     Target original{}, staged{};
+    Extent logical{};
     Scale scale{};
     unsigned fallback_count = 0, unsupported_count = 0;
 };
 inline State& state() noexcept { static State value; return value; }
-inline void log(const char* event, int width = 640, int height = 480) noexcept {
+inline void log(const char* event, Extent raster = {0,0}) noexcept {
+    const auto& s=state();
+    if(raster.width<=0||raster.height<=0) raster=s.logical;
     char text[320];
     const int count = std::snprintf(text, sizeof text,
-        "Frontend HD: %s; logical=640x480 raster=%dx%d (density chosen on display creation)\r\n",
-        event, width, height);
+        "%s HD: %s; logical=%dx%d raster=%dx%d (density chosen on display creation)\r\n",
+        s.frontend?"Frontend":"Scene",event,s.logical.width,s.logical.height,raster.width,raster.height);
     if (count <= 0 || count >= static_cast<int>(sizeof text)) return;
     HANDLE file = CreateFileA("FederationWar\\ui-density.log", FILE_APPEND_DATA,
         FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -44,9 +48,11 @@ inline bool configured() noexcept {
         s.configured = true;
         char path[MAX_PATH]{};
         const DWORD length = GetFullPathNameA("FederationWar\\ui.ini", MAX_PATH, path, nullptr);
-        s.enabled = length && length < MAX_PATH &&
-            GetPrivateProfileIntA("HUD", "Detail", 1, path) != 0 &&
-            GetPrivateProfileIntA("HUD", "FrontendHD", 1, path) != 0;
+        s.enabled = length && length < MAX_PATH && GetPrivateProfileIntA("HUD", "Detail", 1, path) != 0;
+        if(length&&length<MAX_PATH) {
+            s.frontend_enabled=GetPrivateProfileIntA("HUD", "FrontendHD", 1, path)!=0;
+            s.scene_enabled=GetPrivateProfileIntA("HUD", "SceneHD", 1, path)!=0;
+        }
     }
     return s.enabled;
 }
@@ -159,15 +165,20 @@ inline void publish_target(void* owner, const Target& target) noexcept {
 }
 inline void try_upgrade(void* owner, bool independent_target, int output_width, int output_height) noexcept {
     auto& s = state();
-    if (!owner || !configured() || !s.requested_frontend || s.owner ||
-        field<int>(owner, 0x3ac) != 640 || field<int>(owner, 0x3b0) != 480) return;
+    if (!owner || !configured() || s.owner) return;
+    const Extent logical{field<int>(owner,0x3ac),field<int>(owner,0x3b0)};
+    const bool native_frontend=logical.width==640&&logical.height==480;
+    if(logical.width<640||logical.height<480||logical.width>16384||logical.height>16384) return;
+    if(s.requested_frontend?(!s.frontend_enabled||!native_frontend):(!s.scene_enabled||native_frontend)) return;
+    s.logical=logical; s.frontend=s.requested_frontend;
     if (!independent_target) {
         if (++s.unsupported_count == 1) log("exclusive flip-chain fullscreen uses native fallback; use windowed or borderless for HD");
         return;
     }
-    const Extent size = target_extent(output_width, output_height);
-    if (!expanded(scale_for(size))) return;
+    const Extent size = target_extent(output_width, output_height,logical);
+    if (!expanded(scale_for(size,logical))) return;
     Target original{};
+    original.size=logical;
     original.color = reinterpret_cast<std::uintptr_t>(field<void*>(owner, 0x368));
     original.depth = reinterpret_cast<std::uintptr_t>(field<void*>(owner, 0x36c));
     NativeBackend api{owner};
@@ -186,10 +197,10 @@ inline void try_upgrade(void* owner, bool independent_target, int output_width, 
         log("target binding unavailable; both targets retained and drawing paused");
         return;
     }
-    s.scale = scale_for(result.live.size); s.active = true;
+    s.scale = scale_for(result.live.size,logical); s.active = true;
     publish_target(owner, result.live);
     log(result.pending_fallback ? "native target rollback deferred; drawing paused until retry" : "enabled",
-        size.width, size.height);
+        size);
 }
 inline bool recover_present(void* owner) noexcept {
     auto& s = state();
@@ -260,7 +271,9 @@ inline int draw_primitive(void* owner, std::uint32_t type, void* vertices, std::
     const Scale scale = raster_scale(owner);
     if (!expanded(scale) || !vertices || count > max_vertices)
         return method<Draw>(d, 0x64)(d, type, 0x1c4u, vertices, count, 0u);
-    std::array<std::uint8_t, max_vertices * tl_stride> copy{};
+    // Every submitted byte is initialized by this copy. Avoid zeroing the
+    // entire maximum-sized buffer for each small world particle or line.
+    alignas(4) std::array<std::uint8_t, max_vertices * tl_stride> copy;
     std::memcpy(copy.data(), vertices, count * tl_stride);
     scale_xy(copy.data(), count, tl_stride, scale);
     return method<Draw>(d, 0x64)(d, type, 0x1c4u, copy.data(), count, 0u);

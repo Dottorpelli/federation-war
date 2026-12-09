@@ -10,6 +10,7 @@ namespace fw031::ui_density {
 constexpr std::uint32_t max_vertices = 1000;
 constexpr std::uint32_t tl_stride = 32;
 constexpr int logical_width = 640, logical_height = 480;
+constexpr std::uint64_t maximum_target_pixels = 3840ull * 2160ull;
 struct Scale { float x = 1.f, y = 1.f; };
 struct Extent { int width = logical_width, height = logical_height; };
 struct Viewport {
@@ -40,20 +41,29 @@ Binding bind_target(Backend& api, std::uintptr_t target) noexcept {
 }
 
 // Match the existing published output rectangle exactly. The caller deliberately
-// computes that rectangle with the native logical 640x480 fit/letterbox rule.
+// computes that rectangle with the unchanged native logical mode and its
+// fit/letterbox rule (640x480 frontend, configured mission canvas otherwise).
 // Density selection happens only when the native display is recreated.
-inline Extent target_extent(int output_width, int output_height, int maximum_percent = 450) noexcept {
-    if (output_width <= logical_width || output_height <= logical_height ||
-        output_width > 16384 || output_height > 16384 || maximum_percent <= 100) return {};
+inline Extent target_extent(int output_width, int output_height, Extent logical,
+                            int maximum_percent = 450) noexcept {
+    if(logical.width<=0||logical.height<=0||logical.width>16384||logical.height>16384) return {};
+    if (output_width <= logical.width || output_height <= logical.height ||
+        output_width > 16384 || output_height > 16384 || maximum_percent <= 100||
+        static_cast<std::uint64_t>(logical.width)*logical.height>=maximum_target_pixels) return logical;
     const int cap = std::min(maximum_percent, 450);
-    const double reduction = std::min({1.0, logical_width * cap / (100.0 * output_width),
-                                       logical_height * cap / (100.0 * output_height)});
-    return {std::max(logical_width, static_cast<int>(std::floor(output_width * reduction))),
-            std::max(logical_height, static_cast<int>(std::floor(output_height * reduction)))};
+    const double pixels=static_cast<double>(output_width)*output_height;
+    const double reduction = std::min({1.0, logical.width * cap / (100.0 * output_width),
+        logical.height * cap / (100.0 * output_height),std::sqrt(static_cast<double>(maximum_target_pixels)/pixels)});
+    return {std::max(logical.width, static_cast<int>(std::floor(output_width * reduction))),
+            std::max(logical.height, static_cast<int>(std::floor(output_height * reduction)))};
 }
-inline Scale scale_for(Extent size) noexcept {
-    return {static_cast<float>(size.width) / logical_width,
-            static_cast<float>(size.height) / logical_height};
+inline Extent target_extent(int output_width,int output_height,int maximum_percent=450) noexcept {
+    return target_extent(output_width,output_height,Extent{},maximum_percent);
+}
+inline Scale scale_for(Extent size,Extent logical={}) noexcept {
+    if(logical.width<=0||logical.height<=0) return {};
+    return {static_cast<float>(size.width) / static_cast<float>(logical.width),
+            static_cast<float>(size.height) / static_cast<float>(logical.height)};
 }
 inline bool expanded(Scale scale) noexcept {
     return std::isfinite(scale.x) && std::isfinite(scale.y) &&
@@ -100,7 +110,7 @@ int finish_vertices(void* bytes, std::uint32_t count, std::uint32_t stride,
 template<class Backend>
 Upgrade allocate_target(Backend& api, Target original, Extent size, bool needs_depth) noexcept {
     Upgrade result{};
-    if (!original.color || !expanded(scale_for(size))) return result;
+    if (!original.color || !expanded(scale_for(size,original.size))) return result;
     Target high{};
     high.size = size;
     high.viewport.width = static_cast<std::uint32_t>(size.width);
@@ -116,6 +126,18 @@ Upgrade allocate_target(Backend& api, Target original, Extent size, bool needs_d
         }
     }
     if (!api.get_viewport(original.viewport)) { release_high(); return result; }
+    // The pinned renderer creates one full-target viewport and clips its TL
+    // geometry in logical coordinates. A different driver viewport retains
+    // the native path; never silently replace its clip/depth convention.
+    const auto& viewport=original.viewport;
+    if(viewport.x||viewport.y||viewport.width!=static_cast<std::uint32_t>(original.size.width)||
+       viewport.height!=static_cast<std::uint32_t>(original.size.height)||
+       !std::isfinite(viewport.minimum_z)||!std::isfinite(viewport.maximum_z)||
+       viewport.minimum_z<0.f||viewport.maximum_z>1.f||viewport.minimum_z>viewport.maximum_z) {
+        release_high(); return result;
+    }
+    high.viewport.minimum_z=viewport.minimum_z;
+    high.viewport.maximum_z=viewport.maximum_z;
     const Binding selected = bind_target(api, high.color);
     const bool ready = selected.accepted && api.set_viewport(high.viewport) && api.clear(needs_depth);
     if (!ready) {

@@ -1,37 +1,39 @@
 {
+  "accepted_windows_job": 148481222954,
+  "accepted_windows_run": 48353773282,
   "artwork_files": 90,
   "channel": "stable",
-  "distribution_inputs_sha256": "60aa509673d237bdcc7c365a821815b050cb0842c93aaf95fa23d7a86523cda4",
+  "distribution_inputs_sha256": "8742a8c3714a4e78d9c078c15c76801fb0496330e3f1bb757f72dd804af8f927",
   "dlls": {
     "D3D.dll": {
-      "sha256": "9e5b397305c30d162a9b829280851591a7950068a42874fb8f3f3b0fed6da510",
-      "size": 770048
+      "sha256": "6788e543435771110bcfbc1ba55c647b992547fb0f5001d0c7c4844cdbb5116a",
+      "size": 807936
     },
     "stta-re.dll": {
-      "sha256": "08061f7b3641f172d09fd877db39a91c3b11c2621cffb46e15fd24ea71fc6d58",
-      "size": 2595840
+      "sha256": "f6521ae77104d1fb1da19a4c214fbcfdb4a004a7a94433187d7f2a48eb55ea4f",
+      "size": 2596352
     }
   },
   "interactive_gameplay_tested": false,
   "manifest_entries": 109,
-  "manifest_sha256": "44f3fb84b976db8ff769dcc7c3efc7fb5e4e2140679fc26f9b9a6b23c793588b",
+  "manifest_sha256": "a28d18f6eb58bd3ed41533c27c73724f2765767ef1b9d8414ad1f1af43858d3c",
   "package": {
-    "name": "Federation-War-v0.1.5.zip",
-    "sha256": "c6af5600a4b85729a522bdc1e1529d2b542aa54837800f1961c8d88d83446204",
-    "size": 6769611
+    "name": "Federation-War-v0.1.6.zip",
+    "sha256": "5ae70a6505d54c43235ac89fdb07195418911b44dd352df1c518022acfc717fc",
+    "size": 6797020
   },
   "package_entries": 110,
-  "previous_public_version": "v0.1.3",
+  "previous_public_version": "v0.1.5",
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
   "runtime_changed_since_previous_release": true,
-  "runtime_commit": "edf556983ed42da58f70648ebc5b58ec6528d6d3",
+  "runtime_commit": "5f3b6256ac42742d7a07b189e405d20ddae2c95a",
   "schema": 1,
-  "source_inputs_sha256": "49f006a9a8bf22de2579d16fd8cc03b4d872de2398d8d85d0870687388bc6e42",
+  "source_inputs_sha256": "9e93ed959ff7ae985473879f0c916f5d4907a16fe0b2df4bbaab833376a8d972",
   "symbols": {
-    "name": "Federation-War-v0.1.5-symbols.zip",
-    "sha256": "149ec96cd377a2d6f1fb9362504482d20fc2b660be8591a568fb60ed3aae8043",
-    "size": 8331971
+    "name": "Federation-War-v0.1.6-symbols.zip",
+    "sha256": "9ffe30459d84deedab54e92fd5f3b531f2b15820a7137e7950d8ed563f9625c8",
+    "size": 8395821
   },
   "test_checks": {
     "career_equipment": 26274,
@@ -39,12 +41,15 @@
     "crowd_pathfinding": 8606,
     "crowd_render": 4888,
     "crowd_spawn": 122540,
-    "hud_icon_density": 1364,
+    "geometry": 15183,
+    "hud_detail": 3164,
+    "hud_icon_density": 1430,
     "hud_rank_density": 19277,
     "hud_text": 5630,
     "hud_text_gdi": 163,
     "target_transfer": 211,
-    "ui_density": 311527
+    "texture_source": 22810,
+    "ui_density": 357351
   },
   "test_programs": [
     "re_tests",
@@ -105,11 +110,11 @@
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_version": "0.3.1",
   "user_reported_playtest": {
-    "outcome": "Owner accepted the visual result and explicitly requested public release",
-    "runtime_commit": "edf556983ed42da58f70648ebc5b58ec6528d6d3",
-    "scope": "HD interface and rank appearance",
+    "outcome": "Owner accepted this runtime as visually excellent and stable, then explicitly requested public release",
+    "runtime_commit": "5f3b6256ac42742d7a07b189e405d20ddae2c95a",
+    "scope": "1440p visual result and stability in the owner's play session",
     "verified_by_assistant": false
   },
-  "version": "v0.1.5",
+  "version": "v0.1.6",
   "windows_runtime_test_programs": 40
 }

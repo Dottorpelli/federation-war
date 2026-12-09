@@ -15,10 +15,10 @@ struct Record {
     std::vector<Cell> cells;
 };
 struct State {
-    bool configured=false,enabled=true,catalog_ready=false,adaptive=true;
+    bool configured=false,enabled=true,catalog_ready=false,adaptive=true,reconstruct=true;
     int requested_scale=0,factor=2;
-    std::uint64_t limit=64ull*1024ull*1024ull,used=0;
-    std::uint32_t uploaded=0,fallback=0,sampler_failures=0,local_sources=0,density_upgrades=0;
+    std::uint64_t limit=128ull*1024ull*1024ull,used=0;
+    std::uint32_t uploaded=0,fallback=0,sampler_failures=0,local_sources=0,density_upgrades=0,budget_fallbacks=0;
     std::string root;
     Catalog catalog;
     std::array<Record,512> records{};
@@ -26,16 +26,20 @@ struct State {
 inline State& state() { static State s; return s; }
 inline void log(const char* event) noexcept {
     const auto& s=state();
-    char text[256];
-    const int count=std::snprintf(text,sizeof(text),"%s: uploaded=%u fallback=%u sampler_failures=%u local_sources=%u density_upgrades=%u bytes=%llu\r\n",
+    char text[384];
+    const int count=std::snprintf(text,sizeof(text),"%s: uploaded=%u fallback=%u sampler_failures=%u local_sources=%u density_upgrades=%u budget_fallbacks=%u bytes=%llu limit=%llu\r\n",
         event,static_cast<unsigned>(s.uploaded),static_cast<unsigned>(s.fallback),static_cast<unsigned>(s.sampler_failures),
         static_cast<unsigned>(s.local_sources),static_cast<unsigned>(s.density_upgrades),
-        static_cast<unsigned long long>(s.used));
+        static_cast<unsigned>(s.budget_fallbacks),static_cast<unsigned long long>(s.used),static_cast<unsigned long long>(s.limit));
     if(count<=0||count>=static_cast<int>(sizeof(text))) return;
     HANDLE f=CreateFileA("FederationWar\\hud-detail.log",FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,
                         nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     if(f==INVALID_HANDLE_VALUE) return;
     DWORD written=0; WriteFile(f,text,static_cast<DWORD>(count),&written,nullptr); CloseHandle(f);
+}
+inline void budget_fallback() noexcept {
+    ++state().budget_fallbacks;
+    log("HUD detail density limited by budget");
 }
 inline bool configured() {
     auto& s=state();
@@ -47,9 +51,11 @@ inline bool configured() {
         s.requested_scale=static_cast<int>(GetPrivateProfileIntA("HUD","ScalePercent",0,path));
         s.enabled=GetPrivateProfileIntA("HUD","Detail",1,path)!=0;
         s.adaptive=GetPrivateProfileIntA("HUD","DetailAutoScale",1,path)!=0;
+        s.reconstruct=GetPrivateProfileIntA("HUD","DetailQuality",1,path)!=0;
         const auto factor=GetPrivateProfileIntA("HUD","DetailScale",2,path);
         s.factor=factor==4?4:factor==2?2:1;
-        s.limit=static_cast<std::uint64_t>(std::min(GetPrivateProfileIntA("HUD","DetailMaxExtraMiB",64,path),128u))*1024ull*1024ull;
+        s.limit=static_cast<std::uint64_t>(detail_budget_mib(
+            GetPrivateProfileIntA("HUD","DetailMaxExtraMiB",64,path),s.reconstruct))*1024ull*1024ull;
         std::string full=path;
         const auto slash=full.find_last_of("/\\");
         if(slash==std::string::npos) { s.enabled=false; return false; }
@@ -92,6 +98,7 @@ inline void load_catalog() {
         std::string text;
         if(read_local(file,2u*1024u*1024u,text)) state().catalog.add_b2d(text,file);
     }
+    state().catalog.add_native_ui();
 }
 inline std::string entry_name(void* entry) {
     if(!entry) return {};
@@ -109,9 +116,10 @@ inline std::string entry_name(void* entry) {
     if(full.empty()||(full.back()!='/'&&full.back()!='\\')) full.push_back('/');
     full.append(file,n);
     for(char& c:full) { if(c=='\\') c='/'; if(c>='A'&&c<='Z') c=static_cast<char>(c-'A'+'a'); }
-    constexpr std::array<std::string_view,9> roots{
+    constexpr std::array<std::string_view,11> roots{
         "/hud/","/common/profileicons/","/common/textures/","/common/unittextures/",
-        "/game/textures/","/fonts/textures/","/interface/","/federationwar/cache/hud-fonts/","/federationwar/ranks/"};
+        "/game/textures/","/fonts/textures/","/interface/","/sprites/cursor/","/sprites/fonts/",
+        "/federationwar/cache/hud-fonts/","/federationwar/ranks/"};
     full.insert(full.begin(),'/');
     for(const auto root:roots) {
         const auto at=full.find(root);
@@ -135,7 +143,7 @@ inline Record* find(native::Surface source) {
     return nullptr;
 }
 inline bool parse_generated_rgba(std::string_view bytes,int expected_width,int expected_height,pixels::Image& out) {
-    return source_ppm(bytes,expected_width,expected_height,out,true);
+    return hud_detail::source_ppm(bytes,expected_width,expected_height,out,true);
 }
 inline bool make_surface(void* owner,pixels::Image& image,native::Surface& output) {
     if(!pixels::valid(image)||image.format!=rgba8) return false;
@@ -167,7 +175,8 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
     if(record.generated_font||record.authored_rank) {
         if(record.authored_rank&&(w!=512u||h!=512u)) return false;
         const auto bytes=surface_bytes(record.width,record.height,1);
-        if(!bytes||bytes>available) return false;
+        if(!bytes) return false;
+        if(bytes>available) { budget_fallback();return false; }
         std::string source;
         if(!read_local(name,source_file_limit,source)||
            !parse_generated_rgba(source,record.width,record.height,result)) return false;
@@ -189,26 +198,27 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
         const int wanted=requested_factor?requested_factor:state().factor;
         record.attempted_factor=wanted;
         record.factor=affordable_factor(record.width,record.height,wanted,available);
-        if(!record.factor) return false;
+        if(!record.factor) { budget_fallback();return false; }
+        if(record.factor<wanted&&surface_bytes(record.width,record.height,wanted)>available) budget_fallback();
         // Known installed artwork may retain colors/alpha absent from a native
         // 565/1555/4444 cache. Exact dimensions preserve all catalog UVs.
         std::string source;
-        if(read_local(name,source_file_limit,source)&&source_ppm(source,record.width,record.height,original))
+        if(read_local(name,source_file_limit,source)&&hud_detail::source_ppm(source,record.width,record.height,original))
             record.local_source=true;
         else {
             original={w,h,native::format(source_desc),{}};
             original.pixels.resize(pixels::byte_size(w,h,original.format));
             if(!native::transfer(record.source,original,false)) return false;
         }
-        if(!upscale(original,record.cells,record.factor,crisp,result)) return false;
+        if(!upscale(original,record.cells,record.factor,crisp,result,state().reconstruct)) return false;
     }
     record.bytes=result.pixels.size();
-    if(record.bytes>available) return false;
+    if(record.bytes>available) { budget_fallback();return false; }
     if(!make_surface(owner,result,record.enhanced)) {
         // A driver can reject a larger optional surface despite the byte
         // budget. Keep a smaller faithful copy when that allocation works.
         if(record.generated_font||record.authored_rank||record.factor!=4||
-           !upscale(original,record.cells,2,crisp,result)||!make_surface(owner,result,record.enhanced)) return false;
+           !upscale(original,record.cells,2,crisp,result,state().reconstruct)||!make_surface(owner,result,record.enhanced)) return false;
         record.factor=2;record.bytes=result.pixels.size();
     }
     state().used+=record.bytes; ++state().uploaded;

@@ -10,6 +10,7 @@ namespace fw_visual::geometry {
 struct Settings {
     bool enabled=false;
     unsigned passes=1;
+    int lod_percent=100;
     Limits limits;
 };
 inline const Settings& settings() {
@@ -22,12 +23,19 @@ inline const Settings& settings() {
         // Missing configuration retains the Classic path.
         s.enabled=GetPrivateProfileIntA("Visuals","Enabled",0,path)!=0&&
                   GetPrivateProfileIntA("Geometry","Enabled",0,path)!=0;
-        s.passes=std::clamp(GetPrivateProfileIntA("Geometry","CurvedSurfacePasses",1,path),1u,2u);
+        const bool quality_preset=GetPrivateProfileIntA("Visuals","QualityPreset",1,path)!=0;
+        s.passes=effective_passes(GetPrivateProfileIntA("Geometry","CurvedSurfacePasses",1,path),quality_preset);
+        s.lod_percent=lod_distance_percent(static_cast<int>(GetPrivateProfileIntA(
+            "Geometry","LODDistancePercent",default_lod_distance_percent(quality_preset),path)));
         s.limits.vertices=std::clamp(GetPrivateProfileIntA("Geometry","MaxVerticesPerNode",4096,path),128u,4096u);
         s.limits.triangles=std::clamp(GetPrivateProfileIntA("Geometry","MaxTrianglesPerNode",4096,path),128u,4096u);
         return s;
     }();
     return value;
+}
+inline float native_lod_distance_squared(float native) {
+    const auto& config=settings();
+    return lod_distance_squared(native,config.enabled,config.lod_percent);
 }
 
 template<class T> inline T read(const void* p,std::size_t offset) {

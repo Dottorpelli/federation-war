@@ -1,61 +1,20 @@
 #pragma once
 #include "fw_hud_detail_catalog.h"
-#include "fw_visual_texture_rules.h"
+#include "fw_visual_texture_source.h"
+#include "fw_image_reconstruction.h"
 #include <cmath>
 
 namespace fw031::hud_detail {
 namespace pixels=fw031::texture_hd;
-inline constexpr pixels::Format rgba8{32,0xff0000u,0xff00u,0xffu,0xff000000u};
-inline constexpr std::size_t source_header_limit=4096u;
-inline constexpr std::size_t source_file_limit=16u*1024u*1024u+source_header_limit;
+inline constexpr pixels::Format rgba8=pixels::source_rgba8;
+inline constexpr std::size_t source_header_limit=pixels::source_header_limit;
+inline constexpr std::size_t source_file_limit=pixels::source_file_limit;
 
-// Original game P6/P7 files use the four-token legacy PNM header, including
-// Photoshop comments, rather than the newer PAM P7 key/value header.
-// Read the installed source before the native cache quantizes RGB or alpha.
+// UI and world textures share the same bounded legacy P6/P7 decoder. Keep
+// this interface for HUD callers; source alpha/RGB and binary bytes are exact.
 inline bool source_ppm(std::string_view bytes,int expected_width,int expected_height,
                        pixels::Image& output,bool alpha_required=false) {
-    if(bytes.empty()||bytes.size()>source_file_limit||expected_width<=0||expected_height<=0||
-       expected_width>2048||expected_height>2048) return false;
-    const auto space=[](char c) { return c==' '||c=='\t'||c=='\r'||c=='\n'||c=='\f'||c=='\v'; };
-    std::array<std::string_view,4> tokens{};
-    std::size_t at=0;
-    for(auto& token:tokens) {
-        for(;;) {
-            while(at<bytes.size()&&at<source_header_limit&&space(bytes[at])) ++at;
-            if(at>=bytes.size()||at>=source_header_limit) return false;
-            if(bytes[at]!='#') break;
-            while(at<bytes.size()&&at<source_header_limit&&bytes[at]!='\n'&&bytes[at]!='\r') ++at;
-        }
-        const auto begin=at;
-        while(at<bytes.size()&&at<source_header_limit&&!space(bytes[at])&&bytes[at]!='#') ++at;
-        if(at==begin||at-begin>32u) return false;
-        token=bytes.substr(begin,at-begin);
-    }
-    const bool alpha=tokens[0]=="P7";
-    int width=0,height=0,maximum=0;
-    if((tokens[0]!="P6"&&!alpha)||(alpha_required&&!alpha)||
-       !catalog_detail::integer(tokens[1],width)||!catalog_detail::integer(tokens[2],height)||
-       !catalog_detail::integer(tokens[3],maximum)||width!=expected_width||height!=expected_height||maximum!=255)
-        return false;
-    // Exactly one separator (or CRLF) precedes binary data. Skipping arbitrary
-    // whitespace here would eat valid first pixels such as RGB 10,13,32.
-    if(at>=bytes.size()||!space(bytes[at])) return false;
-    if(bytes[at]=='\r'&&at+1u<bytes.size()&&bytes[at+1u]=='\n') at+=2u;
-    else ++at;
-    const std::size_t count=static_cast<std::size_t>(width)*static_cast<std::size_t>(height);
-    const std::size_t channels=alpha?4u:3u;
-    if(bytes.size()-at!=count*channels) return false;
-    pixels::Image result{static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),rgba8,{}};
-    result.pixels.resize(count*4u);
-    for(std::size_t i=0;i<count;++i) {
-        const auto source=at+i*channels,target=i*4u;
-        result.pixels[target]=static_cast<std::uint8_t>(bytes[source+2u]);
-        result.pixels[target+1u]=static_cast<std::uint8_t>(bytes[source+1u]);
-        result.pixels[target+2u]=static_cast<std::uint8_t>(bytes[source]);
-        result.pixels[target+3u]=alpha?static_cast<std::uint8_t>(bytes[source+3u]):255u;
-    }
-    output=std::move(result);
-    return true;
+    return pixels::source_ppm(bytes,expected_width,expected_height,output,alpha_required);
 }
 inline bool authored_rank_v6(std::string_view name) {
     constexpr std::string_view prefix="federationwar/ranks/grade";
@@ -66,6 +25,11 @@ inline bool authored_rank_v6(std::string_view name) {
     if(grade>14) return false;
     name.remove_prefix(2u);
     return name=="_v6.ppm"||name=="_v6_l.ppm";
+}
+inline unsigned detail_budget_mib(unsigned requested,bool reconstruct) {
+    // Only the former shipped default follows the stronger quality profile.
+    // Explicit lower/custom budgets and the legacy profile remain literal.
+    return std::min(reconstruct&&requested==64u?128u:requested,128u);
 }
 inline std::uint64_t surface_bytes(int width,int height,int factor) {
     if(width<=0||height<=0||factor<=0||factor>4||width>2048/factor||height>2048/factor) return 0;
@@ -231,8 +195,20 @@ inline bool expand_cells_once(const pixels::Image& source,const std::vector<Cell
     return true;
 }
 inline bool upscale(const pixels::Image& source,const std::vector<Cell>& cells,int factor,bool crisp,
-                    pixels::Image& output) {
+                    pixels::Image& output,bool reconstruct=false) {
     if(factor!=2&&factor!=4) return false;
+    if(reconstruct&&!crisp) {
+        if(cells.empty()||cells.size()>8192u) return false;
+        std::vector<image_reconstruction::Cell> isolated;
+        isolated.reserve(cells.size());
+        for(const auto c:cells) isolated.push_back({c.x,c.y,c.width,c.height});
+        // The direct photographic kernel retains texture contrast. Bitmap
+        // lettering keeps the established edge reconstruction below: smooth
+        // cubic coverage would soften its small native stems. Identified
+        // vector fonts and authored ranks never enter either filter.
+        return image_reconstruction::upscale(source,factor,output,
+            image_reconstruction::Alpha::reconstruct,isolated);
+    }
     pixels::Image rgba,high;
     if(!rgba_image(source,rgba)||!expand_cells_once(rgba,cells,crisp,high)) return false;
     if(factor==4) {

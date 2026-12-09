@@ -16,6 +16,28 @@
 
 namespace fw_visual::geometry {
 
+// Old installations preserve visuals.ini. The new quality preset promotes
+// only the previous shipping pass count; disabling it restores literal values.
+inline unsigned effective_passes(unsigned configured,bool quality_preset) {
+    return quality_preset && configured==1u ? 2u : std::clamp(configured,1u,2u);
+}
+inline int default_lod_distance_percent(bool quality_preset) {
+    return quality_preset ? 200 : 100;
+}
+inline int lod_distance_percent(int configured) {
+    return std::clamp(configured,100,200);
+}
+// The native selector receives squared camera distance. Scaling by the square
+// of the reciprocal keeps the original meshes and thresholds at up to twice
+// their native range; simulation distance, culling and child poses are untouched.
+inline float lod_distance_squared(float native,bool enabled,int percent) {
+    const int amount=lod_distance_percent(percent);
+    if(!enabled || amount==100 || !std::isfinite(native) || !(native>0.f)) return native;
+    const float reciprocal=100.f/static_cast<float>(amount);
+    const float result=native*(reciprocal*reciprocal);
+    return std::isfinite(result) && result>0.f ? result : native;
+}
+
 struct Vec3 {
     float x = 0, y = 0, z = 0;
 };

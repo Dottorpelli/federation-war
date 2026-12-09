@@ -1,7 +1,8 @@
 #pragma once
 // Cosmetic upload policy for the pinned legacy D3D renderer. No game data is
 // modified: a successful upload adds one high-resolution level above the exact
-// native mip chain. Unsupported, transparent and non-world textures stay Classic.
+// native mip chain. The original opaque algorithm is also the fallback used by
+// fw_visual_texture_source.h when an installed full-color source is unavailable.
 #include <algorithm>
 #include <array>
 #include <cstddef>

@@ -8,6 +8,12 @@
 namespace fw031::hud {
 struct Point { float x=0.f,y=0.f; };
 struct Rect { float left=0.f,top=0.f,right=0.f,bottom=0.f; };
+// Previous cumulative builds shipped 150%. The explicit compact policy changes
+// only that stock value; custom percentages and 0 (automatic) keep their meaning.
+// Compact=0 retains the old 150% layout without editing the saved percentage.
+inline int configured_percent(int requested,bool compact) {
+    return compact&&requested==150?100:requested;
+}
 inline int effective_percent(int requested,int width,int height,bool rendering_available=true) {
     if(!rendering_available) return 100;
     if(width<=0||height<=0) return 100;

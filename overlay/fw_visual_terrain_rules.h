@@ -8,7 +8,12 @@
 #include <cmath>
 
 namespace fw031::terrain_hd {
-inline int detail_percent(int value) { return std::clamp(value,100,200); }
+inline int detail_percent(int value) { return std::clamp(value,100,250); }
+inline int effective_detail_percent(int configured,bool quality_preset) {
+    // Promote only the old shipping default. A deliberate custom value, or
+    // QualityPreset=0, retains the requested policy within the finite cap.
+    return detail_percent(quality_preset && configured==150 ? 225 : configured);
+}
 inline float render_factor(float native,bool enabled,int percent) {
     const int amount=detail_percent(percent);
     // Keep Classic bit-exact and preserve unusual upstream values instead of

@@ -38,7 +38,9 @@ Source bundles must describe their actual binaries and include all necessary
 inputs; they do not need private repository history. v0.1.5 adds the HD interface
 and cumulative crowd-stability changes. Its rank files use v6 names, so the
 separate updater 3.0.1 adds those exact paths while retaining v5 compatibility
-and the existing preservation policy.
+and the existing preservation policy. v0.1.6 retains that exact updater
+executable and payload policy while publishing the accepted 5f3b625 runtime
+and its 139 cumulative source inputs.
 
 ## Seal, stage and promote
 

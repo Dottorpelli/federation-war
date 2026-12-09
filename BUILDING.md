@@ -15,11 +15,11 @@ the asset-free regression suite.
 ## Build from the public source
 
 Clone this public repository at the release tag or extract
-`Federation-War-v0.1.5-source.zip`. In PowerShell from that directory:
+`Federation-War-v0.1.6-source.zip`. In PowerShell from that directory:
 
 ```powershell
 python -m pip install Pillow==11.3.0
-python tools/build_runtime.py --work build-v0.1.5
+python tools/build_runtime.py --work build-v0.1.6
 ```
 
 The helper verifies all recorded overlay input hashes, fetches the exact public
@@ -31,10 +31,10 @@ It uses a new work directory and does not install anything into a game folder.
 
 Successful outputs are:
 
-- `build-v0.1.5/build/Release/stta-re.dll`
-- `build-v0.1.5/build/Release/D3D.dll`
-- `build-v0.1.5/artwork/FederationWar/` with generated rank/medal assets
-- `build-v0.1.5/build-validation.json` with the rebuilt DLL hashes and test list
+- `build-v0.1.6/build/Release/stta-re.dll`
+- `build-v0.1.6/build/Release/D3D.dll`
+- `build-v0.1.6/artwork/FederationWar/` with generated rank/medal assets
+- `build-v0.1.6/build-validation.json` with the rebuilt DLL hashes and test list
 
 The expected upstream pin is:
 
@@ -45,11 +45,11 @@ The expected upstream pin is:
 To inspect the applied source without invoking a Windows compiler:
 
 ```powershell
-python tools/build_runtime.py --work review-v0.1.5 --prepare-only
+python tools/build_runtime.py --work review-v0.1.6 --prepare-only
 ```
 
 The preparation mode still verifies the inputs and invokes the real clean-tree
-and exact-commit guards. Its resulting source is in `review-v0.1.5/upstream`.
+and exact-commit guards. Its resulting source is in `review-v0.1.6/upstream`.
 For an already available clean clone, `--upstream-base PATH` uses that clone as
 the local source of the new work checkout; it does not modify the supplied clone.
 
@@ -97,7 +97,7 @@ require a player's own game installation.
 ## Source and release identity
 
 `source-inputs.json` binds the exported cumulative overlay to runtime revision
-`edf556983ed42da58f70648ebc5b58ec6528d6d3`. `release.json` records the hashes of
+`5f3b6256ac42742d7a07b189e405d20ddae2c95a`. `release.json` records the hashes of
 the tested package, its DLLs and the matching symbols archive. A rebuilt DLL can differ in bytes
 because of compiler, SDK and linker details; do not relabel a new build as the
 previously tested binary package.

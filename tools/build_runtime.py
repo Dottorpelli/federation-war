@@ -12,7 +12,7 @@ import sys
 
 UPSTREAM_URL = "https://github.com/maluramichael/re-stta.git"
 UPSTREAM_COMMIT = "86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
-RUNTIME_COMMIT = "edf556983ed42da58f70648ebc5b58ec6528d6d3"
+RUNTIME_COMMIT = "5f3b6256ac42742d7a07b189e405d20ddae2c95a"
 TESTS = (
     're_tests',
     'fw_career_tests',

@@ -54,6 +54,11 @@ void codec_tests() {
     tokens.replace(tokens.find("4 4"),3,"4\t# width\r\n4");
     CHECK(hd::source_ppm(tokens,4,4,decoded));
     CHECK(px::pixel(decoded,0,0)==0xff0a0d20u);
+    auto signed_tokens=ppm(4,4,false);
+    signed_tokens.replace(signed_tokens.find("4 4"),3,"+4 +4");
+    signed_tokens.replace(signed_tokens.find("255"),3,"+255");
+    CHECK(hd::source_ppm(signed_tokens,4,4,decoded));
+    CHECK(px::pixel(decoded,0,0)==0xff0a0d20u);
     auto invalid=ppm(4,4,true);
     invalid.replace(invalid.find("255"),3,"256");CHECK(!hd::source_ppm(invalid,4,4,decoded));
     invalid=ppm(4,4,true);invalid[1]='5';CHECK(!hd::source_ppm(invalid,4,4,decoded));
@@ -75,6 +80,13 @@ void codec_tests() {
         "federationwar/ranks/grade00_v6.ppm.extra"}) CHECK(!hd::authored_rank_v6(name));
 }
 void density_tests() {
+    CHECK(hd::detail_budget_mib(64,true)==128u);
+    CHECK(hd::detail_budget_mib(64,false)==64u);
+    CHECK(hd::detail_budget_mib(0,true)==0u);
+    CHECK(hd::detail_budget_mib(32,true)==32u);
+    CHECK(hd::detail_budget_mib(96,true)==96u);
+    CHECK(hd::detail_budget_mib(128,false)==128u);
+    CHECK(hd::detail_budget_mib(512,true)==128u);
     CHECK(hd::density_factor(2,true,32,32,1,1,48,48)==2);
     CHECK(hd::density_factor(2,true,32,32,1,1,64,64)==2);
     CHECK(hd::density_factor(2,true,32,32,1,1,144,144)==4);
@@ -214,6 +226,32 @@ struct Fixture {
 void run() {
     {
         Fixture fixture;
+        std::string source="P6\n8 8\n255\n";
+        for(unsigned y=0;y<8;++y) for(unsigned x=0;x<8;++x) {
+            const auto v=static_cast<char>((x+y)%2u?192:48);
+            source.push_back(v);source.push_back(v);source.push_back(v);
+        }
+        fixture.write("common/profileicons/test/demo.ppm",source);
+        auto& state=hd::state();state.reconstruct=false;
+        auto* legacy=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(legacy&&legacy->factor==4&&legacy->local_source);
+        const auto legacy_pixels=reinterpret_cast<Surface*>(legacy->enhanced)->bytes;
+        px::Image decoded,expected;
+        CHECK(hd::source_ppm(source,8,8,decoded)&&hd::upscale(decoded,{{0,0,8,8}},4,false,expected,false));
+        CHECK(legacy_pixels==expected.pixels);
+        hd::before_release(reinterpret_cast<px::Surface>(fixture.original));
+        CHECK(state.used==0);
+        state.reconstruct=true;
+        auto* sharp=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(sharp&&sharp->factor==4&&sharp->local_source);
+        const auto& sharp_pixels=reinterpret_cast<Surface*>(sharp->enhanced)->bytes;
+        CHECK(sharp_pixels!=legacy_pixels&&sharp_pixels.size()==legacy_pixels.size());
+        CHECK(px::field<void*>(fixture.entry.data(),8)==fixture.original&&
+              fixture.original->bytes==std::vector<std::uint8_t>(8u*8u*2u));
+        CHECK(state.used==32u*32u*4u);
+    }
+    {
+        Fixture fixture;
         auto& state=hd::state();
         auto* record=hd::ready(fixture.owner.data(),fixture.entry.data(),2);
         CHECK(record&&record->factor==2&&record->local_source);
@@ -258,6 +296,7 @@ void run() {
         hd::state().limit=16u*16u*4u;
         auto* record=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
         CHECK(record&&record->factor==2&&hd::state().used==hd::state().limit);
+        CHECK(hd::state().budget_fallbacks==1u);
     }
     {
         Fixture fixture;
@@ -282,6 +321,38 @@ void run() {
     {
         Fixture fixture(8,8,"federationwar/ranks/grade00_v6.ppm");
         CHECK(!hd::ready(fixture.owner.data(),fixture.entry.data(),4)&&hd::state().used==0);
+    }
+    {
+        Fixture fixture(128,128,"sprites/cursor/select2.ppm");
+        hd::state().catalog_ready=false;
+        struct Vertex { std::uint32_t unused=0,color=0xffffffffu;float x=0,y=0,z=0,u=0,v=0; };
+        static_assert(sizeof(Vertex)==28);
+        const std::array<Vertex,4> frame{{{0,0xffffffffu,0,0,0,.5f,.25f},
+            {0,0xffffffffu,32,0,0,.75f,.25f},{0,0xffffffffu,32,32,0,.75f,.5f},
+            {0,0xffffffffu,0,32,0,.5f,.5f}}};
+        const auto clamp=hd::prepare_polygon(fixture.owner.data(),0,frame.data(),4,1,4.5f,4.5f);
+        CHECK(clamp.active&&clamp.left>.5f&&clamp.right<.75f&&clamp.top>.25f&&clamp.bottom<.5f);
+        auto* record=hd::ready(fixture.owner.data(),fixture.entry.data());
+        CHECK(record&&record->factor==4&&record->local_source&&record->cells.size()==16u);
+        CHECK(hd::state().catalog_ready&&hd::state().catalog.find("sprites/cursor/select2.ppm"));
+        auto* surface=reinterpret_cast<Surface*>(record->enhanced);
+        CHECK(surface->desc[3]==512u&&surface->desc[2]==512u&&surface->bytes[3]==49u);
+        CHECK(fixture.original->bytes==std::vector<std::uint8_t>(128u*128u*2u));
+        CHECK(px::field<void*>(fixture.entry.data(),8)==fixture.original&&hd::state().used==1024u*1024u);
+    }
+    {
+        Fixture fixture(32,32,"hud/textures/64truck move.ppm");
+        hd::state().catalog_ready=false;
+        auto* record=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(record&&record->factor==4&&record->local_source&&record->cells.size()==1u);
+        CHECK(hd::catalog_detail::cell_equal(record->cells[0],{0,0,32,32}));
+        CHECK(hd::state().used==128u*128u*4u);
+    }
+    {
+        Fixture fixture(128,128,"sprites/cursor/ingame.ppm");
+        hd::state().catalog_ready=false;
+        CHECK(!hd::ready(fixture.owner.data(),fixture.entry.data(),4));
+        CHECK(hd::state().used==0&&px::field<void*>(fixture.entry.data(),8)==fixture.original);
     }
 }
 } // namespace native_test

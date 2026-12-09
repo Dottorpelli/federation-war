@@ -7,13 +7,13 @@ If you use or redistribute this code, keep this notice and credit Michael Malura
 Starship Troopers: Terran Ascendancy, its game data and its trademarks belong to their
 respective owners and are not covered by this license.
 
-Federation War v0.1.5
+Federation War v0.1.6
 
 Federation War is an independent modification maintained by Dottorpelli.
 The distributed stta-re.dll and D3D.dll contain cumulative Federation War
 modifications to re-stta 0.3.1, upstream commit
 86b09fb9666b5cdabc0cf05d503260a80d25c5e6.
-The modified runtime revision is edf556983ed42da58f70648ebc5b58ec6528d6d3.
+The modified runtime revision is 5f3b6256ac42742d7a07b189e405d20ddae2c95a.
 
 Federation War's owner-authored mod source, standalone updater source and
 project documentation are distributed under the Apache License, Version 2.0.

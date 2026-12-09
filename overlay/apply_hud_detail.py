@@ -5,7 +5,8 @@ from pathlib import Path
 def apply_hud_detail(root, change):
     root = Path(root)
     here = Path(__file__).resolve().parent
-    for name in ("fw_hud_detail.h", "fw_hud_detail_rules.h", "fw_hud_detail_catalog.h", "fw_hud_scale_rules.h"):
+    for name in ("fw_hud_detail.h", "fw_hud_detail_rules.h", "fw_hud_detail_catalog.h", "fw_hud_scale_rules.h",
+                 "fw_image_reconstruction.h"):
         (root / "src/d3d/game" / name).write_text(
             (here / name).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     path = "src/d3d/game/d3d_08.cpp"

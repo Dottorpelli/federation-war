@@ -1,33 +1,32 @@
-# Federation War v0.1.5
+# Federation War v0.1.6
 
-## Sharper menus, icons and rank badges
+## Sharper missions, textures and interface
 
-Briefing and profile screens now draw at a higher resolution on large displays.
-Small rank badges retain their original design and proportions, with clearer
-edges and detail. Interface icons and text also use the extra display density
-while keeping the familiar layout and mouse controls.
+Mission rendering now uses the available display resolution when the launcher's
+Auto setting selects a smaller internal canvas. At 2560×1440, supported windowed
+or borderless configurations can draw the scene at 2560×1440 while retaining the
+original camera, selection and mouse controls.
 
-For 4K displays, use windowed or borderless mode. The menus retain their original
-4:3 proportions. The existing Classic visual option remains available.
+World textures receive a faithful detail pass, using original source artwork
+and available authored masters. Interface icons are clearer, and the compact
+HUD leaves more room for the battlefield. Detailed models and terrain remain
+visible farther from the camera, with additional refinement on curved model
+surfaces.
 
-## Cumulative improvements
-
-- Improved stability during crowded battles, including unit transfers into full
-  groups and route nodes.
-- The expanded platoon, career progression, ranks, medals and equipment features
-  from earlier releases remain included.
-- Existing saves, portraits and personal launcher and HUD settings are preserved.
+The earlier HD briefing/profile screens and rank badges, expanded platoon,
+equipment and career features, and crowded-battle stability fixes are all
+included. Existing saves, portraits and personal configuration files are
+preserved. The Classic visual option remains available.
 
 ## Update
 
-**Download the new [FW-Updater.exe](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.5/FW-Updater.exe)
-(version 3.0.1) once, even if you already use the public updater.** It recognises
-the new HD rank files; updater 3.0.0 cannot install this release.
+If you already use **FW Updater 3.0.1**, close the game, select **CHECK FOR UPDATES**
+and then **INSTALL UPDATE**. Restart the game to apply the new rendering.
 
-Close the game, open the new updater, choose your existing re-stta 0.3.1 game
-folder and select **CHECK FOR UPDATES**, then **INSTALL UPDATE**. Restart the
-game to use the new interface rendering.
+If you still use updater 3.0.0, download
+[FW-Updater.exe 3.0.1](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.6/FW-Updater.exe)
+once; the older version does not recognise the HD rank files.
 
-This is a cumulative mod update for an existing installation. Original game
-files are not included. See [installation instructions](INSTALL.md) and
-[technical notes](TECHNICAL_NOTES.md) for details.
+This is a cumulative update for an existing re-stta 0.3.1 game installation.
+Original game files are not included. See [installation and visual settings](INSTALL.md)
+and [technical notes](TECHNICAL_NOTES.md) for the available controls and validation.
