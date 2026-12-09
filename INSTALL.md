@@ -19,7 +19,7 @@ established by this release. The mod does not supply the retail executable,
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest).
 2. Use **BROWSE…** to select the folder containing your existing re-stta game installation.
 3. Select **01 CHECK FOR UPDATES**. For this release, the proposed mod version is
-   **v0.1.2**, with runtime revision **8775dee**.
+   **v0.1.2**, with runtime revision **79a7e8f**.
 4. Review the file changes and choose **02 INSTALL UPDATE**. The updater validates the
    downloaded package and creates a backup of files it replaces.
 5. Use **03 LAUNCH STTA** or your existing re-stta launcher to start the game.

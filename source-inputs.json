@@ -7,10 +7,10 @@
       "size": 14212
     },
     {
-      "git_blob": "c150ca630bca21e35e2c58a00c4789a287e2cf3a",
+      "git_blob": "4d5d23dd897790cb163a53de08597bc559d2a17c",
       "path": "overlay/apply_ammo_capacity.py",
-      "sha256": "daffc4292149058dbec175c193b7fbb9b054f756ff245b503d25c9a6a2b79d0b",
-      "size": 7010
+      "sha256": "88d438481dd7c51d0536b55a167eb2e356f0af740c5c7f0855ba4222e39e3006",
+      "size": 7024
     },
     {
       "git_blob": "409e87f44e5f2a5a6921add43e6ab81b7aef10c7",
@@ -685,8 +685,8 @@
       "size": 10908
     }
   ],
-  "runtime_commit": "8775dee553b7f828281a6903c6d5f602e13dd182",
-  "runtime_source_tree": "487af4d8802503b0c9be5332443768b89365908e",
+  "runtime_commit": "79a7e8f0243d66a6e4f65e56b0480c7f9d63ac9d",
+  "runtime_source_tree": "46228171b9c82926987c8947c8f568620c8866aa",
   "schema": 1,
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_notices": {

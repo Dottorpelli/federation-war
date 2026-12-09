@@ -3,7 +3,7 @@
 Briefing selection and carried ammunition — 9 December 2026.
 
 This cumulative release uses runtime revision
-`8775dee553b7f828281a6903c6d5f602e13dd182` for the **re-stta 0.3.1 rebuild**.
+`79a7e8f0243d66a6e4f65e56b0480c7f9d63ac9d` for the **re-stta 0.3.1 rebuild**.
 It includes all earlier Federation War changes. The public package retains the
 exact bytes of the matching tested Windows artifact; the upstream version
 remains 0.3.1.

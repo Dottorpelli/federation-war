@@ -75,7 +75,7 @@ require a player's own game installation.
 ## Source and release identity
 
 `source-inputs.json` binds the exported cumulative overlay to runtime revision
-`8775dee553b7f828281a6903c6d5f602e13dd182`. `release.json` records the hashes of
+`79a7e8f0243d66a6e4f65e56b0480c7f9d63ac9d`. `release.json` records the hashes of
 the tested package, its DLLs and the matching symbols archive. A rebuilt DLL can differ in bytes
 because of compiler, SDK and linker details; do not relabel a new build as the
 previously tested binary package.

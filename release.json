@@ -1,37 +1,37 @@
 {
   "artwork_files": 90,
   "channel": "stable",
-  "distribution_inputs_sha256": "27a18c8cd06bbe551eb02f57f5ac76d9cb9257685af7073d66ac22fe286d60ca",
+  "distribution_inputs_sha256": "d7ea28e8c44aa5da9a56e612e3241b7bc59ea32e604581f788a97970a60742a4",
   "dlls": {
     "D3D.dll": {
-      "sha256": "d6affff84ec2c9abad764a4a268b5478f86c3e4a03302f26d3122416b7d56f87",
+      "sha256": "7f6cc69d45bfb8c8cc6daf98af5de9412000f112300aa030def44f85a8bb69ad",
       "size": 751616
     },
     "stta-re.dll": {
-      "sha256": "ad41e22927672b994c28029988bab0a93bf2fe0cc6a69a100755d96b9706720a",
+      "sha256": "0b7ecea6c1a774a4ede010006f3378deb6a75d9890d9e7d3429ea1e004649567",
       "size": 2593792
     }
   },
   "interactive_gameplay_tested": false,
   "manifest_entries": 109,
-  "manifest_sha256": "20faf4f67dc41627e26ea0fd4bde5a08b463ed61d2fff21a1bbb5f0990e0cad1",
+  "manifest_sha256": "31d30a91c3f4a8b88b78ccaf854635a545491255b862d1f5cba03a7e0f0d564a",
   "package": {
     "name": "Federation-War-v0.1.2.zip",
-    "sha256": "15d448e580dc70a6efd81f9dc22a08d2235c87a4501e0ab11ad0d67acb6ca10c",
-    "size": 5795847
+    "sha256": "61a8cd8cdf0c15bb03daababbce8e12e9f1c9411c162ef289a3e7e1978df00c7",
+    "size": 5795844
   },
   "package_entries": 110,
   "previous_public_version": "v0.1.1",
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
   "runtime_changed_since_previous_release": true,
-  "runtime_commit": "8775dee553b7f828281a6903c6d5f602e13dd182",
+  "runtime_commit": "79a7e8f0243d66a6e4f65e56b0480c7f9d63ac9d",
   "schema": 1,
-  "source_inputs_sha256": "b89b2bead23e5837531684b73f1a49bf23b21e918ce3aebcd8bc1bf51cbf1f61",
+  "source_inputs_sha256": "bb8e49dd1727e649046008dd512c3726e1a8df61c0a717fd2210763eebd4141b",
   "symbols": {
     "name": "Federation-War-v0.1.2-symbols.zip",
-    "sha256": "7405a554a04f142acb778dbbe169861dac9773b895dd4a2d2a3095edb6da8a64",
-    "size": 8290894
+    "sha256": "fb53c9429b110e32505aa383ae4d87054f7f587435956bd3c76c06c63977d1f7",
+    "size": 8290965
   },
   "test_checks": {
     "ammo_capacity": 25,

@@ -12,12 +12,12 @@
     },
     {
       "path": "ARTWORK.md",
-      "sha256": "e5378f6f9c8d245c46513da1212264ac3693edcf7e44ea8ae3caeca02b8b3f80",
+      "sha256": "4c807bd81adfb4c85ba6e1fef9ce51a3cc6904110df59bb2f2eb996895f4df49",
       "size": 3274
     },
     {
       "path": "BUILDING.md",
-      "sha256": "bd858debca982e47541154e039535d998acea8d665480352d4f2c30c0fc63722",
+      "sha256": "01adf07f0c4de73ab7c49f9925f1ffa6de2a701e0edf53de9b2df48f71e6ca07",
       "size": 4159
     },
     {
@@ -32,7 +32,7 @@
     },
     {
       "path": "INSTALL.md",
-      "sha256": "d933d82d58ad40548d40f9657879d8dc93f0dd719f5b3760e2489fbf14fbde00",
+      "sha256": "b1523a7a80ba0abda8006aae52dae01d7f83540992e7135fb309de4f2a83e852",
       "size": 6757
     },
     {
@@ -47,27 +47,27 @@
     },
     {
       "path": "NOTICE",
-      "sha256": "47e848d56939b1ed361651b30d54bd80db794978fbf728b0f2803b5914571a66",
+      "sha256": "79932b5640d699e7ce85b2b76bb2c3e2b9ab6c87291b320c2308e77479b0b231",
       "size": 1778
     },
     {
       "path": "README.md",
-      "sha256": "017d109b3d500db485210a60ba18aadb4bb5bdc897a9b868f6230e62255aac7e",
+      "sha256": "2f33558183f875a7b7d1cfbebae3ceda0fd968bb676b31908c64f4be94888df1",
       "size": 7127
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "3191491a41f801af030f5982a09175f9dddedf5ef495580b2ec63841cd2485ed",
+      "sha256": "67b9efc18785447a7fa67421fadae494eebd4dbd2cabaea6f238238740f810cc",
       "size": 6465
     },
     {
       "path": "SOURCE.md",
-      "sha256": "c23dae775de0a9c509c3cbb8f9533da3dd030e4e95b42a38a459ec9fff901f99",
+      "sha256": "e4f7ce9c1bae9e5516cd3e858b60f1b43d3eb56eafb78c371a6b2544d0cdbdb7",
       "size": 4231
     },
     {
       "path": "tools/build_runtime.py",
-      "sha256": "6307942f99433aecd5ee2f7bc3bbeeb1f9415287d73a3fb1779238d6c537e22a",
+      "sha256": "9f853a14e3b3b9a7cc2531866867ac90b74ad5e1b79f7f1c74ada9347b34612a",
       "size": 7670
     },
     {

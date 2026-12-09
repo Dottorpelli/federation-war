@@ -8,7 +8,7 @@ The cumulative runtime is generated from two identified inputs:
    `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`, from
    <https://github.com/maluramichael/re-stta>.
 2. The complete Federation War cumulative overlay from runtime revision
-   `8775dee553b7f828281a6903c6d5f602e13dd182`, exported into `overlay/`.
+   `79a7e8f0243d66a6e4f65e56b0480c7f9d63ac9d`, exported into `overlay/`.
 
 The source bundle contains every overlay Python module, C/C++ header, test
 source and test-generation template needed by `apply.py`, plus all six INI

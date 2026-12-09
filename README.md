@@ -8,7 +8,7 @@ and improves the readability of the original interface.
 **Public mod version: v0.1.2.** The mod version and the upstream re-stta version
 are separate. This release uses re-stta **0.3.1**, pinned to
 `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`, with cumulative runtime revision
-`8775dee553b7f828281a6903c6d5f602e13dd182`.
+`79a7e8f0243d66a6e4f65e56b0480c7f9d63ac9d`.
 
 ## Download and install
 
