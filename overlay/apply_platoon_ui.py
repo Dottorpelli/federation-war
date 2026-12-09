@@ -134,6 +134,12 @@ def apply_platoon_ui(root, change):
 
     def hud_message(code):
         code = _states(code)
+        # 0x727 keyboard orders use a differently factored address for the same
+        # permission word that 4ab6f0 writes: old +0xdc0 -> appended +0x4308.
+        # Preserve its native gate; stale legacy data must neither discard an
+        # available order nor authorize a forbidden one. Clicks use 0x81f.
+        code = _replace(code, "lea edx, dword ptr [eax + eax*4 + 0x370]",
+                        "lea edx, dword ptr [eax + eax*4 + 0x10c2]")
         code = _replace(code, "[ebp + 0x44]", "[ebp + 0x3100]")
         code = _replace(code, "mov ecx, 0xc1f", "mov ecx, 0x1150")
         for old, new, count in (("mov dword ptr [esp + 0x18], 0x15", "mov dword ptr [esp + 0x18], 0x1c", 1),

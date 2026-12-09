@@ -35,9 +35,9 @@ Each public runtime ZIP preserves the bytes of its corresponding tested build
 artifact. Its source ZIP contains the filtered cumulative overlay, public
 updater, documentation and tooling, with a pinned public upstream dependency.
 Source bundles must describe their actual binaries and include all necessary
-inputs; they do not need private repository history. v0.1.2 adds six runtime
-source inputs and three native test programs while retaining the same installed
-file paths and the unchanged updater 3.0.0 executable.
+inputs; they do not need private repository history. v0.1.3 adds the mission
+shortcut regression while retaining the same installed file paths and the
+unchanged updater 3.0.0 executable.
 
 ## Seal, stage and promote
 
@@ -75,3 +75,12 @@ The workflow is manual. Ordinary pushes, pull requests and experimental builds
 do not promote themselves to stable. The final publication step requires
 repository write authorization. Never put tokens or credentials in source,
 release metadata, logs or packages.
+
+## Public release wording
+
+`RELEASE_NOTES.md` and the GitHub release body are concise summaries for
+players: describe the visible changes, main cumulative features and how to
+update. Keep implementation details, hashes, compiler output and test counts
+in `TECHNICAL_NOTES.md`, build metadata and validation logs. Link to that
+material for contributors; do not append it to the player summary after
+publication. Only announce fixes included in the published package.

@@ -1,10 +1,10 @@
 {
   "files": [
     {
-      "git_blob": "d555cf9255641a86887c2849192783e836a104af",
+      "git_blob": "eeec6cd8788c0a8ce51891305def5a76fd8715ef",
       "path": "overlay/apply.py",
-      "sha256": "c9ee0572c01c5b5ac13ff277e51598139de2915c82dabf6fb3a111df8471616f",
-      "size": 14212
+      "sha256": "c8801eaf4055d6674510411f309872391c3ed06157e151ae218fc5fbe39ea404",
+      "size": 14309
     },
     {
       "git_blob": "4d5d23dd897790cb163a53de08597bc559d2a17c",
@@ -79,6 +79,12 @@
       "size": 2621
     },
     {
+      "git_blob": "d554763c8cd341d2ddd924bec8bf888e00784e2f",
+      "path": "overlay/apply_mission_shortcuts.py",
+      "sha256": "c18d4910f97a6851585be0d6b8734886bb9aff34ee24fae0886cc3918f50a2dc",
+      "size": 6478
+    },
+    {
       "git_blob": "c51d7acd72948058166533dc5f3d79233c7e9d7a",
       "path": "overlay/apply_platoon_campaign.py",
       "sha256": "0dedc6632413c360283378cfdf921870de81f0fac8b8b4a6b8431e1fbeb2c441",
@@ -103,10 +109,10 @@
       "size": 4042
     },
     {
-      "git_blob": "119ab58500b1576141e979729f562fea442127e0",
+      "git_blob": "6dda4350688b02a420b952020c451923d48b6ef5",
       "path": "overlay/apply_platoon_ui.py",
-      "sha256": "ed81ab84b0f916b4b7c361a38cc69ab595fb1be708f68fd025b327995ea44e13",
-      "size": 20599
+      "sha256": "3b970265b28c9d232f36f2fab57e74f3ddc6edf3092ef34559dc0acc6f62efb5",
+      "size": 21053
     },
     {
       "git_blob": "d5bdee01eb00a9ddafdf1ab576f7f38a2bb3f912",
@@ -607,6 +613,12 @@
       "size": 7246
     },
     {
+      "git_blob": "739187bf605a88692833604b2b7a39f853f302eb",
+      "path": "overlay/test_mission_shortcuts.cpp",
+      "sha256": "d20509a59b270d2347e4bfdb084a9c05d8f1bbfd84ee008dc045f2b2fe9e939f",
+      "size": 16038
+    },
+    {
       "git_blob": "c3a73b74b44297782af429f1a903b5ddcc4b8b08",
       "path": "overlay/test_platoon_campaign.cpp",
       "sha256": "bb4744dcf8ce577220d5e9cbfd3fe15716120ac4694ac7501f38f86d71c26323",
@@ -685,8 +697,8 @@
       "size": 10908
     }
   ],
-  "runtime_commit": "79a7e8f0243d66a6e4f65e56b0480c7f9d63ac9d",
-  "runtime_source_tree": "46228171b9c82926987c8947c8f568620c8866aa",
+  "runtime_commit": "a87b64d09eb9047e00c50b367da7381a8cda2c65",
+  "runtime_source_tree": "45f93bb07f5ef64e5128e1b4f461f57a71fd747d",
   "schema": 1,
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_notices": {
@@ -694,5 +706,5 @@
     "NOTICE": "bdaef8b8dc591c36b927fa6fd32500aac44013f14bb8626b973beff22c2592e4"
   },
   "upstream_repository": "https://github.com/maluramichael/re-stta",
-  "version": "v0.1.2"
+  "version": "v0.1.3"
 }

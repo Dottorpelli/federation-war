@@ -12,7 +12,7 @@ import sys
 
 UPSTREAM_URL = "https://github.com/maluramichael/re-stta.git"
 UPSTREAM_COMMIT = "86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
-RUNTIME_COMMIT = "79a7e8f0243d66a6e4f65e56b0480c7f9d63ac9d"
+RUNTIME_COMMIT = "a87b64d09eb9047e00c50b367da7381a8cda2c65"
 TESTS = (
     "re_tests", "fw_career_tests", "fw_hud_scale_tests", "fw_hive_pressure_tests",
     "fw_visual_texture_tests", "fw_visual_geometry_tests", "fw_visual_terrain_tests",
@@ -24,6 +24,7 @@ TESTS = (
     "fw_equipment_campaign_tests", "fw_equipment_ui_tests", "fw_equipment_frame_tests",
     "fw_equipment_native_ui_tests", "fw_equipment_native_editor_tests",
     "fw_ammo_capacity_tests", "fw_ammo_capacity_native_tests",
+    "fw_mission_shortcuts_tests",
 )
 
 

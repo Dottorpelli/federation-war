@@ -37,7 +37,7 @@ OPTIONAL_ASSETS = {
     "GO-LICENSE.txt", "GO-PATENTS.txt", "LICENSE", "NOTICE",
 }
 SOURCE_METADATA = {"source-inputs.json", "distribution-inputs.json", "release.json", "fw-stable.json"}
-PUBLIC_DOCUMENTS = {"README.md", "INSTALL.md", "RELEASE_NOTES.md", "BUILDING.md", "SOURCE.md",
+PUBLIC_DOCUMENTS = {"README.md", "INSTALL.md", "RELEASE_NOTES.md", "TECHNICAL_NOTES.md", "BUILDING.md", "SOURCE.md",
                     "ARTWORK.md", "MAINTAINING.md", "LICENSE", "NOTICE", ".gitattributes",
                     "GO-LICENSE.txt", "GO-PATENTS.txt"}
 

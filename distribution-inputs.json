@@ -17,8 +17,8 @@
     },
     {
       "path": "BUILDING.md",
-      "sha256": "01adf07f0c4de73ab7c49f9925f1ffa6de2a701e0edf53de9b2df48f71e6ca07",
-      "size": 4159
+      "sha256": "a76d6e7b88ce007d52d1b5b8267b593f7a1aa428607da37a3d4744dcf102331b",
+      "size": 4384
     },
     {
       "path": "GO-LICENSE.txt",
@@ -32,7 +32,7 @@
     },
     {
       "path": "INSTALL.md",
-      "sha256": "b1523a7a80ba0abda8006aae52dae01d7f83540992e7135fb309de4f2a83e852",
+      "sha256": "ce933ecd04a022f60dbef75155301e2631e7755fdf7e6ddf880c51719b256eb4",
       "size": 6757
     },
     {
@@ -42,8 +42,8 @@
     },
     {
       "path": "MAINTAINING.md",
-      "sha256": "dc8df25c4b7119095cce3140d06c6d4dff79ad14e59537a573efa70632d442b9",
-      "size": 4503
+      "sha256": "a92d60705b417619b5150a97063fd985420833952d44a03bd3894cbc60a19ed6",
+      "size": 4945
     },
     {
       "path": "NOTICE",
@@ -52,28 +52,33 @@
     },
     {
       "path": "README.md",
-      "sha256": "2f33558183f875a7b7d1cfbebae3ceda0fd968bb676b31908c64f4be94888df1",
-      "size": 7127
+      "sha256": "5464087f88a5a791c1d40f7e95a4d6d4d6c37c9efe2c9a179950e4d9094d1050",
+      "size": 3381
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "67b9efc18785447a7fa67421fadae494eebd4dbd2cabaea6f238238740f810cc",
-      "size": 6465
+      "sha256": "752d9dce7c21ec55c96cb244b3ea5d82040a23e938e64c65afabf661deceb5a5",
+      "size": 1633
     },
     {
       "path": "SOURCE.md",
-      "sha256": "e4f7ce9c1bae9e5516cd3e858b60f1b43d3eb56eafb78c371a6b2544d0cdbdb7",
-      "size": 4231
+      "sha256": "01a25dc290d76ce9ab08a81470ef75864f6cde36dfc25f2ee6b3e633a2acab75",
+      "size": 4258
+    },
+    {
+      "path": "TECHNICAL_NOTES.md",
+      "sha256": "2d7c5e8bc3294bcac3a4c4aba216ec4cc45133d4fece64451c36e71a31291fe1",
+      "size": 7469
     },
     {
       "path": "tools/build_runtime.py",
-      "sha256": "9f853a14e3b3b9a7cc2531866867ac90b74ad5e1b79f7f1c74ada9347b34612a",
-      "size": 7670
+      "sha256": "4807b51ee1dd9a139c6c302c1626afea00eddf66722a6b6d724fb02ebf198b81",
+      "size": 7704
     },
     {
       "path": "tools/publish_release.py",
-      "sha256": "0106a45c37bfa2cdcca3091f2019656ce03a2691fa14b44ce5905704aaac6b79",
-      "size": 40952
+      "sha256": "99106d68f2765cdec54fdadd568cbc2bf60306cf17e30a440273ea2688c26e4b",
+      "size": 40974
     },
     {
       "path": "tools/test_publish_release.py",
@@ -158,5 +163,5 @@
   ],
   "schema": 1,
   "scope": "Public updater, documentation and build/release tooling; separate from runtime inputs",
-  "version": "v0.1.2"
+  "version": "v0.1.3"
 }
