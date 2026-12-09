@@ -18,6 +18,8 @@ func TestStablePolicyModesAndScope(t *testing.T) {
 		{"FederationWar/medals/09_SectionLeader_hd.png", "replace"},
 		{"FederationWar/ranks/grade00_v5.ppm", "replace"},
 		{"FederationWar/ranks/grade14_v5_hd.png", "replace"},
+		{"FederationWar/ranks/grade00_v6.ppm", "replace"},
+		{"FederationWar/ranks/grade14_v6_hd.png", "replace"},
 		{"RE-STTA-NOTICE.txt", "replace"}, {"SHA256.txt", "replace"},
 	} {
 		if err := validateStablePayloadPath(tc.path, tc.mode); err != nil {
@@ -39,7 +41,8 @@ func TestStablePolicyModesAndScope(t *testing.T) {
 		".fw-updater/state.json", ".fw-updater/backups/journal.json", "sttafix-backup/files.txt",
 		"payload.exe", "helper.dll", "install.ps1", "FederationWar/medals/payload.exe",
 		"FederationWar/medals/10_Unreviewed_hd.png", "FederationWar/ranks/grade15_v5.png",
-		"FederationWar/ranks/grade00_v6.ppm", "FederationWar/ranks/grade00_v5.png.exe",
+		"FederationWar/ranks/grade00_v7.ppm", "FederationWar/ranks/grade15_v6.png",
+		"FederationWar/ranks/grade00_v6.png.exe", "FederationWar/ranks/grade00_v5.png.exe",
 		"FederationWar/cache/hud-fonts/generated.bmp", "fw-update.json", "README.md",
 		"../stta-re.dll", "/stta-re.dll", "C:/stta-re.dll", "FederationWar\\ui.ini",
 		"FederationWar/../stta-re.dll", "stta-re.dll:alternate", "stta-re.dll.",

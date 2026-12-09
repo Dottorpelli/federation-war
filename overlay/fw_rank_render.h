@@ -34,12 +34,12 @@ inline bool rank_asset_valid(const char* path) {
 inline bool load_rank_picture(void* view,void* soldier,void* native_picture,RankPicture& pic,int size=12) {
     if(!view||!soldier||!enabled()) return false;
     const auto tile=rank_sample_tile(size,hud_detail_enabled()?
-        std::max(hud_percent_for_view(view),hud_scale_state().draw_percent):100);
+        hud_raster_percent_for_view(view):100);
     if(tile.size==0) return false;
     const int g=grade(runtime().rules,field<int>(soldier,0x54),field<int>(soldier,0x7c));
     if(g<0||g>=15) return false;
     char path[128]{};
-    std::snprintf(path,sizeof(path),"FederationWar/ranks/grade%02d_v5.ppm",g);
+    std::snprintf(path,sizeof(path),"FederationWar/ranks/grade%02d_v6.ppm",g);
     // Validate the pair once per process, not once per frame. The native
     // loader rewrites to _l in low-detail mode and registers even missing
     // paths, so its successful ID lookup alone is insufficient validation.
@@ -47,7 +47,7 @@ inline bool load_rank_picture(void* view,void* soldier,void* native_picture,Rank
     auto& valid=valid_assets[static_cast<std::size_t>(g)];
     if(valid==0) {
         char low_path[128]{};
-        std::snprintf(low_path,sizeof(low_path),"FederationWar/ranks/grade%02d_v5_l.ppm",g);
+        std::snprintf(low_path,sizeof(low_path),"FederationWar/ranks/grade%02d_v6_l.ppm",g);
         valid=rank_asset_valid(path)&&rank_asset_valid(low_path)?1:-1;
     }
     if(valid!=1) return false;

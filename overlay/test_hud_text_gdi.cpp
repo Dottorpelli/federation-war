@@ -13,7 +13,7 @@ void require(bool condition,const char* text) {
 struct FakeRenderer {
     alignas(4) std::array<std::uint8_t,0x78> display{};
     alignas(4) std::array<std::uint8_t,12> reference{};
-    alignas(4) std::array<std::uint8_t,0x17c> context{};
+    alignas(4) std::array<std::uint8_t,0x3b4> context{};
     alignas(4) std::array<std::uint8_t,0x801c> textures{};
     alignas(4) std::array<std::uint8_t,24> entries{};
     alignas(4) std::array<std::uint8_t,4> surface{};
@@ -41,6 +41,16 @@ void texture_loader_tests() {
     using fw031::hud_texture_field;
     hud_texture_field<void*>(renderer.display.data(),0x74)=renderer.reference.data();
     hud_texture_field<void*>(renderer.reference.data(),8)=renderer.context.data();
+    hud_texture_field<float>(renderer.display.data(),0x10)=640.f;
+    hud_texture_field<float>(renderer.display.data(),0x14)=480.f;
+    hud_texture_field<int>(renderer.context.data(),0x1c4)=3840;
+    hud_texture_field<int>(renderer.context.data(),0x1c8)=2160;
+    hud_texture_field<int>(renderer.context.data(),0x3ac)=640;
+    hud_texture_field<int>(renderer.context.data(),0x3b0)=480;
+    require(fw031::hud_display_raster_percent(renderer.display.data(),100)==100,"restored saved mode cannot masquerade as an HD render target");
+    hud_texture_field<int>(renderer.context.data(),0x3ac)=2880;
+    hud_texture_field<int>(renderer.context.data(),0x3b0)=2160;
+    require(fw031::hud_display_raster_percent(renderer.display.data(),100)==450,"actual4K-fit raster drives native badge/font density");
     hud_texture_field<void*>(renderer.context.data(),0x178)=renderer.textures.data();
     hud_texture_field<std::uint32_t>(renderer.textures.data(),0x8014)=2;
     hud_texture_field<void*>(renderer.textures.data(),0x8018)=renderer.entries.data();
@@ -91,6 +101,9 @@ int main() {
             require(valid(mask)&&valid(ink(mask)),"real GDI glyph has a nonempty grayscale outline");
             const auto fitted=fit_ink(mask,{1,2,6,9},6,9,150);
             require(valid(fitted)&&fitted.width==9&&fitted.height==14,"GDI outline fits native metric box");
+            const auto dense=fit_ink(mask,{1,2,6,9},6,9,450);
+            require(valid(dense)&&dense.width==27&&dense.height==41,"real GDI outline retains4K frontend coverage");
+            require(cell(static_cast<std::uint8_t>(code),dense,1024).replaced,"real4K glyph fits compact atlas without clipping");
             require(std::any_of(mask.alpha.begin(),mask.alpha.end(),[](auto a){return a!=0;}),"GDI alpha is visible");
         }
         const auto diagonal=raster.glyph('A');

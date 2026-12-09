@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 
 #define CHECK(x) do { if(!(x)) { std::fprintf(stderr,"HUD scale check failed at %d: %s\n",__LINE__,#x); std::exit(1); } } while(false)
 using namespace fw031::hud;
@@ -18,6 +19,20 @@ int main() {
     CHECK(effective_percent(150,1920,1080,false)==100);
     CHECK(effective_percent(-1,1920,1080)==100);
     CHECK(effective_percent(999,1920,1080)==200);
+
+    // The logical640x480 frontend can now have an independent dense raster.
+    // These decisions select source detail only; hit-test transforms stay native.
+    CHECK(raster_density_percent(100,640,480,640,480)==100);
+    CHECK(raster_density_percent(100,640,480,1280,960)==200);
+    CHECK(raster_density_percent(100,640,480,1920,1440)==300);
+    CHECK(raster_density_percent(100,640,480,2880,2160)==450);
+    CHECK(raster_density_percent(150,3840,2160,3840,2160)==150);
+    CHECK(raster_density_percent(200,1920,1080,3840,2160)==400);
+    CHECK(raster_density_percent(150,640,480,0,0)==150);
+    CHECK(raster_density_percent(150,std::numeric_limits<float>::quiet_NaN(),480,2880,2160)==150);
+    CHECK(raster_density_percent(150,640,480,20000,2160)==150);
+    CHECK(raster_density_percent(100,640,480,2881,2160)==451);
+    CHECK(raster_density_percent(200,1,1,16384,16384)==1200);
 
     // A native 321x138 strike-team panel stays right/bottom anchored, and
     // inverse hit testing reaches the same logical button at every scale.

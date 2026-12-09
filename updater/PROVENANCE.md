@@ -24,3 +24,7 @@ executable, extracted image data or player saves. Its interface is drawn using
 native Windows controls, local system fonts and programmatically drawn shapes.
 It has no third-party Go module dependencies. Go standard-library and toolchain
 components remain subject to the Go project's BSD-style license notices.
+
+Version 3.0.1 adds the exact rank-v6 payload paths used by the accepted HD
+release while retaining v5 compatibility and all preservation rules. No other
+installation, authentication, backup or rollback behaviour changes.

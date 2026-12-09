@@ -19,7 +19,7 @@ public:
         if(profile==Profile::unknown) return;
         dc_=CreateCompatibleDC(nullptr);if(!dc_) return;
         // Eight source samples per original logical pixel leave enough shape
-        // information for all supported final densities (125 through 400%).
+        // information for all supported final densities (125 through 600%).
         font_=CreateFontW(-nominal_pixels(profile)*8,0,0,0,bold(profile)?FW_BOLD:FW_NORMAL,
                           FALSE,FALSE,FALSE,ANSI_CHARSET,OUT_TT_ONLY_PRECIS,CLIP_DEFAULT_PRECIS,
                           ANTIALIASED_QUALITY,DEFAULT_PITCH|FF_SWISS,L"Arial");

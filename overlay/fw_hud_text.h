@@ -105,7 +105,15 @@ inline GeneratedCache& generated_cache() {static GeneratedCache value;return val
 
 inline Variant build(const FontState& state,int percent) {
     Variant result;
-    result.dimension=atlas_dimension(percent);
+    int maximum_width=0,maximum_height=0;
+    for(unsigned code=32;code<256;++code) {
+        const auto& glyph=state.original.glyphs[code];
+        if(glyph.reserved[2]!=code||!glyph.texture||!valid(glyph_mask(state.source,glyph))) continue;
+        maximum_width=std::max(maximum_width,glyph.width);
+        maximum_height=std::max(maximum_height,glyph.height);
+    }
+    result.dimension=atlas_dimension(percent,maximum_width,maximum_height);
+    if(!result.dimension) return result;
     char relative[256]{};
     // Basename is 37 characters, or 39 for _l: the native name table is bounded.
     std::snprintf(relative,sizeof(relative),"FederationWar\\cache\\hud-fonts\\fw_font_v1_%u_%d_%016llx.ppm",
@@ -154,7 +162,7 @@ inline std::uint8_t* draw_font(void* view,std::uint8_t* font,float scale=1.f) no
     if(!view||!font||!hud_detail_enabled()) return font;
     // Tooltip draw scopes can use a temporary copied view outside the registry.
     // The active physical draw scale is the authority for that scoped path.
-    const int percent=density(std::max(hud_percent_for_view(view),hud_scale_state().draw_percent),scale);
+    const int percent=density(hud_raster_percent_for_view(view),scale);
     if(!percent) return font;
     try {
         const auto entry=fonts().find(font);if(entry==fonts().end()) return font;

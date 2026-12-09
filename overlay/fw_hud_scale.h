@@ -73,6 +73,12 @@ inline int hud_percent_for_view(void* view) {
         if(s.views.contains(view)) return s.percent;
     return 100;
 }
+inline int hud_raster_percent_for_view(void* view) {
+    const int draw=std::max(hud_percent_for_view(view),hud_scale_state().draw_percent);
+    if(!view) return draw;
+    void* const display=hud_field<void*>(view,0x50);
+    return hud_display_raster_percent(display,draw);
+}
 inline void hud_unregister_view(void* view) {
     hud_scale_state().views.remove(view);
 }

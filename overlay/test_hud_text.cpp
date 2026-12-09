@@ -21,6 +21,12 @@ void policies() {
     require(density(100,2.f)==0&&density(150,0.5f)==0,"unscaled or smaller text remains native");
     require(density(150,1.f)==150&&density(200,2.f)==400,"density follows real physical text size");
     require(density(137,1.f)==150&&density(200,1.1f)==250,"bounded density buckets cover fractional sizes");
+    require(density(450,1.f)==450&&density(500,1.f)==500&&density(600,1.f)==600,"4K frontend follows actual raster density");
+    require(density(451,1.f)==500&&density(700,1.f)==600,"higher-density variants are bounded");
+    require(atlas_dimension(450,10,9)==1024&&atlas_dimension(500,10,9)==1024,"known frontend glyphs fit compact4K atlas");
+    require(atlas_dimension(600,10,9)==2048&&atlas_dimension(600,8,6)==1024,"font atlas size follows actual eligible glyph bounds");
+    require(atlas_dimension(150,10,9)==512&&atlas_dimension(250,8,6)==1024,"existing density variants keep their cache geometry");
+    require(atlas_dimension(601,10,9)==0&&atlas_dimension(450,0,9)==0,"unsupported font size falls back before allocation");
     require(density(200,std::numeric_limits<float>::quiet_NaN())==0,"invalid text scale remains native");
     for(int percent=101;percent<=200;++percent) {
         const auto d=density(percent,1.f);
@@ -52,7 +58,7 @@ void source_masks() {
 void baseline_and_packing() {
     Mask outline{40,56,std::vector<std::uint8_t>(40*56,255)};
     const Bounds original{1,2,6,9}; // native lowercase descender, including its original padding
-    for(const int percent:{125,150,175,200,250,300,350,400}) {
+    for(const int percent:{125,150,175,200,250,300,350,400,450,500,600}) {
         const auto fitted=fit_ink(outline,original,6,9,percent);
         require(valid(fitted),"high-density contour fits native ink bounds");
         require(fitted.width==(6*percent+99)/100&&fitted.height==(9*percent+99)/100,"physical glyph size follows density");
@@ -70,6 +76,10 @@ void baseline_and_packing() {
     }
     require(!valid(fit_ink(outline,{1,2,7,9},6,9,150)),"invalid source ink box falls back");
     require(!valid(fit_ink({},original,6,9,150)),"missing GDI contour falls back");
+    require(!valid(fit_ink(outline,original,6,9,601)),"density beyond bounded4K range falls back");
+    const auto largest=fit_ink(outline,{0,0,14,14},14,14,600);
+    require(valid(largest)&&largest.width==84&&largest.height==84,"maximum eligible glyph can retain6x contour coverage");
+    require(cell(255,largest,atlas_dimension(600,14,14)).replaced,"maximum high-density glyph retains cell gutters");
     const auto fitted=fit_ink(outline,original,6,9,150);
     require(std::any_of(fitted.alpha.begin(),fitted.alpha.end(),[](auto a){return a>0&&a<255;}),
             "fractional padding uses grayscale coverage rather than hard pixel steps");

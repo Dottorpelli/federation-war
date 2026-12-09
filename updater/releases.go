@@ -15,7 +15,7 @@ import (
 // The installed client never reads tokens, private Actions runs, or local feeds.
 var publicRepository = "Dottorpelli/federation-war"
 
-const updaterVersion = "3.0.0"
+const updaterVersion = "3.0.1"
 const stableDescriptorName = "fw-stable.json"
 
 var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$`)

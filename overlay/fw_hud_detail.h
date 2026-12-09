@@ -10,15 +10,15 @@ namespace native=fw031::texture_hd;
 struct Record {
     native::Surface source=0,enhanced=0;
     std::uint64_t bytes=0;
-    int width=0,height=0,factor=1;
-    bool generated_font=false,linear=true,failed=false;
+    int width=0,height=0,factor=1,attempted_factor=0;
+    bool generated_font=false,authored_rank=false,local_source=false,linear=true,failed=false;
     std::vector<Cell> cells;
 };
 struct State {
-    bool configured=false,enabled=true,catalog_ready=false;
+    bool configured=false,enabled=true,catalog_ready=false,adaptive=true;
     int requested_scale=0,factor=2;
     std::uint64_t limit=64ull*1024ull*1024ull,used=0;
-    std::uint32_t uploaded=0,fallback=0,sampler_failures=0;
+    std::uint32_t uploaded=0,fallback=0,sampler_failures=0,local_sources=0,density_upgrades=0;
     std::string root;
     Catalog catalog;
     std::array<Record,512> records{};
@@ -27,8 +27,9 @@ inline State& state() { static State s; return s; }
 inline void log(const char* event) noexcept {
     const auto& s=state();
     char text[256];
-    const int count=std::snprintf(text,sizeof(text),"%s: uploaded=%u fallback=%u sampler_failures=%u bytes=%llu\r\n",
+    const int count=std::snprintf(text,sizeof(text),"%s: uploaded=%u fallback=%u sampler_failures=%u local_sources=%u density_upgrades=%u bytes=%llu\r\n",
         event,static_cast<unsigned>(s.uploaded),static_cast<unsigned>(s.fallback),static_cast<unsigned>(s.sampler_failures),
+        static_cast<unsigned>(s.local_sources),static_cast<unsigned>(s.density_upgrades),
         static_cast<unsigned long long>(s.used));
     if(count<=0||count>=static_cast<int>(sizeof(text))) return;
     HANDLE f=CreateFileA("FederationWar\\hud-detail.log",FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,
@@ -45,6 +46,7 @@ inline bool configured() {
         if(!length||length>=MAX_PATH) { s.enabled=false; return false; }
         s.requested_scale=static_cast<int>(GetPrivateProfileIntA("HUD","ScalePercent",0,path));
         s.enabled=GetPrivateProfileIntA("HUD","Detail",1,path)!=0;
+        s.adaptive=GetPrivateProfileIntA("HUD","DetailAutoScale",1,path)!=0;
         const auto factor=GetPrivateProfileIntA("HUD","DetailScale",2,path);
         s.factor=factor==4?4:factor==2?2:1;
         s.limit=static_cast<std::uint64_t>(std::min(GetPrivateProfileIntA("HUD","DetailMaxExtraMiB",64,path),128u))*1024ull*1024ull;
@@ -60,8 +62,9 @@ inline bool configured() {
     return s.enabled&&s.factor>1&&s.limit;
 }
 inline bool active(void* owner) {
-    return owner&&configured()&&fw031::hud::effective_percent(state().requested_scale,
-        native::field<int>(owner,0x1c4),native::field<int>(owner,0x1c8))>100;
+    // The front end restores saved mode fields after allocating its surface.
+    // Only the live raster dimensions describe the pixels available to this draw.
+    return owner&&configured()&&native::field<int>(owner,0x3ac)>640&&native::field<int>(owner,0x3b0)>480;
 }
 inline bool is_hud_feature(void* owner,void* feature) {
     return owner&&feature&&native::field<void*>(owner,0x164)==feature;
@@ -106,9 +109,9 @@ inline std::string entry_name(void* entry) {
     if(full.empty()||(full.back()!='/'&&full.back()!='\\')) full.push_back('/');
     full.append(file,n);
     for(char& c:full) { if(c=='\\') c='/'; if(c>='A'&&c<='Z') c=static_cast<char>(c-'A'+'a'); }
-    constexpr std::array<std::string_view,8> roots{
+    constexpr std::array<std::string_view,9> roots{
         "/hud/","/common/profileicons/","/common/textures/","/common/unittextures/",
-        "/game/textures/","/fonts/textures/","/interface/","/federationwar/cache/hud-fonts/"};
+        "/game/textures/","/fonts/textures/","/interface/","/federationwar/cache/hud-fonts/","/federationwar/ranks/"};
     full.insert(full.begin(),'/');
     for(const auto root:roots) {
         const auto at=full.find(root);
@@ -132,35 +135,7 @@ inline Record* find(native::Surface source) {
     return nullptr;
 }
 inline bool parse_generated_rgba(std::string_view bytes,int expected_width,int expected_height,pixels::Image& out) {
-    if(bytes.size()>16u*1024u*1024u+1024u) return false;
-    std::array<std::string_view,4> tokens{};
-    std::size_t at=0;
-    for(auto& token:tokens) {
-        while(at<bytes.size()&&(bytes[at]==' '||bytes[at]=='\t'||bytes[at]=='\r'||bytes[at]=='\n')) ++at;
-        if(at>=bytes.size()) return false;
-        const auto begin=at;
-        while(at<bytes.size()&&bytes[at]!=' '&&bytes[at]!='\t'&&bytes[at]!='\r'&&bytes[at]!='\n') ++at;
-        if(at-begin>32) return false;
-        token=bytes.substr(begin,at-begin);
-    }
-    int w=0,h=0,max=0;
-    if(tokens[0]!="P7"||!catalog_detail::integer(tokens[1],w)||!catalog_detail::integer(tokens[2],h)||
-       !catalog_detail::integer(tokens[3],max)||max!=255||w!=expected_width||h!=expected_height||w<=0||h<=0||w>2048||h>2048)
-        return false;
-    if(at>=bytes.size()) return false;
-    if(bytes[at]=='\r'&&at+1<bytes.size()&&bytes[at+1]=='\n') at+=2;
-    else ++at;
-    if(bytes.size()-at!=static_cast<std::size_t>(w)*static_cast<std::size_t>(h)*4u) return false;
-    pixels::Image image{static_cast<std::uint32_t>(w),static_cast<std::uint32_t>(h),rgba8,{}};
-    image.pixels.resize(static_cast<std::size_t>(w)*static_cast<std::size_t>(h)*4u);
-    for(std::size_t i=0;i<image.pixels.size();i+=4) {
-        // Generated P7 uses RGBA channel order; the D3D surface is A8R8G8B8.
-        image.pixels[i]=static_cast<std::uint8_t>(bytes[at+i+2]);
-        image.pixels[i+1]=static_cast<std::uint8_t>(bytes[at+i+1]);
-        image.pixels[i+2]=static_cast<std::uint8_t>(bytes[at+i]);
-        image.pixels[i+3]=static_cast<std::uint8_t>(bytes[at+i+3]);
-    }
-    out=std::move(image); return true;
+    return source_ppm(bytes,expected_width,expected_height,out,true);
 }
 inline bool make_surface(void* owner,pixels::Image& image,native::Surface& output) {
     if(!pixels::valid(image)||image.format!=rgba8) return false;
@@ -178,19 +153,26 @@ inline bool make_surface(void* owner,pixels::Image& image,native::Surface& outpu
     if(hr<0||!created.value||!native::transfer(created.value,image,true)) return false;
     output=created.take(); return true;
 }
-inline bool prepare_record(void* owner,void* entry,Record& record,const std::string& name) {
+inline bool prepare_record(void* owner,void* entry,Record& record,const std::string& name,int requested_factor=0) {
     native::Desc source_desc{};
     if(!native::describe(record.source,source_desc)) return false;
     const auto w=source_desc[3],h=source_desc[2];
     if(w==0||h==0||w>2048||h>2048) return false;
     record.width=static_cast<int>(w); record.height=static_cast<int>(h);
     record.generated_font=generated_font(name);
-    pixels::Image result;
-    if(record.generated_font) {
-        std::string bytes;
-        if(!read_local(name,16u*1024u*1024u+1024u,bytes)||
-           !parse_generated_rgba(bytes,record.width,record.height,result)) return false;
+    record.authored_rank=authored_rank_v6(name);
+    const auto available=state().used<=state().limit?state().limit-state().used:0;
+    pixels::Image original,result;
+    bool crisp=false;
+    if(record.generated_font||record.authored_rank) {
+        if(record.authored_rank&&(w!=512u||h!=512u)) return false;
+        const auto bytes=surface_bytes(record.width,record.height,1);
+        if(!bytes||bytes>available) return false;
+        std::string source;
+        if(!read_local(name,source_file_limit,source)||
+           !parse_generated_rgba(source,record.width,record.height,result)) return false;
         record.factor=1;
+        record.local_source=true;
     } else {
         if(w>1024||h>1024||!native::native_rgb(source_desc)||(source_desc[1]&0x1e000u)) return false;
         load_catalog();
@@ -199,27 +181,43 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
             std::string full=name; full.erase(full.size()-6,2);
             item=state().catalog.find(full);
         }
-        bool crisp=false;
         if(item) {
             if(!scaled_cells(*item,record.width,record.height,record.cells)) return false;
             crisp=item->font;
         } else if(name.starts_with("common/profileicons/")) record.cells.push_back({0,0,record.width,record.height});
         else return false;
-        pixels::Image original{w,h,native::format(source_desc),{}};
-        original.pixels.resize(pixels::byte_size(w,h,original.format));
-        if(!native::transfer(record.source,original,false)) return false;
-        record.factor=state().factor;
+        const int wanted=requested_factor?requested_factor:state().factor;
+        record.attempted_factor=wanted;
+        record.factor=affordable_factor(record.width,record.height,wanted,available);
+        if(!record.factor) return false;
+        // Known installed artwork may retain colors/alpha absent from a native
+        // 565/1555/4444 cache. Exact dimensions preserve all catalog UVs.
+        std::string source;
+        if(read_local(name,source_file_limit,source)&&source_ppm(source,record.width,record.height,original))
+            record.local_source=true;
+        else {
+            original={w,h,native::format(source_desc),{}};
+            original.pixels.resize(pixels::byte_size(w,h,original.format));
+            if(!native::transfer(record.source,original,false)) return false;
+        }
         if(!upscale(original,record.cells,record.factor,crisp,result)) return false;
     }
     record.bytes=result.pixels.size();
-    if(record.bytes>state().limit||state().used>state().limit-record.bytes) return false;
-    if(!make_surface(owner,result,record.enhanced)) return false;
+    if(record.bytes>available) return false;
+    if(!make_surface(owner,result,record.enhanced)) {
+        // A driver can reject a larger optional surface despite the byte
+        // budget. Keep a smaller faithful copy when that allocation works.
+        if(record.generated_font||record.authored_rank||record.factor!=4||
+           !upscale(original,record.cells,2,crisp,result)||!make_surface(owner,result,record.enhanced)) return false;
+        record.factor=2;record.bytes=result.pixels.size();
+    }
     state().used+=record.bytes; ++state().uploaded;
+    if(record.local_source) ++state().local_sources;
     if(state().uploaded==1||state().uploaded%16u==0) log("Prepared independent HUD surface");
     (void)entry;
     return true;
 }
-inline Record* ready(void* owner,void* entry) noexcept {
+inline Record* ready(void* owner,void* entry,int requested_factor=0) noexcept {
     try {
         if(!entry||!active(owner)) return nullptr;
         const auto source=native::field<native::Surface>(entry,8);
@@ -227,13 +225,33 @@ inline Record* ready(void* owner,void* entry) noexcept {
         if(auto* record=find(source)) {
             if(record->failed||!record->enhanced) return nullptr;
             const auto lost=native::method<HRESULT __stdcall(void*)>(record->enhanced,0x60)(reinterpret_cast<void*>(record->enhanced));
-            if(lost>=0) return record;
+            if(lost>=0) {
+                // A larger physical cell can appear after the texture's first
+                // use. Upgrade once; failed allocation keeps the working copy.
+                if(!record->generated_font&&!record->authored_rank&&requested_factor>record->factor&&
+                   requested_factor>record->attempted_factor) {
+                    record->attempted_factor=requested_factor;
+                    Record candidate; candidate.source=source;
+                    const std::string name=entry_name(entry);
+                    if(prepare_record(owner,entry,candidate,name,requested_factor)) {
+                        if(candidate.factor>record->factor) {
+                            native::release_surface(record->enhanced); state().used-=record->bytes;
+                            candidate.linear=record->linear;
+                            *record=std::move(candidate); ++state().density_upgrades;
+                        } else {
+                            native::release_surface(candidate.enhanced); state().used-=candidate.bytes;
+                        }
+                    }
+                }
+                return record;
+            }
             // Recreate only the optional surface; the native cache entry never
             // changes and remains the recovery path while the device is lost.
+            const int wanted=std::max(record->factor,requested_factor);
             native::release_surface(record->enhanced); state().used-=record->bytes;
-            record->enhanced=0; record->bytes=0;
+            *record=Record{}; record->source=source;
             const std::string name=entry_name(entry);
-            if(prepare_record(owner,entry,*record,name)) return record;
+            if(prepare_record(owner,entry,*record,name,wanted)) return record;
             record->failed=true; ++state().fallback; return nullptr;
         }
         const std::string name=entry_name(entry);
@@ -242,7 +260,7 @@ inline Record* ready(void* owner,void* entry) noexcept {
         for(auto& record:state().records) if(!record.source) { target=&record; break; }
         if(!target) return nullptr;
         target->source=source;
-        if(prepare_record(owner,entry,*target,name)) return target;
+        if(prepare_record(owner,entry,*target,name,requested_factor)) return target;
         target->failed=true; ++state().fallback;
         if(state().fallback==1||state().fallback%32u==0) log("Retained native HUD surface");
     } catch(...) { ++state().fallback; }
@@ -322,13 +340,14 @@ public:
             reinterpret_cast<void*>(device_),0,reinterpret_cast<void*>(original_));
     }
 };
-inline UvClamp prepare_polygon(void* owner,std::uint32_t id,const void* vertices,std::uint32_t count,std::uint32_t textures) noexcept {
+inline UvClamp prepare_polygon(void* owner,std::uint32_t id,const void* vertices,std::uint32_t count,std::uint32_t textures,
+                               float raster_scale_x=1.f,float raster_scale_y=1.f) noexcept {
     try {
-        if(!active(owner)||!vertices||textures!=1||count<3||count>64) return {};
+        if(!active(owner)||!vertices||textures!=1||count<3||count>64||
+           !std::isfinite(raster_scale_x)||!std::isfinite(raster_scale_y)||
+           raster_scale_x<=0.f||raster_scale_y<=0.f||raster_scale_x>8.f||raster_scale_y>8.f) return {};
         void* entry=texture_entry(owner,id);
         if(!entry) return {};
-        auto* record=ready(owner,entry);
-        if(!record||record->generated_font) return {};
         float min_u=1.f,min_v=1.f,max_u=0.f,max_v=0.f;
         float min_x=32768.f,min_y=32768.f,max_x=-32768.f,max_y=-32768.f;
         const auto* data=static_cast<const std::uint8_t*>(vertices);
@@ -339,8 +358,23 @@ inline UvClamp prepare_polygon(void* owner,std::uint32_t id,const void* vertices
             min_x=std::min(min_x,xy[0]);max_x=std::max(max_x,xy[0]);min_y=std::min(min_y,xy[1]);max_y=std::max(max_y,xy[1]);
             min_u=std::min(min_u,uv[0]);max_u=std::max(max_u,uv[0]);min_v=std::min(min_v,uv[1]);max_v=std::max(max_v,uv[1]);
         }
+        const float drawn_width=std::abs(std::trunc(max_x)-std::trunc(min_x))*raster_scale_x;
+        const float drawn_height=std::abs(std::trunc(max_y)-std::trunc(min_y))*raster_scale_y;
+        const auto source=native::field<native::Surface>(entry,8);
+        if(!source) return {};
+        auto* record=find(source);
+        int width=record?record->width:0,height=record?record->height:0;
+        if(!width||!height) {
+            native::Desc desc{};
+            if(!native::describe(source,desc)||!desc[3]||!desc[2]||desc[3]>2048u||desc[2]>2048u) return {};
+            width=static_cast<int>(desc[3]);height=static_cast<int>(desc[2]);
+        }
+        const int wanted=density_factor(state().factor,state().adaptive,width,height,
+            max_u-min_u,max_v-min_v,drawn_width,drawn_height);
+        record=ready(owner,entry,wanted);
+        if(!record||record->generated_font||record->authored_rank) return {};
         auto clamp=cell_uv_clamp(record->cells,record->width,record->height,record->factor,
-            min_u,min_v,max_u,max_v,std::abs(std::trunc(max_x)-std::trunc(min_x)),std::abs(std::trunc(max_y)-std::trunc(min_y)));
+            min_u,min_v,max_u,max_v,drawn_width,drawn_height);
         if(!clamp.active) record->linear=false; // Unknown subrect retains POINT rather than crossing another cell.
         return clamp;
     } catch(...) { return {}; }

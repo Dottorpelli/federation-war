@@ -6,6 +6,93 @@
 namespace fw031::hud_detail {
 namespace pixels=fw031::texture_hd;
 inline constexpr pixels::Format rgba8{32,0xff0000u,0xff00u,0xffu,0xff000000u};
+inline constexpr std::size_t source_header_limit=4096u;
+inline constexpr std::size_t source_file_limit=16u*1024u*1024u+source_header_limit;
+
+// Original game P6/P7 files use the four-token legacy PNM header, including
+// Photoshop comments, rather than the newer PAM P7 key/value header.
+// Read the installed source before the native cache quantizes RGB or alpha.
+inline bool source_ppm(std::string_view bytes,int expected_width,int expected_height,
+                       pixels::Image& output,bool alpha_required=false) {
+    if(bytes.empty()||bytes.size()>source_file_limit||expected_width<=0||expected_height<=0||
+       expected_width>2048||expected_height>2048) return false;
+    const auto space=[](char c) { return c==' '||c=='\t'||c=='\r'||c=='\n'||c=='\f'||c=='\v'; };
+    std::array<std::string_view,4> tokens{};
+    std::size_t at=0;
+    for(auto& token:tokens) {
+        for(;;) {
+            while(at<bytes.size()&&at<source_header_limit&&space(bytes[at])) ++at;
+            if(at>=bytes.size()||at>=source_header_limit) return false;
+            if(bytes[at]!='#') break;
+            while(at<bytes.size()&&at<source_header_limit&&bytes[at]!='\n'&&bytes[at]!='\r') ++at;
+        }
+        const auto begin=at;
+        while(at<bytes.size()&&at<source_header_limit&&!space(bytes[at])&&bytes[at]!='#') ++at;
+        if(at==begin||at-begin>32u) return false;
+        token=bytes.substr(begin,at-begin);
+    }
+    const bool alpha=tokens[0]=="P7";
+    int width=0,height=0,maximum=0;
+    if((tokens[0]!="P6"&&!alpha)||(alpha_required&&!alpha)||
+       !catalog_detail::integer(tokens[1],width)||!catalog_detail::integer(tokens[2],height)||
+       !catalog_detail::integer(tokens[3],maximum)||width!=expected_width||height!=expected_height||maximum!=255)
+        return false;
+    // Exactly one separator (or CRLF) precedes binary data. Skipping arbitrary
+    // whitespace here would eat valid first pixels such as RGB 10,13,32.
+    if(at>=bytes.size()||!space(bytes[at])) return false;
+    if(bytes[at]=='\r'&&at+1u<bytes.size()&&bytes[at+1u]=='\n') at+=2u;
+    else ++at;
+    const std::size_t count=static_cast<std::size_t>(width)*static_cast<std::size_t>(height);
+    const std::size_t channels=alpha?4u:3u;
+    if(bytes.size()-at!=count*channels) return false;
+    pixels::Image result{static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height),rgba8,{}};
+    result.pixels.resize(count*4u);
+    for(std::size_t i=0;i<count;++i) {
+        const auto source=at+i*channels,target=i*4u;
+        result.pixels[target]=static_cast<std::uint8_t>(bytes[source+2u]);
+        result.pixels[target+1u]=static_cast<std::uint8_t>(bytes[source+1u]);
+        result.pixels[target+2u]=static_cast<std::uint8_t>(bytes[source]);
+        result.pixels[target+3u]=alpha?static_cast<std::uint8_t>(bytes[source+3u]):255u;
+    }
+    output=std::move(result);
+    return true;
+}
+inline bool authored_rank_v6(std::string_view name) {
+    constexpr std::string_view prefix="federationwar/ranks/grade";
+    if(!name.starts_with(prefix)) return false;
+    name.remove_prefix(prefix.size());
+    if(name.size()<2u||name[0]<'0'||name[0]>'1'||name[1]<'0'||name[1]>'9') return false;
+    const int grade=(name[0]-'0')*10+name[1]-'0';
+    if(grade>14) return false;
+    name.remove_prefix(2u);
+    return name=="_v6.ppm"||name=="_v6_l.ppm";
+}
+inline std::uint64_t surface_bytes(int width,int height,int factor) {
+    if(width<=0||height<=0||factor<=0||factor>4||width>2048/factor||height>2048/factor) return 0;
+    return static_cast<std::uint64_t>(width)*static_cast<std::uint64_t>(height)*
+        static_cast<unsigned>(factor)*static_cast<unsigned>(factor)*4u;
+}
+inline int density_factor(int baseline,bool adaptive,int width,int height,
+                          float span_u,float span_v,float drawn_width,float drawn_height) {
+    if(baseline!=2&&baseline!=4) return 1;
+    int desired=baseline;
+    if(adaptive&&width>0&&height>0&&std::isfinite(span_u)&&std::isfinite(span_v)&&
+       std::isfinite(drawn_width)&&std::isfinite(drawn_height)&&span_u>0.f&&span_v>0.f&&
+       drawn_width>0.f&&drawn_height>0.f) {
+        const float density=std::max(drawn_width/(span_u*static_cast<float>(width)),
+                                     drawn_height/(span_v*static_cast<float>(height)));
+        if(density>2.0001f) desired=4;
+    }
+    if(surface_bytes(width,height,desired)) return desired;
+    return surface_bytes(width,height,2)?2:1;
+}
+inline int affordable_factor(int width,int height,int desired,std::uint64_t available) {
+    for(int factor:std::array<int,2>{4,2}) {
+        const auto bytes=surface_bytes(width,height,factor);
+        if(factor<=desired&&bytes&&bytes<=available) return factor;
+    }
+    return 0;
+}
 inline bool cell_valid(Cell c,int width,int height) {
     return c.x>=0&&c.y>=0&&c.width>0&&c.height>0&&c.x<=width-c.width&&c.y<=height-c.height;
 }

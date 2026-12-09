@@ -1,54 +1,50 @@
 {
   "artwork_files": 90,
   "channel": "stable",
-  "distribution_inputs_sha256": "9d4e264b13c4b6bd139fb023d9f9471956f455afdf4b1aa1dc6a51e50d8c9697",
+  "distribution_inputs_sha256": "60aa509673d237bdcc7c365a821815b050cb0842c93aaf95fa23d7a86523cda4",
   "dlls": {
     "D3D.dll": {
-      "sha256": "6a59335aab2e72037f295d5bcea0acc605ed01a7a9cdb147990732b2b07d7704",
-      "size": 751104
+      "sha256": "9e5b397305c30d162a9b829280851591a7950068a42874fb8f3f3b0fed6da510",
+      "size": 770048
     },
     "stta-re.dll": {
-      "sha256": "1946bd10ebbfa2c74cfaa44b2b23f1786b1a6fbda6b6b97ab47196dd35d6c389",
-      "size": 2593792
+      "sha256": "08061f7b3641f172d09fd877db39a91c3b11c2621cffb46e15fd24ea71fc6d58",
+      "size": 2595840
     }
   },
   "interactive_gameplay_tested": false,
   "manifest_entries": 109,
-  "manifest_sha256": "0be2a700c9aecaa5bc60c99d2e7d3d0c697639e3ce1041f319ff919c99eccc7d",
+  "manifest_sha256": "44f3fb84b976db8ff769dcc7c3efc7fb5e4e2140679fc26f9b9a6b23c793588b",
   "package": {
-    "name": "Federation-War-v0.1.4.zip",
-    "sha256": "6a8cf87da900dbdab872fc948444af7bcf71acf0f029bd52b29bf830b90e2515",
-    "size": 5800235
+    "name": "Federation-War-v0.1.5.zip",
+    "sha256": "c6af5600a4b85729a522bdc1e1529d2b542aa54837800f1961c8d88d83446204",
+    "size": 6769611
   },
   "package_entries": 110,
   "previous_public_version": "v0.1.3",
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
   "runtime_changed_since_previous_release": true,
-  "runtime_commit": "b8e30ac6f9180c47796c51e6169aa32d88dbe267",
+  "runtime_commit": "edf556983ed42da58f70648ebc5b58ec6528d6d3",
   "schema": 1,
-  "source_inputs_sha256": "ca487c151cce6fae1781d950eb6a3cbd463e9fc2e53844b5b77a112ac011b35f",
+  "source_inputs_sha256": "49f006a9a8bf22de2579d16fd8cc03b4d872de2398d8d85d0870687388bc6e42",
   "symbols": {
-    "name": "Federation-War-v0.1.4-symbols.zip",
-    "sha256": "d3ccfd4a5fe0fbca85afc1ea9341baa7c133e0e0347e2cbfa65090a4e273f102",
-    "size": 8292518
+    "name": "Federation-War-v0.1.5-symbols.zip",
+    "sha256": "149ec96cd377a2d6f1fb9362504482d20fc2b660be8591a568fb60ed3aae8043",
+    "size": 8331971
   },
   "test_checks": {
-    "ammo_capacity": 25,
-    "ammo_capacity_native": 634,
-    "briefing_selection": 1508,
     "career_equipment": 26274,
     "crowd_neighbour": 413041,
     "crowd_pathfinding": 8606,
     "crowd_render": 4888,
     "crowd_spawn": 122540,
-    "equipment_frame": 66,
-    "equipment_native_editor": 197,
-    "equipment_native_ui": 926,
-    "equipment_ui": 93,
-    "mission_shortcuts": 7597,
-    "platoon_label_render": 930,
-    "platoon_ui": 154422
+    "hud_icon_density": 1364,
+    "hud_rank_density": 19277,
+    "hud_text": 5630,
+    "hud_text_gdi": 163,
+    "target_transfer": 211,
+    "ui_density": 311527
   },
   "test_programs": [
     "re_tests",
@@ -68,7 +64,6 @@
     "fw_platoon_formation_tests",
     "fw_platoon_ui_tests",
     "fw_platoon_ui_render_tests",
-    "fw_briefing_selection_tests",
     "fw_platoon_debrief_tests",
     "fw_platoon_native_debrief_tests",
     "fw_equipment_core_tests",
@@ -79,6 +74,7 @@
     "fw_equipment_frame_tests",
     "fw_equipment_native_ui_tests",
     "fw_equipment_native_editor_tests",
+    "fw_briefing_selection_tests",
     "fw_ammo_capacity_tests",
     "fw_ammo_capacity_native_tests",
     "fw_mission_shortcuts_tests",
@@ -86,12 +82,16 @@
     "fw_crowd_render_tests",
     "fw_crowd_pathfinding_tests",
     "fw_career_equipment_tests",
-    "fw_crowd_spawn_tests"
+    "fw_crowd_spawn_tests",
+    "fw_target_transfer_tests",
+    "fw_hud_rank_density_tests",
+    "fw_hud_icon_density_tests",
+    "fw_ui_density_tests"
   ],
   "updater_validation": {
     "binary": {
       "name": "FW-Updater.exe",
-      "sha256": "d2e8d3042462ecf1cb9c9ead3be0647eb5211cd70af37aff87205707814bb035",
+      "sha256": "9a115b85f39f027c5b5b5c1bea1c4b8e7c7c6a1a01439f5f7a408b56aeff2038",
       "size": 7370240
     },
     "deterministic_crossbuild": true,
@@ -99,17 +99,17 @@
     "interactive_gui_tested": false,
     "live_public_channel_tested": false,
     "platform": "Windows x86 GUI",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "windows_test_cases": 17
   },
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_version": "0.3.1",
   "user_reported_playtest": {
-    "mission": "C1M6 / Royalty I / Whiskey Outpost",
-    "outcome": "User reported completing the run without crash",
-    "runtime_commit": "b8e30ac6f9180c47796c51e6169aa32d88dbe267",
+    "outcome": "Owner accepted the visual result and explicitly requested public release",
+    "runtime_commit": "edf556983ed42da58f70648ebc5b58ec6528d6d3",
+    "scope": "HD interface and rank appearance",
     "verified_by_assistant": false
   },
-  "version": "v0.1.4",
-  "windows_runtime_test_programs": 36
+  "version": "v0.1.5",
+  "windows_runtime_test_programs": 40
 }

@@ -1,8 +1,8 @@
-# Technical changes and validation — v0.1.4
+# Technical changes and validation — v0.1.5
 
-Crowded-scene stability and equipment eligibility — 9 December 2026.
+HD interface, crowded-scene stability and equipment eligibility — 9 December 2026.
 
-This cumulative release uses runtime revision `b8e30ac6f9180c47796c51e6169aa32d88dbe267` for the
+This cumulative release uses runtime revision `edf556983ed42da58f70648ebc5b58ec6528d6d3` for the
 **re-stta 0.3.1 rebuild**. The public game ZIP retains the exact bytes of its
 successful Windows build. The upstream version remains 0.3.1.
 
@@ -152,7 +152,7 @@ for settings, installation and save compatibility.
 ## Validation
 
 Both DLLs built on Windows x86 under the existing `/W4 /WX` gate. All
-**36 native test programs passed** in the matching runtime workflow.
+**40 native test programs passed** in the matching runtime workflow.
 The four crowd regressions execute extracted production code with controlled
 engine/resource endpoints:
 
@@ -192,11 +192,12 @@ assignment, targeting, cancellation and consumption. Rendering tests include
 The complete test target list is recorded in `release.json`.
 
 The package retains **109 manifest entries**; the source bundle has
-**126 cumulative runtime inputs**. The English updater remains **3.0.0**
-with the same executable bytes and file policy. Its source suite has 17 tests;
-the publication workflow runs the real-package installation, preservation,
-rejection and rollback checks and reproduces the retained executable. Existing
-public updater installations can install this game update directly.
+**134 cumulative runtime inputs**. English updater **3.0.1** recognises the exact
+new rank-v6 paths while retaining rank-v5 compatibility and all preservation
+rules. Its Windows suite has 17 tests; the publication workflow uses this real
+package for installation, preservation, rejection and rollback checks, and
+reproduces the independently built executable. Players must replace an older
+3.0.0 updater manually before installing this update.
 
 ### Limits of the evidence
 
@@ -206,15 +207,13 @@ by manual termination; those logs did not contain the stalled thread's stack.
 Neither set of logs identifies the spawn-coordinate defect as the cause of
 that particular freeze. Private diagnostic inputs are not distributed.
 
-After installing this release's b8e30ac runtime, the user reported completing
-**Royalty I / Whiskey Outpost (C1M6) without a crash** and authorized stable
-publication. This is a user-reported completed run, separate from the automated
-Windows test results. The assistant did not independently observe or play the
-mission. `release.json` records that distinction in `user_reported_playtest`;
-its `interactive_gameplay_tested: false` field describes the automated build.
-
-The completed run supports release acceptance for the reported scenario; it
-does not establish coverage of every mission, configuration or graphics driver.
+The owner accepted the current HD interface and rank appearance and explicitly
+requested public release. `release.json` records this user-reported visual
+acceptance separately from the automated Windows results. The assistant did
+not independently play a mission or measure rendering performance on the
+owner's machine; `interactive_gameplay_tested: false` preserves that distinction.
+This acceptance does not establish coverage of every mission, configuration or
+graphics driver.
 The native **2,000-record unit pool remains a known limit** whose mandatory
 mission-actor callers need a broader recovery contract. The separate shared
 route-copy and command-pool boundaries are not certified as generally
@@ -234,7 +233,7 @@ The release supplies the cumulative package, stable descriptor, matching debug
 symbols, public updater and corresponding source as separate assets.
 `release.json` and `release-audit.json` identify the runtime package, DLLs and
 symbols by exact SHA-256 and size. `SHA256SUMS.txt` covers the final asset set.
-The source bundle includes the unchanged updater source and public build tools.
+The source bundle includes the compatible updater source and public build tools.
 
 The game ZIP and matching symbols retain the exact tested private-build
 bytes. Its embedded `README-CAREER.md` and `CROWD-STABILITY.md` preserve
@@ -253,3 +252,27 @@ re-stta is developed by Michael Malura: [malura.de](https://malura.de),
 Retain the Apache-2.0 license and NOTICE accompanying the release.
 Federation War is an independent modification; original game data and
 third-party trademarks remain with their respective owners.
+
+## HD interface in v0.1.5
+
+The accepted runtime is `edf556983ed42da58f70648ebc5b58ec6528d6d3`, built by
+Windows run 48333195946, job 148407000833. The public runtime and matching
+symbols ZIPs retain those exact artifact bytes. The cumulative source export
+contains 134 runtime inputs, and the Windows validation runs all 40 native
+programs. A successful asset-free run is separate from original-game playtesting.
+
+The front-end keeps its 640x480 logical layout and input mapping, with an optional
+independent render target capped at 450% density. At a 3840x2160 output, native
+windowed/borderless integer fit uses 2560x1920; the native fullscreen letterbox
+path can use 2880x2160. Exclusive flip-chain modes retain the native fallback.
+Rank v6 adds larger atlas cells from the same fifteen accepted masters; the
+585 legacy cells and the masters remain unchanged. Supported native font frames
+use higher-density glyphs, while bitmap icons retain their source colours, alpha
+and sprite boundaries. The native target and viewport remain available for
+recovery. No original-game images or fonts are distributed.
+
+FW Updater 3.0.1 adds only the exact fifteen grades and four suffixes of rank v6
+to its existing v5 allowlist. It does not broaden access to other game paths.
+The cumulative runtime still contains 109 manifest entries; settings designated
+`preserve` keep that mode. The public publisher uses the same reviewed path
+policy. The updater is a separate download and does not replace itself.

@@ -27,6 +27,8 @@ from apply_crowd_render_tests import apply_crowd_render_tests
 from apply_crowd_pathfinding import apply_crowd_pathfinding
 from apply_career_equipment import apply_career_equipment
 from apply_crowd_spawn import apply_crowd_spawn
+from apply_target_transfer import apply_target_transfer
+from apply_ui_density import apply_ui_density
 root=Path(sys.argv[1]).resolve()
 here=Path(__file__).resolve().parent
 pin="86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
@@ -267,6 +269,7 @@ apply_platoon_debrief(root,change)
 apply_crowd_stability(root,change)
 apply_crowd_pathfinding(root,change)
 apply_crowd_spawn(root,change)
+apply_target_transfer(root,change)
 apply_crowd_neighbour_tests(root,change)
 apply_crowd_render_tests(root,change)
 apply_equipment_core(root,change)
@@ -277,6 +280,7 @@ apply_briefing_selection(root,change)
 apply_ammo_capacity(root,change)
 apply_mission_shortcuts(root,change)
 apply_career_equipment(root,change)
+apply_ui_density(root,change)
 subprocess.run(["git","-C",str(root),"diff","--check"],check=True)
 print("0.3.1 cumulative career, HD HUD, four-squad platoon, crowd stability, four-device equipment, briefing selection, ammunition and senior-officer equipment extension applied")
 

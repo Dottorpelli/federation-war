@@ -2,10 +2,20 @@
 #include <windows.h>
 #include <cstddef>
 #include <cstdint>
+#include "fw_hud_scale_rules.h"
 
 namespace fw031 {
 template<class T> inline T& hud_texture_field(void* p,int offset) {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(p)+offset);
+}
+inline int hud_display_raster_percent(void* display,int draw_percent) noexcept {
+    if(!display) return draw_percent;
+    void* const reference=hud_texture_field<void*>(display,0x74);
+    void* const context=reference?hud_texture_field<void*>(reference,8):nullptr;
+    if(!context) return draw_percent;
+    return hud::raster_density_percent(draw_percent,hud_texture_field<float>(display,0x10),
+        hud_texture_field<float>(display,0x14),hud_texture_field<int>(context,0x3ac),
+        hud_texture_field<int>(context,0x3b0));
 }
 // TextureGetID may register a name even if the native surface could not be
 // uploaded. Font/rank draw copies must not replace a valid original picture

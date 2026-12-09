@@ -157,8 +157,9 @@ def payload_modes() -> dict[str, str]:
               "05_BughouseI", "06_KlendathuService", "07_AssaultQualified", "08_FieldEndurance", "09_SectionLeader"]
     for medal in medals:
         replace.update("federationwar/medals/" + medal.lower() + suffix for suffix in ("_hd.png", "_hd.ppm", "_hd_l.ppm"))
-    for grade in range(15):
-        replace.update(f"federationwar/ranks/grade{grade:02d}_v5{suffix}" for suffix in (".png", ".ppm", "_hd.png", "_l.ppm"))
+    for version in (5, 6):
+        for grade in range(15):
+            replace.update(f"federationwar/ranks/grade{grade:02d}_v{version}{suffix}" for suffix in (".png", ".ppm", "_hd.png", "_l.ppm"))
     modes = dict.fromkeys(replace, "replace")
     modes.update({"federationwar/" + name + ".ini": "preserve" for name in ("medals", "ui", "enemies", "visuals")})
     return modes

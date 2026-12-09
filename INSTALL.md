@@ -1,5 +1,10 @@
 # Install Federation War
 
+**For v0.1.5, download FW Updater 3.0.1 from this release.** Replace an older
+3.0.0 updater manually: it cannot recognise the new HD rank filenames. The
+new updater preserves the existing backup, rollback and personal-file policy.
+
+
 ## Requirements
 
 - Your own installed copy of **Starship Troopers: Terran Ascendancy**.
@@ -19,7 +24,7 @@ established by this release. The mod does not supply the retail executable,
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest).
 2. Use **BROWSE…** to select the folder containing your existing re-stta game installation.
 3. Select **01 CHECK FOR UPDATES**. For this release, the proposed mod version is
-   **v0.1.4**, with runtime revision **b8e30ac**.
+   **v0.1.5**, with runtime revision **edf5569**.
 4. Review the file changes and choose **02 INSTALL UPDATE**. The updater validates the
    downloaded package and creates a backup of files it replaces.
 5. Use **03 LAUNCH STTA** or your existing re-stta launcher to start the game.
@@ -61,12 +66,12 @@ Useful settings, applied after restarting the game:
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.4.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.5.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.4.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.5.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and

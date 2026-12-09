@@ -179,3 +179,19 @@ int __cdecl fw_world_rank_quad(void* overlay,int status,void* view,void* picture
         push edi
 """ + native_draw
     change(world, leader, leader.replace(native_draw, grade_draw))
+
+    here = Path(__file__).resolve().parent
+    (root / "fw_hud_rank_density_tests.cpp").write_bytes((here / "test_hud_rank_density.cpp").read_bytes())
+    cmake = root / "CMakeLists.txt"
+    text = cmake.read_text(encoding="utf-8")
+    if "fw_hud_rank_density_tests" in text:
+        raise RuntimeError("Rank density tests already installed")
+    cmake.write_text(text + """
+# Higher source density retains the accepted insignia and logical portrait bounds.
+add_executable(fw_hud_rank_density_tests fw_hud_rank_density_tests.cpp)
+target_include_directories(fw_hud_rank_density_tests PRIVATE src/re/game)
+target_compile_features(fw_hud_rank_density_tests PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(fw_hud_rank_density_tests PRIVATE /W4 /WX)
+endif()
+""", encoding="utf-8", newline="\n")

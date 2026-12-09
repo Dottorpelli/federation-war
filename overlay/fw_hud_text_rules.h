@@ -57,9 +57,9 @@ inline int density(int hud_percent,float glyph_scale) {
     if(pixels<=100.f) return 0;
     // Bounded buckets prevent resizing the window from generating hundreds of
     // atlases. At the usual 125/150/175/200% HUD scales the match is exact.
-    for(const int candidate:{125,150,175,200,250,300,350,400})
+    for(const int candidate:{125,150,175,200,250,300,350,400,450,500,600})
         if(pixels<=static_cast<float>(candidate)) return candidate;
-    return 400;
+    return 600;
 }
 inline std::uint32_t unicode(std::uint8_t code) {
     if(code<32||code==127) return 0;
@@ -175,7 +175,7 @@ inline std::uint8_t coverage(const Mask& source,double x0,double y0,double x1,do
 inline Mask fit_ink(const Mask& high_resolution,Bounds original_ink,int logical_width,int logical_height,int percent) {
     if(!valid(high_resolution)||!valid(original_ink)||logical_width<=0||logical_height<=0||
        logical_width>14||logical_height>14||original_ink.left<0||original_ink.top<0||
-       original_ink.right>logical_width||original_ink.bottom>logical_height||percent<125||percent>400)
+       original_ink.right>logical_width||original_ink.bottom>logical_height||percent<125||percent>600)
         return {};
     const auto source=crop(high_resolution,ink(high_resolution));
     if(!valid(source)) return {};
@@ -194,10 +194,17 @@ inline Mask fit_ink(const Mask& high_resolution,Bounds original_ink,int logical_
 }
 
 inline constexpr int gutter=4;
-inline int atlas_dimension(int percent) {return percent<=200?512:1024;}
+inline int atlas_dimension(int percent,int maximum_width=10,int maximum_height=9) {
+    if(percent<125||percent>600||maximum_width<1||maximum_height<1||
+       maximum_width>14||maximum_height>14) return 0;
+    const int pixels=(std::max(maximum_width,maximum_height)*percent+99)/100;
+    for(const int dimension:{512,1024,2048})
+        if(dimension>=(percent<=200?512:1024)&&pixels+gutter*2<=dimension/16) return dimension;
+    return 0;
+}
 struct Cell {int x=0,y=0,width=0,height=0;bool replaced=false;};
 inline Cell cell(std::uint8_t code,const Mask& mask,int atlas_size) {
-    if(atlas_size!=512&&atlas_size!=1024) return {};
+    if(atlas_size!=512&&atlas_size!=1024&&atlas_size!=2048) return {};
     const int cell_size=atlas_size/16;
     if(!valid(mask)||mask.width>cell_size-gutter*2||mask.height>cell_size-gutter*2) return {};
     return {(code%16)*cell_size+gutter,(code/16)*cell_size+gutter,mask.width,mask.height,true};

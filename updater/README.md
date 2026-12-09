@@ -1,10 +1,17 @@
 # Federation War Public Stable Updater
 
-**FW Updater 3.0.0** is an English native Windows application for the public
+**FW Updater 3.0.1** is an English native Windows application for the public
 Federation War stable channel. It adapts the existing FW-Updater-v2 interface,
 installation journal, backup and recovery system. It downloads precompiled game
 updates from public GitHub Releases. No GitHub account, token, GitHub CLI,
 browser runtime or separate Go installation is required to run the executable.
+
+## Upgrade from updater 3.0.0
+
+Download this 3.0.1 executable manually before installing Federation War v0.1.5.
+Version 3.0.0 deliberately rejects the new rank v6 filenames. Version 3.0.1
+accepts the exact reviewed v5 and v6 rank sets, retaining the same preservation,
+backup and rollback rules. It does not replace its own executable.
 
 ## Prerequisites
 
@@ -40,14 +47,12 @@ own executable; replace the updater manually when a newer updater is released.
 
 The default public project is
 [Dottorpelli/federation-war](https://github.com/Dottorpelli/federation-war).
-If its first stable release has not been published yet, the updater reports that
-no public release is available and leaves the game unchanged. Anonymous GitHub
-rate limits can be resolved by trying again later.
+Anonymous GitHub rate limits can be resolved by trying again later.
 
 ## Files and settings
 
-The initial stable package is the tested cumulative runtime at commit
-`de726a18d1116cc018129ae25178f0bac73b7eae`. It contains the matching `stta-re.dll`
+The v0.1.5 package is the accepted cumulative runtime at commit
+`edf556983ed42da58f70648ebc5b58ec6528d6d3`. It contains the matching `stta-re.dll`
 and `D3D.dll`, authored rank and medal artwork, six configuration files and
 technical documentation: **109 manifest entries plus `fw-update.json`**.
 
@@ -158,7 +163,7 @@ releases, strict manifest and path policy, real file installation, preservation,
 backup, conflict-aware rollback, interrupted recovery and unsafe linked paths.
 On Windows, the same core tests exercise native file replacement, process checks
 and an additional exclusive updater-lock test. Set `FW_PUBLIC_PACKAGE` to the
-audited initial ZIP to additionally validate and install/rollback the actual
+audited release ZIP to additionally validate and install/rollback the actual
 109-file package in a temporary game-folder fixture.
 
 These tests do not constitute an interactive Windows GUI session, an original

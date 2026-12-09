@@ -372,6 +372,8 @@ class ReleaseDirectoryTests(unittest.TestCase):
     def test_payload_preservation_and_unsupported_paths(self):
         for path, mode in (("FederationWar/ui.ini", "replace"),
                            ("FederationWar/new_unreviewed.ini", "replace"),
+                           ("FederationWar/ranks/grade00_v7.ppm", "replace"),
+                           ("FederationWar/ranks/grade15_v6.ppm", "replace"),
                            ("StarshipTroopers.exe", "replace"),
                            ("sessione/player.sav", "replace")):
             with self.subTest(path=path, mode=mode):

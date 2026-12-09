@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -25,6 +26,19 @@ inline float to_logical(float physical,int percent) {
 }
 inline float to_physical(float logical,int percent) {
     return percent==100?logical:logical*static_cast<float>(percent)*0.01f;
+}
+// Source-detail selection uses the allocated raster, not the saved game mode.
+// Frontend SPPD_Modify can restore the latter after allocating a different size.
+// This does not change layout, input coordinates or the mission HUD transform.
+inline int raster_density_percent(int draw_percent,float logical_width,float logical_height,
+                                  int raster_width,int raster_height) {
+    const int base=std::clamp(draw_percent,100,200);
+    if(!std::isfinite(logical_width)||!std::isfinite(logical_height)||
+       logical_width<=0.f||logical_height<=0.f||logical_width>16384.f||logical_height>16384.f||
+       raster_width<=0||raster_height<=0||raster_width>16384||raster_height>16384) return base;
+    const double ratio=std::max(static_cast<double>(raster_width)/logical_width,
+                                static_cast<double>(raster_height)/logical_height);
+    return static_cast<int>(std::ceil(std::clamp(static_cast<double>(base)*ratio,100.0,1200.0)));
 }
 inline int mouse_coordinate(int physical,int percent) {
     return percent==100?physical:static_cast<int>(static_cast<int64_t>(physical)*100/percent);

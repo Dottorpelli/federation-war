@@ -5,14 +5,16 @@ icon system. No film still, game texture, third-party image or font is sampled.
 The fifteen Career grades retain their established symbol counts and order;
 PFC, SrCpl, GySgt, 3rd Lt and Col retain their custom gold diamond variants.
 
-Version 5 preserves the accepted version 3/4 artwork exactly: a separate opaque
+Version 6 preserves the accepted version 3/4/5 artwork exactly: a separate opaque
 navy tab, a restrained border and broad silver devices. A 1024px drawing is
 sampled to a 256px RGBA master. Runtime textures contain every physical size
-from 10 through 48px in a 512px atlas. The accepted 10px mission and 12px menu
-sizes remain logical dimensions; fw_rank_render.h selects the source tile for
-the physical HUD scale. At 150%, a 10px badge therefore uses a fresh 15px raster
-from the master instead of enlarging the old 10px raster. Large transparent
-gutters keep linear texture sampling away from adjacent rank tiles.
+from 10 through 48px, plus 64/96/128/160px cells, in the same 512px atlas. The
+accepted 10px mission and 12px menu sizes remain logical dimensions;
+fw_rank_render.h selects source density for the actual render target. At 150%,
+a 10px badge uses a fresh 15px raster. At 450%, a 12px badge selects the 64px
+cell for linear sampling into 54 screen pixels. Every cell comes from the same
+master, and large transparent gutters isolate all cells. Increasing source
+density alone does not increase a native 640x480 menu render target.
 Normal and low-detail aliases contain identical full-colour atlas bytes.
 """
 import argparse
@@ -25,7 +27,7 @@ N = 256
 GRID = 128
 S = 8
 D = GRID * S
-VERSION = "v5"
+VERSION = "v6"
 ATLAS_N = 512
 HEADER = b"P7\n512 512\n255\n"
 # Keep these coordinates in sync with fw_rank_layout.h. The gaps isolate each
@@ -33,6 +35,8 @@ HEADER = b"P7\n512 512\n255\n"
 RUNTIME_TILES = {size: (((size-10) % 8)*64+(64-size)//2,
                         ((size-10) // 8)*64+(64-size)//2)
                  for size in range(10, 49)}
+RUNTIME_TILES.update({64: (440, 328), 96: (328, 328),
+                      128: (184, 328), 160: (8, 328)})
 
 # (label, bolts, horizontal bars, extra pip, officer crossing bars)
 GRADES = [
@@ -195,13 +199,18 @@ def sample_tile_point(atlas, size):
 def validate_atlases(masters, atlases):
     """Check the exported atlas pixels and the exact native POINT sampling."""
     used = Image.new("L", (ATLAS_N, ATLAS_N))
+    guarded = Image.new("L", (ATLAS_N, ATLAS_N))
     for size, (x, y) in RUNTIME_TILES.items():
         box = (x, y, x+size, y+size)
-        if x < 0 or y < 0 or x+size > ATLAS_N or y+size > ATLAS_N:
-            raise ValueError(f"{size}px atlas tile falls outside the texture")
+        guard = (x-8, y-8, x+size+8, y+size+8)
+        if guard[0] < 0 or guard[1] < 0 or guard[2] > ATLAS_N or guard[3] > ATLAS_N:
+            raise ValueError(f"{size}px atlas tile lacks its eight-pixel gutter")
+        if guarded.crop(guard).getbbox():
+            raise ValueError(f"{size}px atlas tile gutter overlaps another tile")
         if used.crop(box).getbbox():
             raise ValueError(f"{size}px atlas tile overlaps another tile")
         used.paste(255, box)
+        guarded.paste(255, guard)
     for spec, master, atlas in zip(GRADES, masters, atlases):
         name = spec[0]
         if atlas.mode != "RGBA" or atlas.size != (ATLAS_N, ATLAS_N):
@@ -253,7 +262,7 @@ def preview(badges, atlases, path):
     draw = ImageDraw.Draw(canvas)
     font = ImageFont.load_default(size=16)
     small = ImageFont.load_default(size=12)
-    draw.text((20, 14), "CAREER RANKS v5 | physical pixel density follows HUD scale", font=font, fill=(233, 241, 252))
+    draw.text((20, 14), "CAREER RANKS v6 | source density follows the render target", font=font, fill=(233, 241, 252))
     draw.text((20, 39), "Code-generated asset preview; this is not an in-game screenshot", font=small, fill=(158, 177, 197))
     for i, (spec, badge, atlas) in enumerate(zip(GRADES, badges, atlases)):
         x, y = 20+(i % 5)*198, 75+(i // 5)*270
@@ -309,7 +318,7 @@ def main():
         print(f"{i:02} {spec[0]}: 256px master + 512px density atlas, tiny-size checks passed, {digest[:12]}")
     if args.preview:
         preview(badges, atlases, args.preview)
-    print("15 distinct rank tabs validated at every physical pixel size from 10 through 48")
+    print("15 distinct rank tabs validated at 10..48px and 64/96/128/160px; 512px atlas footprint retained")
 
 
 if __name__ == "__main__":

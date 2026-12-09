@@ -1,40 +1,33 @@
-# Federation War v0.1.4
+# Federation War v0.1.5
 
-A battle stability update for **Starship Troopers: Terran Ascendancy**.
+## Sharper menus, icons and rank badges
 
-## New in this update
+Briefing and profile screens now draw at a higher resolution on large displays.
+Small rank badges retain their original design and proportions, with clearer
+edges and detail. Interface icons and text also use the extra display density
+while keeping the familiar layout and mouse controls.
 
-- **More reliable large battles and nest spawning**, including improvements
-  for busy missions such as Whiskey Outpost.
-- **More reliable movement orders** when a route cannot be found.
-- **Power Armor access after promotion:** Majors and Colonels can equip the
-  appropriate officer suits as the campaign progresses.
+For 4K displays, use windowed or borderless mode. The menus retain their original
+4:3 proportions. The existing Classic visual option remains available.
 
-Enemy numbers and the campaign's waves are unchanged by this update.
+## Cumulative improvements
 
-## Included in Federation War
+- Improved stability during crowded battles, including unit transfers into full
+  groups and route nodes.
+- The expanded platoon, career progression, ranks, medals and equipment features
+  from earlier releases remain included.
+- Existing saves, portraits and personal launcher and HUD settings are preserved.
 
-- **Four squads**, growing to **24 regular troopers plus four specialists**
-  during the campaign.
-- **Four device slots** and larger equipment stocks as the campaign progresses.
-- **More ammunition:** a nominal 30% increase, rounded to whole magazines,
-  preserving the existing armor and combat-harness benefits.
-- **A scalable, clearer HUD**, improved briefing layout and readable rank icons.
-- **Expanded careers**, fifteen visible ranks and additional medals.
-- **Working S / Stop shortcuts** and briefing selection that keeps your chosen
-  soldier selected while equipping them.
+## Update
 
-This cumulative update includes all earlier Federation War improvements.
+**Download the new [FW-Updater.exe](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.5/FW-Updater.exe)
+(version 3.0.1) once, even if you already use the public updater.** It recognises
+the new HD rank files; updater 3.0.0 cannot install this release.
 
-## Download and play
+Close the game, open the new updater, choose your existing re-stta 0.3.1 game
+folder and select **CHECK FOR UPDATES**, then **INSTALL UPDATE**. Restart the
+game to use the new interface rendering.
 
-Requires your own installed game and a working **re-stta 0.3.1 rebuild**.
-Close the game, open **FW-Updater.exe**, select your game folder and check for
-updates. No GitHub account is needed. The existing public updater supports
-this release.
-
-[Download the updater](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.4/FW-Updater.exe)
-· [Installation guide](https://github.com/Dottorpelli/federation-war/blob/v0.1.4/INSTALL.md)
-· [Technical documentation](https://github.com/Dottorpelli/federation-war/blob/v0.1.4/TECHNICAL_NOTES.md)
-
-Based on Michael Malura's re-stta rebuild.
+This is a cumulative mod update for an existing installation. Original game
+files are not included. See [installation instructions](INSTALL.md) and
+[technical notes](TECHNICAL_NOTES.md) for details.

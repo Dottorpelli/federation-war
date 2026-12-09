@@ -1,5 +1,10 @@
 # Federation War
 
+**For v0.1.5, download FW Updater 3.0.1 from this release.** Replace an older
+3.0.0 updater manually: it cannot recognise the new HD rank filenames. The
+new updater preserves the existing backup, rollback and personal-file policy.
+
+
 A cumulative mod for **Starship Troopers: Terran Ascendancy**, built on
 **Michael Malura's re-stta 0.3.1 rebuild**. Command a larger force, equip your
 soldiers for longer battles and follow their careers through the campaign.
@@ -20,8 +25,10 @@ soldiers for longer battles and follow their careers through the campaign.
   new rank and medal artwork.
 - **Optional visual improvements** and configurable nest pressure.
 
-Version **v0.1.4** improves stability during crowded battles, nest spawning
-and difficult movement orders, and restores appropriate Power Armor access
+Version **v0.1.5** adds sharper briefing/profile rendering, faithful HD rank
+badges and denser interface icons and text for high-resolution displays.
+It also improves stability during crowded battles, nest spawning and difficult
+movement orders, and restores appropriate Power Armor access
 for Majors and Colonels. It includes the earlier fixes for **S / Stop** and the briefing
 selection that keeps your chosen soldier selected while you assign equipment.
 See [what changed](RELEASE_NOTES.md).
@@ -35,7 +42,7 @@ ZIP includes instructions and notices for sharing with friends.
 
 You need your own installed game and a working **re-stta 0.3.1 rebuild**.
 [Get re-stta 0.3.1](https://github.com/maluramichael/re-stta/releases/tag/v0.3.1).
-The manual update is named `Federation-War-v0.1.4.zip` in the release assets.
+The manual update is named `Federation-War-v0.1.5.zip` in the release assets.
 
 Read the [installation guide](INSTALL.md) for settings, backups, manual updates
 and save compatibility. Expanded campaign saves need this mod or a compatible

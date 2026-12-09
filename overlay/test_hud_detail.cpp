@@ -183,13 +183,14 @@ static void run() {
     desc[22]=hd::rgba8.red;desc[23]=hd::rgba8.green;desc[24]=hd::rgba8.blue;desc[25]=hd::rgba8.alpha;
     desc[26]=0x1000;desc[27]=0x10;
     Surface* original=surface(driver,desc);original->bytes=image(8,8,0xffffffffu).pixels;
-    alignas(4) std::array<std::uint8_t,0x360> owner{};
+    alignas(4) std::array<std::uint8_t,0x3b4> owner{};
     alignas(4) std::array<std::uint8_t,12> entry{};
     alignas(4) std::array<std::uint8_t,0x38> name{};
     alignas(4) std::array<std::uint8_t,300> directory{};
     int hud=0,world=0;
     px::field<void*>(owner.data(),0x164)=&hud;
     px::field<int>(owner.data(),0x1c4)=1920;px::field<int>(owner.data(),0x1c8)=1080;
+    px::field<int>(owner.data(),0x3ac)=1920;px::field<int>(owner.data(),0x3b0)=1080;
     px::field<void*>(owner.data(),0x354)=&driver;px::field<void*>(owner.data(),0x35c)=&device;
     px::field<void*>(entry.data(),8)=original;px::field<void*>(entry.data(),4)=name.data();
     px::field<void*>(name.data(),0x30)=directory.data();
@@ -206,19 +207,21 @@ static void run() {
           require(device.sampler==std::array<DWORD,3>{2,2,1},"HUD LINEAR sampler installed"); }
         require(device.bound==original&&device.sampler==std::array<DWORD,3>{1,1,1},"Native binding and sampler restored after each draw");
     }
-    const auto calls=device.binds;
+    auto calls=device.binds;
     { hd::DrawScope draw(owner.data(),&world,entry.data()); }
     require(device.binds==calls&&device.bound==original,"World feature does not bind enhanced UI");
     s.requested_scale=100;
-    { hd::DrawScope draw(owner.data(),&hud,entry.data()); }
-    require(device.binds==calls&&device.bound==original,"100 percent retains exact native pointer");
+    { hd::DrawScope draw(owner.data(),&hud,entry.data());
+      require(device.bound==reinterpret_cast<Surface*>(record->enhanced),"100 percent HUD still receives source detail on an HD raster"); }
+    require(device.binds==calls+2&&device.bound==original,"HD detail remains scoped independently of logical HUD size");
+    calls=device.binds;
     s.requested_scale=150;s.enabled=false;
     { hd::DrawScope draw(owner.data(),&hud,entry.data()); }
     require(device.binds==calls&&device.bound==original,"Detail zero retains exact native pointer");
-    s.enabled=true;px::field<int>(owner.data(),0x1c4)=640;px::field<int>(owner.data(),0x1c8)=480;
+    s.enabled=true;px::field<int>(owner.data(),0x3ac)=640;px::field<int>(owner.data(),0x3b0)=480;
     { hd::DrawScope draw(owner.data(),&hud,entry.data()); }
-    require(device.binds==calls,"Native 640x480 menu remains at effective 100 percent");
-    px::field<int>(owner.data(),0x1c4)=1920;px::field<int>(owner.data(),0x1c8)=1080;
+    require(device.binds==calls,"Actual640x480 raster retains native drawing despite a restored higher saved mode");
+    px::field<int>(owner.data(),0x3ac)=1920;px::field<int>(owner.data(),0x3b0)=1080;
     device.fail_set=17;
     { hd::DrawScope draw(owner.data(),&hud,entry.data());
       require(device.bound==original&&device.sampler==std::array<DWORD,3>{1,1,1},"Partial SetTSS failure restores native state before drawing"); }

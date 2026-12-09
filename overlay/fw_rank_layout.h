@@ -5,8 +5,15 @@ namespace fw031 {
 // Match build-rank-art.py. Logical badge dimensions preserve the accepted
 // portrait proportions; its source cell follows the physical HUD pixel size.
 constexpr int rank_atlas_size=512;
+constexpr int rank_max_density_percent=600;
 struct RankTile { int size,x,y; };
+// Reuse the empty lower atlas region for larger prefiltered source cells.
+// Keep the accepted 10..48px cells and all logical badge dimensions intact.
+inline constexpr std::array<RankTile,4> rank_large_tiles{{
+    {64,440,328},{96,328,328},{128,184,328},{160,8,328}
+}};
 constexpr RankTile rank_physical_tile(int pixels) {
+    for(const auto& tile:rank_large_tiles) if(tile.size==pixels) return tile;
     if(pixels<10||pixels>48) return {0,0,0};
     const int index=pixels-10;
     // At least eight empty pixels isolate every cell from its neighbours.
@@ -22,8 +29,12 @@ constexpr RankTile rank_tile(int size) {
 }
 constexpr RankTile rank_sample_tile(int logical_size,int scale_percent) {
     if(rank_tile(logical_size).size==0) return {0,0,0};
-    const int percent=scale_percent<100?100:scale_percent>200?200:scale_percent;
-    return rank_physical_tile((logical_size*percent+99)/100);
+    const int percent=scale_percent<100?100:
+        scale_percent>rank_max_density_percent?rank_max_density_percent:scale_percent;
+    const int pixels=(logical_size*percent+99)/100;
+    if(pixels<=48) return rank_physical_tile(pixels);
+    for(const auto& tile:rank_large_tiles) if(tile.size>=pixels) return tile;
+    return {0,0,0};
 }
 constexpr int rank_size_for_portrait(int preferred,int width,int height) {
     if(preferred<=0 || width<14 || height<14) return 0;

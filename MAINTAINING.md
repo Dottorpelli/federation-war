@@ -35,9 +35,10 @@ Each public runtime ZIP preserves the bytes of its corresponding tested build
 artifact. Its source ZIP contains the filtered cumulative overlay, public
 updater, documentation and tooling, with a pinned public upstream dependency.
 Source bundles must describe their actual binaries and include all necessary
-inputs; they do not need private repository history. v0.1.4 adds the crowd
-stability changes and regressions while retaining the same installed file paths
-and the unchanged updater 3.0.0 executable.
+inputs; they do not need private repository history. v0.1.5 adds the HD interface
+and cumulative crowd-stability changes. Its rank files use v6 names, so the
+separate updater 3.0.1 adds those exact paths while retaining v5 compatibility
+and the existing preservation policy.
 
 ## Seal, stage and promote
 

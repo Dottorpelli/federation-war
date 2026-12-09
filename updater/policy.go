@@ -44,9 +44,13 @@ var stablePayloadModes = func() map[string]string {
 			modes["federationwar/medals/"+strings.ToLower(medal)+suffix] = "replace"
 		}
 	}
-	for grade := 0; grade < 15; grade++ {
-		for _, suffix := range []string{".png", ".ppm", "_hd.png", "_l.ppm"} {
-			modes[fmt.Sprintf("federationwar/ranks/grade%02d_v5%s", grade, suffix)] = "replace"
+	// Keep the reviewed legacy v5 paths and admit only the accepted v6 rank set.
+	// This is an exact version/grade/suffix list, never a rank-directory wildcard.
+	for _, version := range []int{5, 6} {
+		for grade := 0; grade < 15; grade++ {
+			for _, suffix := range []string{".png", ".ppm", "_hd.png", "_l.ppm"} {
+				modes[fmt.Sprintf("federationwar/ranks/grade%02d_v%d%s", grade, version, suffix)] = "replace"
+			}
 		}
 	}
 	return modes
