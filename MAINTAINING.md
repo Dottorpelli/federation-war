@@ -35,9 +35,9 @@ Each public runtime ZIP preserves the bytes of its corresponding tested build
 artifact. Its source ZIP contains the filtered cumulative overlay, public
 updater, documentation and tooling, with a pinned public upstream dependency.
 Source bundles must describe their actual binaries and include all necessary
-inputs; they do not need private repository history. v0.1.3 adds the mission
-shortcut regression while retaining the same installed file paths and the
-unchanged updater 3.0.0 executable.
+inputs; they do not need private repository history. v0.1.4 adds the crowd
+stability changes and regressions while retaining the same installed file paths
+and the unchanged updater 3.0.0 executable.
 
 ## Seal, stage and promote
 
@@ -50,14 +50,15 @@ inventory, metadata, source archive and runtime package before a draft is made.
 ```powershell
 python tools/publish_release.py seal release-assets
 python tools/publish_release.py verify release-assets --source-root .
-python tools/publish_release.py stage release-assets --repository Dottorpelli/federation-war --target-commit FULL_PUBLIC_COMMIT --source-root .
+python tools/publish_release.py stage release-assets --repository Dottorpelli/federation-war --target-commit FULL_PUBLIC_COMMIT --source-root . --notes RELEASE_NOTES.md
 ```
 
 Use the reviewed public commit as the target; never point the public release
 at a private repository commit. The preparation tool compares the source ZIP
 with the public snapshot and creates or verifies the matching immutable tag.
 Staging creates a draft and uploads the reviewed assets. It does not publish
-the stable release.
+the stable release. Use the complete reviewed player summary as the draft body;
+staging an existing draft does not replace its text.
 
 If the publication gate stops a draft and its source requires a correction,
 prepare a new patch version and source tag. Keep the previous tag unchanged;

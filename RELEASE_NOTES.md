@@ -1,12 +1,16 @@
-# Federation War v0.1.3
+# Federation War v0.1.4
 
-A mission controls update for **Starship Troopers: Terran Ascendancy**.
+A battle stability update for **Starship Troopers: Terran Ascendancy**.
 
 ## New in this update
 
-- **Keyboard orders work again.** Use **S / Stop** and the related mission-order
-  shortcuts with your expanded platoon. The original key bindings are preserved.
-- **Clearer release notes**, with the main changes explained for players.
+- **More reliable large battles**, with fixes for crashes that could occur
+  during heavy fighting.
+- **More reliable movement orders** when a route cannot be found.
+- **Power Armor access after promotion:** Majors and Colonels can equip the
+  appropriate officer suits as the campaign progresses.
+
+Enemy numbers and the campaign's waves are unchanged by this update.
 
 ## Included in Federation War
 
@@ -17,7 +21,8 @@ A mission controls update for **Starship Troopers: Terran Ascendancy**.
   preserving the existing armor and combat-harness benefits.
 - **A scalable, clearer HUD**, improved briefing layout and readable rank icons.
 - **Expanded careers**, fifteen visible ranks and additional medals.
-- **Reliable briefing selection:** equipping a soldier keeps that soldier selected.
+- **Working S / Stop shortcuts** and briefing selection that keeps your chosen
+  soldier selected while equipping them.
 
 This cumulative update includes all earlier Federation War improvements.
 
@@ -28,8 +33,8 @@ Close the game, open **FW-Updater.exe**, select your game folder and check for
 updates. No GitHub account is needed. The existing public updater supports
 this release.
 
-[Download the updater](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.3/FW-Updater.exe)
-· [Installation guide](https://github.com/Dottorpelli/federation-war/blob/v0.1.3/INSTALL.md)
-· [Technical documentation](https://github.com/Dottorpelli/federation-war/blob/v0.1.3/TECHNICAL_NOTES.md)
+[Download the updater](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.4/FW-Updater.exe)
+· [Installation guide](https://github.com/Dottorpelli/federation-war/blob/v0.1.4/INSTALL.md)
+· [Technical documentation](https://github.com/Dottorpelli/federation-war/blob/v0.1.4/TECHNICAL_NOTES.md)
 
 Based on Michael Malura's re-stta rebuild.

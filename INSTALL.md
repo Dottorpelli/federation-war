@@ -19,7 +19,7 @@ established by this release. The mod does not supply the retail executable,
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest).
 2. Use **BROWSE…** to select the folder containing your existing re-stta game installation.
 3. Select **01 CHECK FOR UPDATES**. For this release, the proposed mod version is
-   **v0.1.3**, with runtime revision **a87b64d**.
+   **v0.1.4**, with runtime revision **ca4b32d**.
 4. Review the file changes and choose **02 INSTALL UPDATE**. The updater validates the
    downloaded package and creates a backup of files it replaces.
 5. Use **03 LAUNCH STTA** or your existing re-stta launcher to start the game.
@@ -61,12 +61,12 @@ Useful settings, applied after restarting the game:
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.3.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.4.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.3.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.4.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and

@@ -1,12 +1,73 @@
-# Technical changes and validation — v0.1.3
+# Technical changes and validation — v0.1.4
 
-Mission keyboard commands — 9 December 2026.
+Crowded-scene stability and equipment eligibility — 9 December 2026.
 
-This cumulative release uses runtime revision
-`a87b64d09eb9047e00c50b367da7381a8cda2c65` for the **re-stta 0.3.1 rebuild**.
-It includes all earlier Federation War changes. The public package retains the
-exact bytes of the matching tested Windows artifact; the upstream version
-remains 0.3.1.
+This cumulative release uses runtime revision `ca4b32dcb0d0f16cb68ca8d88eb52d88a69d5bb5` for the
+**re-stta 0.3.1 rebuild**. The public game ZIP retains the exact bytes of its
+successful Windows build. The upstream version remains 0.3.1.
+
+## Crowded-scene stability
+
+### Render buffers and clipped geometry
+
+Cached render buffers are now selected by both vertex and index capacity.
+Terrain and models share the native free list but request different sizes;
+the old acquisition path could return a smaller terrain allocation for a
+larger model request. Smaller buffers remain owned and available for compatible
+requests. The existing lock, cleanup and delayed-publication protections remain.
+
+Clipped polygons now reserve the number of indices their triangle fans actually
+emit: `3 * (vertex_count - 2)`. The previous guards reserved only `vertex_count`
+indices. Five clipped vertices require nine indices, so six free index slots
+are insufficient even when many vertex slots remain. Native vertex caching can
+produce that combination. The native clipped writer and the shared batch helper
+now check the full requirement before acquisition or flush/retry. Geometry,
+triangulation, formats and native batch sizes are unchanged.
+
+### Path-search capacity
+
+The native path search could dereference a missing record when its finite pool
+was exhausted, both at initialization and during expansion. It now restores the
+open, closed and currently detached records through the existing list helpers,
+invalidates stale graph-node generation tags, clears the goal reference and
+returns the existing no-path result. The caller already accepts that result.
+This avoids the invalid access while preserving successful-path costs,
+heuristics and ordering. The normal 800-record search capacity is unchanged.
+
+### Neighbour collection and hive pressure
+
+The earlier neighbour-output bound is retained and now exercised directly by a
+native x86 regression. The test covers original distance/filter behavior, hit
+flags, full and zero capacities, packed lists in the 2,000 × 100 pointer arena,
+and the final allocation boundary.
+
+This release does not reduce enemy numbers, hive pressure or campaign waves.
+The hive counter is not a total object limit: directly scripted actors, workers,
+projectiles, effects and search records have different accounting. Proximity
+reactivation can also fill a hive's available quota immediately. A visible
+count of about 70 enemies therefore does not identify a particular pool limit.
+
+Diagnostics prefixed `FW CROWD:` remain in `stta-re.log` and `stta-d3d.log`.
+The new `path-search-pool-empty` marker reports the phase and search capacity.
+Counters log their first four events and later powers of two to bound traffic.
+The package's `CROWD-STABILITY.md` describes the source evidence and limitations.
+
+## Equipment access after promotion
+
+The extended career makes native officer families 7 and 8 (Major and Colonel)
+reachable. Their original armor-eligibility rows were unused and empty. A native
+promotion also clears the equipped suit, so these officers could lose access to
+Power Armor in the briefing.
+
+Only the armor-table lookup now aliases those two families to the highest native
+lieutenant family, 6, when the extended career is enabled. Saved rank, experience,
+title and promotion behavior remain unchanged. Other families and disabled-career
+behavior retain their original table rows. Campaign unlocks, specialization,
+sex-specific suits, weapon checks and combat-harness rules are preserved.
+
+In C1M5, this restores the appropriate Command III suit; Command II and I still
+require their later campaign stages. An already promoted officer uses the fix
+when equipment selection is opened again, without restarting the campaign.
 
 ## Mission keyboard commands
 
@@ -82,62 +143,76 @@ for settings, installation and save compatibility.
 
 ## Validation
 
-Both DLLs built on Windows x86, and all **31** native test programs passed.
-The regression programs added across v0.1.2 and v0.1.3 cover briefing selection,
-ammunition rules and native mission keyboard commands:
+Both DLLs built on Windows x86 under the existing `/W4 /WX` gate. All
+**35 native test programs passed** in the matching runtime workflow.
+The three crowd regressions execute extracted production code with controlled
+engine/resource endpoints:
 
 | Added test area | Passed checks |
 | --- | ---: |
-| Native briefing state and activation | 1,508 |
-| Ammunition capacity rules | 25 |
-| Native ammunition deployment, reload, HUD and supply | 634 |
-| Native mission keyboard orders, command masks and Stop | 7,597 |
+| Native neighbour collection and packed output bounds | 413,041 |
+| Native render buffers, ownership and clipped index capacity | 4,888 |
+| Native path-search exhaustion, cleanup and retry | 8,606 |
 
-The complete target list and additional interface-check counts are recorded in
-`release.json`.
+The senior-officer suite passed **26,274 checks** on Windows x86.
+It executes the actual armor gate, native catalog collector and promotion
+reset. Its matrix covers all 15 visible grades, 18 suit variants, three
+campaign stages, specialization, sex-specific models and disabled-career
+behavior while checking that saved rank, XP and equipment remain unchanged.
 
-The native ammunition test runs production capacity, deployment, reload, HUD
-and supply functions, together with the extracted x86 grant/deficit branches.
-It checks separate and shared reserves, twin guns, paid supply budgets, native
-armor/harness selection, installed custom clip counts and unchanged saved
-state. The selection test exercises native message routing and the extracted
-click path. Engine allocation, catalog and messaging boundaries are represented
-by controlled fixtures.
+Legacy neighbour/render comparisons use deliberately allocated guard storage;
+the old path search uses a checked accessor that stops before a null access.
+These demonstrate the specific old failure contracts without accessing memory
+outside the fixtures. The renderer and neighbour programs require MSVC Win32.
+Their engine and COM endpoints are controlled fixtures; the upstream suite
+skips its unavailable DirectDraw device-loss scenario in this CI environment.
+The path-search suite also has a separately reported portable pointer fixture;
+it is not used as a substitute for the native Windows gate.
 
-Existing equipment tests exercise hit testing, drag/drop, assignment, mission
-targeting, cancellation and consumption. Rendering-path tests include 100%,
-150% and 200% scales, nonzero origins and odd viewport dimensions. The package
-retains **109 manifest entries** and the source bundle has **116 cumulative
-runtime inputs**.
+Earlier native regressions continue to cover briefing selection (1,508 checks),
+ammunition rules (25), deployment/reload/HUD/supply (634), and mission keyboard
+orders and Stop (7,597). Equipment suites exercise hit testing, drag/drop,
+assignment, targeting, cancellation and consumption. Rendering tests include
+100%, 150% and 200% HUD scales, nonzero origins and odd viewport dimensions.
+The complete test target list is recorded in `release.json`.
 
-The English updater remains **3.0.0**, with unchanged executable bytes and file
-policy. Its original Windows build passed **17** tests using Go 1.27.5, and the
-executable was reproduced byte for byte with the same cross-build toolchain.
-The public publication gate also runs its real-package policy, installation and
-rollback tests against this release's new game package. Existing public updater
-3.0.0 installations can use this release without replacing the updater first.
+The package retains **109 manifest entries**; the source bundle has
+**124 cumulative runtime inputs**. The English updater remains **3.0.0**
+with the same executable bytes and file policy. Its source suite has 17 tests;
+the publication workflow runs the real-package installation, preservation,
+rejection and rollback checks and reproduces the retained executable. Existing
+public updater installations can install this game update directly.
 
-These checks do not replace interactive playtesting. The owner reported that
-the preceding v0.1.2 build and briefing fix worked during play, while identifying
-the mission-shortcut regression corrected here. This v0.1.3 shortcut fix has
-automated native coverage; no interactive acceptance is claimed for it. The
-crowded Whiskey Outpost crash has not been conclusively reproduced, and the native
-2,000-record unit-pool limit remains. Field Endurance's medal rule is reserved.
-Expanded saves require a compatible expanded runtime.
+### Limits of the evidence
+
+The user confirmed that the supplied logs were copied after relaunching the
+game. The log files are recreated at startup, so they do not preserve the
+earlier crash or connect it to one of these fixes. A logged exception is
+followed by normal activity; no crowd diagnostic or exact build identity is
+present. The files are private diagnostic inputs and are not distributed.
+
+No interactive mission playthrough or particular graphics-driver outcome is
+claimed. The native **2,000-record unit pool remains a known limit** whose
+mandatory mission-actor callers need a broader recovery contract. The separate
+shared route-copy and command-pool boundaries are not certified as generally
+recoverable either. These local fixes do not promise unlimited hordes. Retain
+logs immediately after a failure, before relaunching the game, and record the
+installed runtime revision from `fw-update.json`.
+
+Field Endurance's medal rule remains reserved. Expanded saves require a
+compatible expanded runtime.
 
 ## Release identities and source
 
 The release supplies the cumulative package, stable descriptor, matching debug
 symbols, public updater and corresponding source as separate assets.
-`release.json` and `release-audit.json` identify the runtime package, both DLLs
-and symbols archive by exact SHA-256 and size. `SHA256SUMS.txt` covers the final
-downloadable asset set. The source bundle also includes the unchanged updater
-source and the public build/promotion tools.
+`release.json` and `release-audit.json` identify the runtime package, DLLs and
+symbols by exact SHA-256 and size. `SHA256SUMS.txt` covers the final asset set.
+The source bundle includes the unchanged updater source and public build tools.
 
-The preceding stable v0.1.2 release introduced the briefing-selection fix and
-larger carried-ammunition allowance. This v0.1.3 update retains those changes
-and restores mission-order shortcuts. Each release keeps its own immutable
-source tag and binary identities.
+This release retains the v0.1.2 briefing-selection/ammunition changes and the
+v0.1.3 mission-shortcut correction. Each release has its own immutable source
+tag and binary identities.
 
 ## Attribution
 

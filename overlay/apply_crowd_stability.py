@@ -131,8 +131,17 @@ void fw_crowd_batch_event(const char* event, unsigned& hits, uint32_t vertices,
     uint8_t* owner = at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c);
     uint32_t* free_list = &at<uint32_t>(owner, 0x120);
     uint8_t* b = nullptr;
-    if (list_is_empty_10015ff0()(free_list) == 0) {
-        b = reinterpret_cast<uint8_t*>(p32(list_first_10015fd0()(free_list)));
+    // Terrain (256/768) and model (1000/3000) batches share this free list.
+    // Keep undersized entries owned and available for their original users.
+    for (uint32_t candidate = list_first_10015fd0()(free_list); candidate;
+         candidate = list_next_10015ea0()(u32(free_list), p32(candidate))) {
+        uint8_t* cached = reinterpret_cast<uint8_t*>(p32(candidate));
+        if (at<uint32_t>(cached, 0xc) >= count && at<uint32_t>(cached, 0x1c) >= n) {
+            b = cached;
+            break;
+        }
+    }
+    if (b) {
         if (vertex_buffer_lock_10009280(b, 0) != 0) {
             list_unlink_10015f00()(reinterpret_cast<uint32_t*>(b));
         } else {
@@ -161,6 +170,28 @@ void fw_crowd_batch_event(const char* event, unsigned& hits, uint32_t vertices,
         }
     }
     uint32_t old = at<uint32_t>(node, 0x10);''')
+
+    change(path, '''uint8_t* batch_with_room(uint8_t* bucket, uint8_t* b, uint32_t n) {
+    if (b && n <= at<uint32_t>(b, 0xc) - at<uint32_t>(b, 0x10) && n <= at<uint32_t>(b, 0x1c) - at<uint32_t>(b, 0x20)) {''', '''uint8_t* batch_with_room(uint8_t* bucket, uint8_t* b, uint32_t n) {
+    // ABWEICHUNG: fan triangles need three indices each; cached model vertices
+    // mean the current index count can exceed three times the vertex count.
+    const uint64_t indices = n > 2 ? static_cast<uint64_t>(n - 2) * 3 : 0;
+    if (b && n <= at<uint32_t>(b, 0xc) - at<uint32_t>(b, 0x10) && indices <= at<uint32_t>(b, 0x1c) - at<uint32_t>(b, 0x20)) {''')
+
+    # Clipping produces a fan with n-2 triangles, not n indices. Model batches
+    # can already have many indices sharing cached vertices, so vertex room
+    # alone cannot protect their independent index allocation.
+    change("src/d3d/game/d3d_0b.cpp", '''        mov eax, dword ptr [esi + 0x1c]
+        mov edx, dword ptr [esi + 0x20]
+        sub eax, edx
+        cmp ecx, eax
+        jbe l_1000c514''', '''        mov eax, dword ptr [esi + 0x1c]
+        mov edx, dword ptr [esi + 0x20]
+        sub eax, edx
+        // ABWEICHUNG: ECX >= 3 after clipping; reserve every fan index.
+        lea edx, [ecx + ecx*2 - 0x6]
+        cmp edx, eax
+        jbe l_1000c514''')
 
     # Keep useful symbols for this exact binary without changing Release
     # optimization. The workflow retains them separately from the game payload.

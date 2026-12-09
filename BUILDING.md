@@ -15,25 +15,26 @@ the asset-free regression suite.
 ## Build from the public source
 
 Clone this public repository at the release tag or extract
-`Federation-War-v0.1.3-source.zip`. In PowerShell from that directory:
+`Federation-War-v0.1.4-source.zip`. In PowerShell from that directory:
 
 ```powershell
 python -m pip install Pillow==11.3.0
-python tools/build_runtime.py --work build-v0.1.3
+python tools/build_runtime.py --work build-v0.1.4
 ```
 
 The helper verifies all recorded overlay input hashes, fetches the exact public
 upstream commit, applies the unchanged guarded cumulative overlay, adds source
 modification notices, validates artwork, configures Visual Studio's Win32
-generator, builds both DLLs and all 31 test programs, then runs the tests.
+generator, builds both DLLs and every native test program recorded in
+`release.json`, then runs the tests.
 It uses a new work directory and does not install anything into a game folder.
 
 Successful outputs are:
 
-- `build-v0.1.3/build/Release/stta-re.dll`
-- `build-v0.1.3/build/Release/D3D.dll`
-- `build-v0.1.3/artwork/FederationWar/` with generated rank/medal assets
-- `build-v0.1.3/build-validation.json` with the rebuilt DLL hashes and test list
+- `build-v0.1.4/build/Release/stta-re.dll`
+- `build-v0.1.4/build/Release/D3D.dll`
+- `build-v0.1.4/artwork/FederationWar/` with generated rank/medal assets
+- `build-v0.1.4/build-validation.json` with the rebuilt DLL hashes and test list
 
 The expected upstream pin is:
 
@@ -44,11 +45,11 @@ The expected upstream pin is:
 To inspect the applied source without invoking a Windows compiler:
 
 ```powershell
-python tools/build_runtime.py --work review-v0.1.3 --prepare-only
+python tools/build_runtime.py --work review-v0.1.4 --prepare-only
 ```
 
 The preparation mode still verifies the inputs and invokes the real clean-tree
-and exact-commit guards. Its resulting source is in `review-v0.1.3/upstream`.
+and exact-commit guards. Its resulting source is in `review-v0.1.4/upstream`.
 For an already available clean clone, `--upstream-base PATH` uses that clone as
 the local source of the new work checkout; it does not modify the supplied clone.
 
@@ -72,6 +73,18 @@ The mission-shortcut test executes the extracted keyboard dispatch, HUD
 eligibility and Stop action branches. It checks enabled and disabled orders
 across all 28 deployed slots. Formation and selection routes are unchanged.
 
+The crowd-stability tests exercise the extracted neighbour collector, renderer
+buffer acquisition, clipped geometry and native path-search functions. They check bounded writes
+in packed neighbour storage, full triangle-fan index capacity, allocation-failure handling,
+and cleanup when the finite path-search pool runs out. These are controlled
+regressions for specific failure paths, not a guarantee of unlimited unit
+counts or proof that every crowded mission and graphics driver is covered.
+
+The senior-officer equipment regression executes the actual native armor gate.
+It checks the two newly reachable officer families against the existing top
+lieutenant family while preserving campaign class unlocks and native selection
+restrictions. The visible grade and saved native family are not changed.
+
 The full target list is maintained in `tools/build_runtime.py` and recorded in
 `release.json`. Interactive playtesting and hardware-specific rendering still
 require a player's own game installation.
@@ -79,7 +92,7 @@ require a player's own game installation.
 ## Source and release identity
 
 `source-inputs.json` binds the exported cumulative overlay to runtime revision
-`a87b64d09eb9047e00c50b367da7381a8cda2c65`. `release.json` records the hashes of
+`ca4b32dcb0d0f16cb68ca8d88eb52d88a69d5bb5`. `release.json` records the hashes of
 the tested package, its DLLs and the matching symbols archive. A rebuilt DLL can differ in bytes
 because of compiler, SDK and linker details; do not relabel a new build as the
 previously tested binary package.

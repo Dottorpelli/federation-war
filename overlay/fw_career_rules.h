@@ -94,6 +94,13 @@ inline int grade(const Rules& r,int family,int xp) {
         if(xp>=r.xp[static_cast<std::size_t>(i)]) g=i;
     return g;
 }
+// The original equipment table has no armor entries for native families 7/8:
+// those ranks originally had no promotion slots. Extended officers retain the
+// highest native officer's armor choices. This is only a table lookup alias;
+// saved rank, experience, class unlocks and specialization checks stay native.
+inline int armor_rule_family(const Rules& r,int family) {
+    return r.enabled && (family==7 || family==8) ? 6 : family;
+}
 // Only a positive native engagement distance of a verified roster weapon
 // is scaled. No change to projectile or damage-source attributes.
 inline float engagement_range(const Rules& r,int family,int xp,float native,bool verified) {

@@ -1,10 +1,10 @@
 {
   "files": [
     {
-      "git_blob": "eeec6cd8788c0a8ce51891305def5a76fd8715ef",
+      "git_blob": "5f1ab104277cd5db5355074fdfee5e75db8a6099",
       "path": "overlay/apply.py",
-      "sha256": "c8801eaf4055d6674510411f309872391c3ed06157e151ae218fc5fbe39ea404",
-      "size": 14309
+      "sha256": "feec54e36dc81dac80ae2aaa6cca19c97dd74db0a737620d84525c47fee118de",
+      "size": 14726
     },
     {
       "git_blob": "4d5d23dd897790cb163a53de08597bc559d2a17c",
@@ -19,10 +19,34 @@
       "size": 3349
     },
     {
-      "git_blob": "0cb4b281a573cae2c07fbab585b7dad9066521ee",
+      "git_blob": "93d2c30ef39f4bd274f841cfcf3c088c61fde574",
+      "path": "overlay/apply_career_equipment.py",
+      "sha256": "31ff9ac0ad703d4fd770b5a55dce60d3d584f35c91b02fe07616a2395e1c5506",
+      "size": 3949
+    },
+    {
+      "git_blob": "2323ab855b0579eba1e43ccab0c9005a74cb02a9",
+      "path": "overlay/apply_crowd_neighbour_tests.py",
+      "sha256": "32cc5ed5f02e50cd5a37b19fb52d5daf7fa7e87763f1d889a3941ec9c8d18b79",
+      "size": 2435
+    },
+    {
+      "git_blob": "8d40982fd385daf4199b11eebf0ce9051d0d4a45",
+      "path": "overlay/apply_crowd_pathfinding.py",
+      "sha256": "dc3f4cf11e5d879244848c0236e8b2815e5e46842890ade49383b35c531c7607",
+      "size": 5467
+    },
+    {
+      "git_blob": "dcc2e31a7a08c151d092e5ca1fd17a0c7daca75a",
+      "path": "overlay/apply_crowd_render_tests.py",
+      "sha256": "ec6e0272f3ce72ade3cf41ce1714000c83c30a06e21af49ccd2f7de3f7a92fc0",
+      "size": 5978
+    },
+    {
+      "git_blob": "fa247cdf3cf85f511ed508ed40b460be3c14728d",
       "path": "overlay/apply_crowd_stability.py",
-      "sha256": "c73b29f8641d6175200b5c46570002f201476979bb834d46855d5059b8b19077",
-      "size": 7561
+      "sha256": "9c10f023100aacb14a548c2bb15abfd2b9b1781e63df1376563e5069d82531bd",
+      "size": 9280
     },
     {
       "git_blob": "5633190bdb032c8bf6b2f02bdb6a7ca25a412208",
@@ -253,10 +277,10 @@
       "size": 1917
     },
     {
-      "git_blob": "4d06833bc961b258c34c5e08e92673b20fd63741",
+      "git_blob": "585e50b0fad9c176aec38bad9da1270c3356c397",
       "path": "overlay/fw_career_rules.h",
-      "sha256": "c7dfd4089dd6a1d6ba33f7428ec5710fa59954759e0252c9bc12bf37f233dbaa",
-      "size": 10721
+      "sha256": "1ed479ae401c8e5b61383ba34348b29ca86bd73437fd77c8b4825d56b190607b",
+      "size": 11159
     },
     {
       "git_blob": "afa2fae6457912e4f383dd5a3f9bb1b781c76876",
@@ -529,6 +553,30 @@
       "size": 5356
     },
     {
+      "git_blob": "449b0a6c91b094fadf33031a1063658a4567c163",
+      "path": "overlay/test_career_equipment.cpp",
+      "sha256": "8aaa3cd76cebef46ce762be4bbd4c55bea00a68d3fa364b6c4fe3deaaed1d65d",
+      "size": 11716
+    },
+    {
+      "git_blob": "a68dd506136d12b72ed472032892f16e6caab6fc",
+      "path": "overlay/test_crowd_neighbour.cpp",
+      "sha256": "5e70fb96431384d1facfa2fb1693439a33acf8cb01345890d54ca769b64e4f5a",
+      "size": 8210
+    },
+    {
+      "git_blob": "220a1670a59825e00c6ac1db24daf18b2e6a7714",
+      "path": "overlay/test_crowd_pathfinding.cpp",
+      "sha256": "731532c1367a4ac2b574980f0f03a6fc1fd6c10a16f5a47cf07b44f641e5b030",
+      "size": 15450
+    },
+    {
+      "git_blob": "29377b365cc1a82728af85245e57f5fb6e6dee35",
+      "path": "overlay/test_crowd_render.cpp",
+      "sha256": "d5d2b4f8c9ceb1a09210f851a9820d81e55b2a3bbf55adb94f679f33f1bda252",
+      "size": 31764
+    },
+    {
       "git_blob": "7a071b39c21ed430d9c17f1777195d0998bc9655",
       "path": "overlay/test_equipment_campaign.cpp",
       "sha256": "ea398fb49f13816707eda5959830b2872c7aa2cb5889c7578671ab0eee9da535",
@@ -697,8 +745,8 @@
       "size": 10908
     }
   ],
-  "runtime_commit": "a87b64d09eb9047e00c50b367da7381a8cda2c65",
-  "runtime_source_tree": "45f93bb07f5ef64e5128e1b4f461f57a71fd747d",
+  "runtime_commit": "ca4b32dcb0d0f16cb68ca8d88eb52d88a69d5bb5",
+  "runtime_source_tree": "5c4cf242bf594c763d2711fe3930e6edaf559a4d",
   "schema": 1,
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_notices": {
@@ -706,5 +754,5 @@
     "NOTICE": "bdaef8b8dc591c36b927fa6fd32500aac44013f14bb8626b973beff22c2592e4"
   },
   "upstream_repository": "https://github.com/maluramichael/re-stta",
-  "version": "v0.1.3"
+  "version": "v0.1.4"
 }

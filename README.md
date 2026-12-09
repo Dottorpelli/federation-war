@@ -18,12 +18,13 @@ soldiers for longer battles and follow their careers through the campaign.
   briefing layout designed for the expanded team and equipment slots.
 - **Expanded soldier careers**, fifteen visible ranks, additional medals and
   new rank and medal artwork.
-- **Optional visual improvements** and crowd-handling fixes, with settings
-  available for your preferred balance and presentation.
+- **Optional visual improvements** and configurable nest pressure.
 
-Version **v0.1.3** restores mission keyboard orders such as **S / Stop**.
-It includes the earlier fix that keeps the selected soldier in place while
-you assign equipment in the briefing. See [what changed](RELEASE_NOTES.md).
+Version **v0.1.4** improves stability during crowded battles and difficult
+movement orders, and restores appropriate Power Armor access for Majors and
+Colonels. It includes the earlier fixes for **S / Stop** and the briefing
+selection that keeps your chosen soldier selected while you assign equipment.
+See [what changed](RELEASE_NOTES.md).
 
 ## Download and play
 
@@ -34,7 +35,7 @@ ZIP includes instructions and notices for sharing with friends.
 
 You need your own installed game and a working **re-stta 0.3.1 rebuild**.
 [Get re-stta 0.3.1](https://github.com/maluramichael/re-stta/releases/tag/v0.3.1).
-The manual update is named `Federation-War-v0.1.3.zip` in the release assets.
+The manual update is named `Federation-War-v0.1.4.zip` in the release assets.
 
 Read the [installation guide](INSTALL.md) for settings, backups, manual updates
 and save compatibility. Expanded campaign saves need this mod or a compatible
