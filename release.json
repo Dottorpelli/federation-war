@@ -1,57 +1,51 @@
 {
-  "accepted_windows_job": 148481222954,
-  "accepted_windows_run": 48353773282,
-  "artwork_files": 90,
+  "accepted_windows_attempt": 2,
+  "accepted_windows_job": 148767951916,
+  "accepted_windows_run": 48431699770,
+  "artwork_files": 120,
   "channel": "stable",
-  "distribution_inputs_sha256": "8742a8c3714a4e78d9c078c15c76801fb0496330e3f1bb757f72dd804af8f927",
+  "distribution_inputs_sha256": "299087b50e0c76b563787a990e533f666c640fd3f011847b67d28be44dfabd11",
   "dlls": {
     "D3D.dll": {
-      "sha256": "6788e543435771110bcfbc1ba55c647b992547fb0f5001d0c7c4844cdbb5116a",
-      "size": 807936
+      "sha256": "20aedebb7a64923ab1010d7ed9d3d8605605295e80fd9fdb62418941ba28e4d7",
+      "size": 827392
     },
     "stta-re.dll": {
-      "sha256": "f6521ae77104d1fb1da19a4c214fbcfdb4a004a7a94433187d7f2a48eb55ea4f",
-      "size": 2596352
+      "sha256": "1cffcbabad7bc1b8ba7303c2b4000432641a5d5094ca75a7a01312942c237932",
+      "size": 2611712
     }
   },
   "interactive_gameplay_tested": false,
-  "manifest_entries": 109,
-  "manifest_sha256": "a28d18f6eb58bd3ed41533c27c73724f2765767ef1b9d8414ad1f1af43858d3c",
+  "manifest_entries": 139,
+  "manifest_sha256": "dc9a3bbef2d41dbb09176cb9d0ff4e9d647912f3f2198a6a4ad938996f763351",
+  "name": "Veteran Honors",
   "package": {
-    "name": "Federation-War-v0.1.6.zip",
-    "sha256": "5ae70a6505d54c43235ac89fdb07195418911b44dd352df1c518022acfc717fc",
-    "size": 6797020
+    "name": "Federation-War-v0.1.7.zip",
+    "sha256": "33654f4da1e894e77580103db91b6aa726507d397d41d63022718c962604be00",
+    "size": 7902800
   },
-  "package_entries": 110,
-  "previous_public_version": "v0.1.5",
+  "package_entries": 140,
+  "previous_public_version": "v0.1.6",
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
   "runtime_changed_since_previous_release": true,
-  "runtime_commit": "5f3b6256ac42742d7a07b189e405d20ddae2c95a",
+  "runtime_commit": "384504793c45826e14791a06531e8275a18766d8",
   "schema": 1,
-  "source_inputs_sha256": "9e93ed959ff7ae985473879f0c916f5d4907a16fe0b2df4bbaab833376a8d972",
+  "source_inputs_sha256": "e177edfc78aac58dc244ebacb6e2ba3b10410a840cb8a0c6858931e1f3da60fe",
   "symbols": {
-    "name": "Federation-War-v0.1.6-symbols.zip",
-    "sha256": "9ffe30459d84deedab54e92fd5f3b531f2b15820a7137e7950d8ed563f9625c8",
-    "size": 8395821
-  },
-  "test_checks": {
-    "career_equipment": 26274,
-    "crowd_neighbour": 413041,
-    "crowd_pathfinding": 8606,
-    "crowd_render": 4888,
-    "crowd_spawn": 122540,
-    "geometry": 15183,
-    "hud_detail": 3164,
-    "hud_icon_density": 1430,
-    "hud_rank_density": 19277,
-    "hud_text": 5630,
-    "hud_text_gdi": 163,
-    "target_transfer": 211,
-    "texture_source": 22810,
-    "ui_density": 357351
+    "name": "Federation-War-v0.1.7-symbols.zip",
+    "sha256": "c93917af0deb9d8b1fe59bdc26b19d0eed715832da90a60af82e2d827a205f95",
+    "size": 8474159
   },
   "test_programs": [
+    "fw_medal_profile_tests",
+    "fw_equipment_extensions_ui_tests",
+    "fw_equipment_extensions_tests",
+    "fw_equipment_extensions_save_tests",
+    "fw_comm_support_tests",
+    "fw_comm_support_native_tests",
+    "fw_harness_upgrade_tests",
+    "fw_harness_upgrade_native_tests",
     "re_tests",
     "fw_career_tests",
     "fw_hud_scale_tests",
@@ -94,27 +88,66 @@
     "fw_ui_density_tests"
   ],
   "updater_validation": {
+    "automated_native_gui_tested": true,
     "binary": {
       "name": "FW-Updater.exe",
-      "sha256": "9a115b85f39f027c5b5b5c1bea1c4b8e7c7c6a1a01439f5f7a408b56aeff2038",
-      "size": 7370240
+      "sha256": "203af92fbbbd594dea0f3d6225179e1dcd380b79d2318a64f3f38abe61546825",
+      "size": 7465472
     },
-    "deterministic_crossbuild": true,
     "go_version": "1.27.5",
     "interactive_gui_tested": false,
     "live_public_channel_tested": false,
     "platform": "Windows x86 GUI",
-    "version": "3.0.1",
-    "windows_test_cases": 17
+    "real_package_install_and_rollback_tested": true,
+    "source_files": 25,
+    "test_names": [
+      "TestWindowsFileDialogAndIconLayouts",
+      "TestNativeVersionBrowserSelectionAndPreview",
+      "TestManualRuntimeDetectionUsesBothDLLsWithoutChangingJournal",
+      "TestCommCampaignDetectionWorksWithoutAccurateUpdaterState",
+      "TestCampaignScanIgnoresCommentsAndBoundsInput",
+      "TestVeteranCampaignDetectionWorksWithMissingOrStaleUpdaterState",
+      "TestVeteranSaveMarkerRecognitionDoesNotTreatCommentsAsSections",
+      "TestNativeLauncherUsesTheInstalledRebuild",
+      "TestLocalPackageImportPreservesProvenanceAndInstallRollback",
+      "TestKnownLocalPackageRequiresExactReviewedBytes",
+      "TestLocalPackageRejectsWrongPayloadAndArchive",
+      "TestActualReviewedLocalPackage",
+      "TestInstallPreservesPersonalFilesAndRollbackRestoresBothDLLs",
+      "TestRollbackConflictAndInterruptedRecovery",
+      "TestNoChangesKeepsPreviousRollbackAndAcceptsMissingPreservedSettings",
+      "TestMutationBoundaryRejectsModifiedPreparedPayload",
+      "TestBackupAndPayloadSymlinksAreRejected",
+      "TestActualStablePackageInstallAndRollback",
+      "TestWindowsSingleUpdaterLock",
+      "TestWindowsDrawItemCallbackMemory",
+      "TestStablePolicyModesAndScope",
+      "TestStablePolicyRealPackage",
+      "TestStableExistingInstallationPrerequisites",
+      "TestStableExistingInstallationRejectsLinkedRequiredPaths",
+      "TestAnonymousStableReleaseEndToEnd",
+      "TestStableReleaseRejectsUnpublishedOrMismatchedMetadata",
+      "TestPublicDownloadHostsAndLimits",
+      "TestPackageRejectsTamperAndManifestAbuse",
+      "TestVersionListPaginationNamesOrderAndExclusions",
+      "TestVersionListFailureNeverReturnsPartialHistory",
+      "TestSelectVersionUsesExactTagAndExistingHashValidation",
+      "TestVersionCatalogAliasesAndCompatibility",
+      "TestVeteranHonorsDowngradeWarningsDescribeActualSaveLoss"
+    ],
+    "version": "3.1.1",
+    "windows_job": 148778755186,
+    "windows_run": 48437120806,
+    "windows_test_cases": 33
   },
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_version": "0.3.1",
   "user_reported_playtest": {
-    "outcome": "Owner accepted this runtime as visually excellent and stable, then explicitly requested public release",
-    "runtime_commit": "5f3b6256ac42742d7a07b189e405d20ddae2c95a",
-    "scope": "1440p visual result and stability in the owner's play session",
+    "outcome": "Owner accepted this Veteran Honors build as satisfactory and explicitly requested public release",
+    "runtime_commit": "384504793c45826e14791a06531e8275a18766d8",
+    "scope": "Owner's play session with the private Veteran Honors candidate",
     "verified_by_assistant": false
   },
-  "version": "v0.1.6",
-  "windows_runtime_test_programs": 40
+  "version": "v0.1.7",
+  "windows_runtime_test_programs": 48
 }

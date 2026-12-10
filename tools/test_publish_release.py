@@ -11,6 +11,7 @@ import copy
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -374,6 +375,8 @@ class ReleaseDirectoryTests(unittest.TestCase):
                            ("FederationWar/new_unreviewed.ini", "replace"),
                            ("FederationWar/ranks/grade00_v7.ppm", "replace"),
                            ("FederationWar/ranks/grade15_v6.ppm", "replace"),
+                           ("FederationWar/medals/20_Unreviewed_hd.png", "replace"),
+                           ("FederationWar/medals/19_FederationParagon_hd.exe", "replace"),
                            ("StarshipTroopers.exe", "replace"),
                            ("sessione/player.sav", "replace")):
             with self.subTest(path=path, mode=mode):
@@ -389,6 +392,40 @@ class ReleaseDirectoryTests(unittest.TestCase):
                 descriptor["manifest_sha256"] = release.digest(manifest_bytes)
                 with self.assertRaisesRegex(release.ReleaseError, "Unreviewed path"):
                     release.verify_runtime(data, descriptor)
+
+    def test_veteran_source_exceptions_remain_narrow(self):
+        self.assertTrue(release.reviewed_source_path("overlay/test_equipment_extensions_native_editor.inc", True))
+        self.assertTrue(release.reviewed_source_path("updater/VERSION-CATALOG.md", False))
+        for path, runtime in (("overlay/original_game.inc", True),
+                              ("overlay/test_equipment_extensions_native_editor.inc", False),
+                              ("updater/assets/unreviewed.png", False),
+                              ("updater/FW-Updater.exe", False),
+                              ("updater/VERSION-CATALOG.md", True)):
+            with self.subTest(path=path, runtime=runtime):
+                self.assertFalse(release.reviewed_source_path(path, runtime))
+
+    def test_matching_symbols_metadata_is_required_after_reseal(self):
+        fixture = self.fixture
+        name = f"Federation-War-{TAG}-symbols.zip"
+        data = archive_bytes({"stta-re.pdb": b"synthetic runtime symbols", "D3D.pdb": b"synthetic renderer symbols"})
+        (fixture.assets / name).write_bytes(data)
+        fixture.rewrite_checksums()
+        with self.assertRaisesRegex(release.ReleaseError, "symbols identity differs"):
+            release.verify_directory(fixture.assets)
+        fixture.audit["symbols"] = {"name": name, "sha256": release.digest(data), "size": len(data)}
+        embedded = json.loads(fixture.source_files["release.json"])
+        embedded["symbols"] = dict(fixture.audit["symbols"])
+        fixture.source_files["release.json"] = encoded(embedded)
+        (fixture.source / "release.json").write_bytes(fixture.source_files["release.json"])
+        fixture.write_source_archive(fixture.source_files)
+        fixture.rewrite_checksums()
+        release.verify_directory(fixture.assets, source_root=fixture.source)
+        embedded["symbols"]["sha256"] = "0" * 64
+        fixture.source_files["release.json"] = encoded(embedded)
+        fixture.write_source_archive(fixture.source_files)
+        fixture.rewrite_checksums()
+        with self.assertRaisesRegex(release.ReleaseError, "Embedded source release identity differs: symbols"):
+            release.verify_directory(fixture.assets)
 
     def test_zip_traversal_and_case_collision(self):
         for path in ("../escape.txt", "C:/escape.txt", "folder\\escape.txt", "CON.txt", "folder/../escape", "safe.txt\0/../escape"):
@@ -430,6 +467,36 @@ class ReleaseDirectoryTests(unittest.TestCase):
         fixture.rewrite_checksums()
         with self.assertRaisesRegex(release.ReleaseError, "different executable"):
             release.verify_directory(fixture.assets)
+
+    @unittest.skipUnless(os.environ.get("FW_PUBLIC_PACKAGE"), "FW_PUBLIC_PACKAGE not supplied")
+    def test_actual_veteran_honors_package_matches_reviewed_source(self):
+        root = Path(__file__).resolve().parents[1]
+        descriptor = release.strict_json((root / "fw-stable.json").read_bytes(), "candidate descriptor")
+        metadata = release.strict_json((root / "release.json").read_bytes(), "candidate metadata")
+        data = Path(os.environ["FW_PUBLIC_PACKAGE"]).read_bytes()
+        manifest, files = release.verify_runtime(data, descriptor)
+        self.assertEqual(len(manifest["files"]), 139)
+        self.assertEqual(len(files), 140)
+        self.assertEqual(metadata["manifest_entries"], len(manifest["files"]))
+        self.assertEqual(metadata["package_entries"], len(files))
+        self.assertEqual(manifest["commit"], metadata["runtime_commit"])
+        self.assertEqual({entry["path"] for entry in manifest["files"] if entry["mode"] == "preserve"},
+                         {f"FederationWar/{name}.ini" for name in ("medals", "ui", "enemies", "visuals")})
+        masters = sorted((root / "overlay/artwork/hd").glob("*_hd.png"))
+        self.assertEqual(len(masters), 20)
+        expected_medals = set()
+        for master in masters:
+            name = "FederationWar/medals/" + master.name
+            self.assertEqual(files[name], master.read_bytes(), master.name)
+            expected_medals.update((name, name.removesuffix(".png") + ".ppm",
+                                   name.removesuffix(".png") + "_l.ppm"))
+        self.assertEqual({name for name in files if name.startswith("FederationWar/medals/")}, expected_medals)
+        ranks = {name for name in files if name.startswith("FederationWar/ranks/")}
+        self.assertEqual(len(ranks), 60)
+        self.assertTrue(all("_v6" in name for name in ranks))
+        self.assertEqual(metadata["artwork_files"], len(ranks) + len(expected_medals))
+        for name in ("stta-re.dll", "D3D.dll"):
+            self.assertEqual(metadata["dlls"][name], {"sha256": release.digest(files[name]), "size": len(files[name])})
 
 
 class ReleaseRemoteTests(unittest.TestCase):

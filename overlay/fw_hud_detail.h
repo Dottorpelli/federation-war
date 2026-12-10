@@ -1,5 +1,7 @@
 #pragma once
 #include "fw_hud_detail_rules.h"
+#include "fw_bitmap_font_precision.h"
+#include "fw_briefing_emblem.h"
 #include "fw_hud_scale_rules.h"
 #include "fw_visual_texture.h"
 #include <fstream>
@@ -15,10 +17,11 @@ struct Record {
     std::vector<Cell> cells;
 };
 struct State {
-    bool configured=false,enabled=true,catalog_ready=false,adaptive=true,reconstruct=true;
+    bool configured=false,enabled=true,catalog_ready=false,adaptive=true,reconstruct=true,briefing_precision=true;
     int requested_scale=0,factor=2;
     std::uint64_t limit=128ull*1024ull*1024ull,used=0;
     std::uint32_t uploaded=0,fallback=0,sampler_failures=0,local_sources=0,density_upgrades=0,budget_fallbacks=0;
+    std::uint32_t font_precision=0,icon_precision=0;
     std::string root;
     Catalog catalog;
     std::array<Record,512> records{};
@@ -26,11 +29,12 @@ struct State {
 inline State& state() { static State s; return s; }
 inline void log(const char* event) noexcept {
     const auto& s=state();
-    char text[384];
-    const int count=std::snprintf(text,sizeof(text),"%s: uploaded=%u fallback=%u sampler_failures=%u local_sources=%u density_upgrades=%u budget_fallbacks=%u bytes=%llu limit=%llu\r\n",
+    char text[512];
+    const int count=std::snprintf(text,sizeof(text),"%s: uploaded=%u fallback=%u sampler_failures=%u local_sources=%u density_upgrades=%u budget_fallbacks=%u font_precision=%u icon_precision=%u bytes=%llu limit=%llu\r\n",
         event,static_cast<unsigned>(s.uploaded),static_cast<unsigned>(s.fallback),static_cast<unsigned>(s.sampler_failures),
         static_cast<unsigned>(s.local_sources),static_cast<unsigned>(s.density_upgrades),
-        static_cast<unsigned>(s.budget_fallbacks),static_cast<unsigned long long>(s.used),static_cast<unsigned long long>(s.limit));
+        static_cast<unsigned>(s.budget_fallbacks),static_cast<unsigned>(s.font_precision),static_cast<unsigned>(s.icon_precision),
+        static_cast<unsigned long long>(s.used),static_cast<unsigned long long>(s.limit));
     if(count<=0||count>=static_cast<int>(sizeof(text))) return;
     HANDLE f=CreateFileA("FederationWar\\hud-detail.log",FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,
                         nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
@@ -52,6 +56,7 @@ inline bool configured() {
         s.enabled=GetPrivateProfileIntA("HUD","Detail",1,path)!=0;
         s.adaptive=GetPrivateProfileIntA("HUD","DetailAutoScale",1,path)!=0;
         s.reconstruct=GetPrivateProfileIntA("HUD","DetailQuality",1,path)!=0;
+        s.briefing_precision=GetPrivateProfileIntA("HUD","BriefingPrecision",1,path)!=0;
         const auto factor=GetPrivateProfileIntA("HUD","DetailScale",2,path);
         s.factor=factor==4?4:factor==2?2:1;
         s.limit=static_cast<std::uint64_t>(detail_budget_mib(
@@ -172,6 +177,21 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
     const auto available=state().used<=state().limit?state().limit-state().used:0;
     pixels::Image original,result;
     bool crisp=false;
+    bool font_refined=false,icon_refined=false;
+    const auto reconstruct_source=[&](int factor) {
+        if(!upscale(original,record.cells,factor,crisp,result,state().reconstruct)) return false;
+        font_refined=false;icon_refined=false;
+        if(record.local_source&&state().reconstruct&&state().briefing_precision) {
+            // Both optional passes publish only a completed working copy.
+            // Missing/modified sources and allocation failures retain the
+            // already working reconstruction without changing native assets.
+            try { font_refined=bitmap_font_precision::apply(name,original,record.cells,factor,result); }
+            catch(...) {}
+            try { icon_refined=briefing_precision::apply(name,original,record.cells,factor,result); }
+            catch(...) {}
+        }
+        return true;
+    };
     if(record.generated_font||record.authored_rank) {
         if(record.authored_rank&&(w!=512u||h!=512u)) return false;
         const auto bytes=surface_bytes(record.width,record.height,1);
@@ -210,7 +230,7 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
             original.pixels.resize(pixels::byte_size(w,h,original.format));
             if(!native::transfer(record.source,original,false)) return false;
         }
-        if(!upscale(original,record.cells,record.factor,crisp,result,state().reconstruct)) return false;
+        if(!reconstruct_source(record.factor)) return false;
     }
     record.bytes=result.pixels.size();
     if(record.bytes>available) { budget_fallback();return false; }
@@ -218,11 +238,13 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
         // A driver can reject a larger optional surface despite the byte
         // budget. Keep a smaller faithful copy when that allocation works.
         if(record.generated_font||record.authored_rank||record.factor!=4||
-           !upscale(original,record.cells,2,crisp,result,state().reconstruct)||!make_surface(owner,result,record.enhanced)) return false;
+           !reconstruct_source(2)||!make_surface(owner,result,record.enhanced)) return false;
         record.factor=2;record.bytes=result.pixels.size();
     }
     state().used+=record.bytes; ++state().uploaded;
     if(record.local_source) ++state().local_sources;
+    if(font_refined) ++state().font_precision;
+    if(icon_refined) ++state().icon_precision;
     if(state().uploaded==1||state().uploaded%16u==0) log("Prepared independent HUD surface");
     (void)entry;
     return true;

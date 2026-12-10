@@ -1,4 +1,4 @@
-// Federation War Public Stable Updater.
+// Federation War version-selecting updater.
 // Adapted from the owner's native FW-Updater-v2; the installer/journal format
 // remains compatible while private Actions and credential access are removed.
 package main
@@ -388,6 +388,9 @@ func restore(root, id string, force bool) error {
 	return os.Remove(filepath.Join(root, app, "pending"))
 }
 func install(root string, ps []Payload, run Run, art Artifact, st State) error {
+	if source := runSource(run); source != "public-stable" && source != "local-verified" && source != "local-package" {
+		return errors.New("Unknown update source")
+	}
 	if e := existingInstallation(root); e != nil {
 		return e
 	}
@@ -415,7 +418,7 @@ func install(root string, ps []Payload, run Run, art Artifact, st State) error {
 	if !validID(id) {
 		return errors.New("Invalid update identifier")
 	}
-	j := Journal{Version: 1, ID: id, Commit: run.HeadSHA, Artifact: art.ID, PreviousArtifact: st.Artifact, PreviousCommit: st.Commit, PreviousLast: st.Last, PreviousSource: st.Source, PreviousRelease: st.Release, PreviousPackageSHA: st.PackageSHA, Source: "public-stable", Release: run.Tag, PackageSHA: strings.TrimPrefix(art.Digest, "sha256:"), State: "prepared"}
+	j := Journal{Version: 1, ID: id, Commit: run.HeadSHA, Artifact: art.ID, PreviousArtifact: st.Artifact, PreviousCommit: st.Commit, PreviousLast: st.Last, PreviousSource: st.Source, PreviousRelease: st.Release, PreviousPackageSHA: st.PackageSHA, Source: runSource(run), Release: run.Tag, PackageSHA: strings.TrimPrefix(art.Digest, "sha256:"), State: "prepared"}
 	var changes []Payload
 	for _, f := range ps {
 		p, e := guard(root, f.Path)

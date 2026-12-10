@@ -27,8 +27,11 @@ inline constexpr std::array<Grade,15> grade_defaults{{
 }};
 inline constexpr std::array<int,9> first_grade{0,2,3,5,10,11,12,13,14};
 inline constexpr std::array<int,9> first_level{0,6,9,14,19,26,32,38,44};
-struct Medal { const char* key; const char* title; const char* abbr; int wins,kills,sorties,personal,planet; Stats bonus; };
-inline constexpr std::array<Medal,10> medal_defaults{{
+// Appending XP preserves existing aggregate declarations and the first ten IDs.
+struct Medal { const char* key; const char* title; const char* abbr; int wins,kills,sorties,personal,planet; Stats bonus; int xp=0; };
+inline constexpr std::size_t legacy_medal_count=10, medal_count=20;
+static_assert(medal_count==20,"V2 save word allocates exactly twenty medal bits");
+inline constexpr std::array<Medal,medal_count> medal_defaults{{
     {"SealOfReturn","Seal of Return","SoR",1,0,0,0,0,{0,0,0,5,0,0,0}},
     {"FlintNeedle","Flint Needle","FN",0,25,0,0,0,{0,5,0,0,0,0,0}},
     {"WatchOrbit","Watch Orbit","WO",0,0,5,0,0,{0,0,10,0,0,0,0}},
@@ -38,7 +41,17 @@ inline constexpr std::array<Medal,10> medal_defaults{{
     {"KlendathuService","Klendathu Service","KS",0,0,0,0,3,{0,0,0,10,0,0,0}},
     {"AssaultQualified","Assault Qualified","AQ",0,0,0,8,0,{0,15,0,0,0,0,0}},
     {"FieldEndurance","Field Endurance","FE",0,0,0,0,0,{0,0,0,10,0,0,0}},
-    {"SectionLeader","Section Leader","SL",0,0,0,0,0,{0,0,15,0,0,0,0}}
+    {"SectionLeader","Section Leader","SL",0,0,0,0,0,{0,0,15,0,0,0,0}},
+    {"ArachnidReaper","Arachnid Reaper","AR",0,501,0,0,0,{0,10,0,15,0,0,0}},
+    {"ExterminationCross","Extermination Cross","EC",0,1000,0,0,0,{0,15,0,0,0,0,20}},
+    {"VeteranStar","Veteran Star","VS",0,0,0,0,0,{0,0,0,20,5,0,0},20000},
+    {"MasterOfArms","Master of Arms","MA",0,0,0,0,0,{0,0,15,0,0,0,15},30000},
+    {"LivingLegend","Living Legend","LL",0,0,0,0,0,{0,0,0,35,0,20,0},45000},
+    {"IronVanguard","Iron Vanguard","IV",10,0,0,0,0,{0,0,0,20,0,0,15}},
+    {"CampaignLaureate","Campaign Laureate","CL",15,0,0,0,0,{0,0,15,0,5,0,0}},
+    {"Stormbreaker","Stormbreaker","SB",0,0,0,50,0,{0,0,0,15,10,0,0}},
+    {"SteelGuardian","Steel Guardian","SG",20,0,0,0,0,{0,0,0,25,0,0,25}},
+    {"FederationParagon","Federation Paragon","FP",15,1500,0,0,0,{0,0,0,25,5,0,15},30000}
 }};
 // Indexed by the eight native award words, not by locale-dependent names.
 // Award 5 and 6 also grant flat armour points so unarmoured soldiers benefit.
@@ -59,7 +72,7 @@ struct Rules {
     std::array<int,15> rank_armour{};
     std::array<int,15> fire_range{};
     std::array<int,9> limits{64,8,4,4,1,1,1,1,1};
-    std::array<Medal,10> medals=medal_defaults;
+    std::array<Medal,medal_count> medals=medal_defaults;
     std::array<Stats,8> vanilla_bonus=vanilla_defaults;
     std::array<int,8> vanilla_armour=vanilla_armour_defaults;
     int mission_xp=1000;
@@ -78,8 +91,12 @@ struct Rules {
         for(int n:vanilla_armour) if(n<0 || n>100) return false;
         for(const auto& m:medals) {
             if(m.wins<0 || m.wins>100000 || m.kills<0 || m.kills>10000000 || m.sorties<0 || m.sorties>100000 ||
-               m.personal<0 || m.personal>100000 || m.planet<0 || m.planet>7) return false;
+               m.personal<0 || m.personal>100000 || m.planet<0 || m.planet>7 || m.xp<0 || m.xp>10000000) return false;
             for(int n:m.bonus) if(n<0 || n>100) return false;
+        }
+        for(std::size_t i=legacy_medal_count;i<medals.size();++i) {
+            const auto& m=medals[i];
+            if(!(m.wins||m.kills||m.sorties||m.personal||m.planet||m.xp)) return false;
         }
         // Zero cannot silently turn a normal decoration into a free award.
         return medals[0].wins>0 && medals[1].kills>0 && medals[2].sorties>0 &&
@@ -150,14 +167,54 @@ inline bool klendathu(std::string_view level) {
     return eq(level,"C1M2")||eq(level,"C1M3")||eq(level,"C3M4")||eq(level,"C3M5")||eq(level,"C3M6")||eq(level,"C3M7");
 }
 // The legacy record has eight original award words. Keep them untouched.
-// The optional extension uses a tagged word in the documented zero-initialized
-// tail +0xb8, cloned by the original full 0xbc-byte soldier copy.
-inline constexpr uint32_t magic=0x46570000u, mask_bits=0x3ffu;
-inline bool valid_word(uint32_t w) { return (w&0xffff0000u)==magic && (w&0xe000u)==0; }
-inline unsigned awards(uint32_t w) { return valid_word(w)?w&mask_bits:0u; }
-inline unsigned planet_wins(uint32_t w) { return valid_word(w)?(w>>10)&7u:0u; }
-inline uint32_t pack(unsigned a,unsigned p) { return magic|(a&mask_bits)|((p&7u)<<10); }
-struct Sortie { std::string_view level; int kills_total,missions_total,personal; bool complete_section; };
+// The optional extension stays entirely within the existing DWORD at +0xb8.
+// V1: 16-bit FW tag, three reserved zero bits, 3 theatre bits, 10 medals.
+// V2: distinct 9-bit tag, 3 theatre bits, 20 medals. Never reinterpret V1 theatre
+// bits as new medals. Both formats are decoded; all new settlements emit V2.
+inline constexpr uint32_t legacy_magic=0x46570000u, legacy_mask_bits=0x3ffu;
+inline constexpr uint32_t magic=0x46800000u, tag_mask=0xff800000u, mask_bits=0xfffffu;
+inline bool legacy_valid_word(uint32_t w) { return (w&0xffff0000u)==legacy_magic && (w&0xe000u)==0; }
+inline bool current_valid_word(uint32_t w) { return (w&tag_mask)==magic; }
+inline bool valid_word(uint32_t w) { return legacy_valid_word(w)||current_valid_word(w); }
+inline unsigned awards(uint32_t w) {
+    if(legacy_valid_word(w)) return w&legacy_mask_bits;
+    return current_valid_word(w)?w&mask_bits:0u;
+}
+inline unsigned planet_wins(uint32_t w) {
+    if(legacy_valid_word(w)) return (w>>10)&7u;
+    return current_valid_word(w)?(w>>20)&7u:0u;
+}
+inline uint32_t pack(unsigned a,unsigned p) { return magic|(a&mask_bits)|((p&7u)<<20); }
+inline uint32_t canonical_word(uint32_t w) { return valid_word(w)?pack(awards(w),planet_wins(w)):w; }
+inline uint32_t legacy_word(uint32_t w) {
+    return valid_word(w)?legacy_magic|(awards(w)&legacy_mask_bits)|(planet_wins(w)<<10):w;
+}
+// Strict, bounded save metadata parsing shared by runtime and native-free tests.
+// The section determines the expected format; malformed V2 cannot masquerade
+// as a V1 record. Conversion happens before data reaches the soldier record.
+inline bool decode_metadata_word(std::string_view encoded,unsigned version,uint32_t& out) {
+    if(encoded.size()!=8 || (version!=1&&version!=2)) return false;
+    uint32_t w=0;
+    for(char c:encoded) {
+        unsigned value;
+        if(c>='0'&&c<='9') value=static_cast<unsigned>(c-'0');
+        else if(c>='A'&&c<='F') value=static_cast<unsigned>(c-'A')+10u;
+        else if(c>='a'&&c<='f') value=static_cast<unsigned>(c-'a')+10u;
+        else return false;
+        w=(w<<4)|value;
+    }
+    if(version==1 ? !legacy_valid_word(w) : !current_valid_word(w)) return false;
+    out=canonical_word(w);
+    return true;
+}
+inline bool restore_metadata_word(uint32_t current,std::string_view encoded,unsigned version,uint32_t& out) {
+    uint32_t saved=0;
+    if(!decode_metadata_word(encoded,version,saved)) return false;
+    if(current!=0 && (!valid_word(current)||canonical_word(current)!=saved)) return false;
+    out=saved;
+    return true;
+}
+struct Sortie { std::string_view level; int kills_total,missions_total,personal; bool complete_section; int xp_total=0; };
 inline uint32_t settle(const Rules& r,uint32_t old,const Sortie& s) {
     if(!r.enabled || !campaign(s.level) || (old!=0&&!valid_word(old))) return old;
     unsigned a=awards(old),p=planet_wins(old);
@@ -175,6 +232,17 @@ inline uint32_t settle(const Rules& r,uint32_t old,const Sortie& s) {
     if(s.personal>=m[7].personal) a|=128u;
     // Field Endurance (bit 8) deliberately not awarded: no verified ending HP.
     if(s.complete_section) a|=512u;
+    // Lifetime counters and XP are supplied AFTER native victory settlement.
+    // New medals use conjunction for combined goals and their bit is permanent:
+    // repeated qualifying victories cannot grant the same bonus more than once.
+    for(std::size_t i=legacy_medal_count;i<m.size();++i) {
+        const auto& goal=m[i];
+        if((goal.wins||goal.kills||goal.sorties||goal.personal||goal.planet||goal.xp) &&
+           s.missions_total>=goal.wins && s.kills_total>=goal.kills &&
+           s.missions_total>=goal.sorties && s.personal>=goal.personal &&
+           p>=static_cast<unsigned>(goal.planet) && s.xp_total>=goal.xp)
+            a|=1u<<static_cast<unsigned>(i);
+    }
     return pack(a,p);
 }
 inline Stats bonus(const Rules& r,int family,int xp,uint32_t w,unsigned native=0) {

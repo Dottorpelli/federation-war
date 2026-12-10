@@ -1,8 +1,10 @@
 #include "fw_career_rules.h"
 #include "fw_rank_layout.h"
+#include "test_medal_progression.h"
 #include <cstdio>
 using namespace fw031;
 int main() {
+    if(!test_extended_medals()) return 36;
     Rules r;
     r.enabled=true;
     if(!r.valid()) return 1;

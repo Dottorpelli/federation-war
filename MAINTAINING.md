@@ -25,11 +25,13 @@ prepared public source snapshot before publication.
    `GO-PATENTS.txt` in the source and updater distribution materials. Retain
    component attribution and the separate artwork scope in `ARTWORK.md`.
 
-The current updater has an explicit policy for the 109 installed paths and
+The current Veteran Honors package has an explicit policy for its 139 installed paths and
 their preserve/replace modes. A new path or changed mode requires a reviewed
 policy change and a compatible updater. Merely adding a file to the runtime
 manifest does not make an older updater accept it. Run the real candidate ZIP
-through the updater tests with `FW_PUBLIC_PACKAGE` set to its absolute path.
+through the publisher and updater tests with `FW_PUBLIC_PACKAGE` set to its
+absolute path. Set `FW_LOCAL_PACKAGE` to the same file to test local package
+recognition and installation; neither test input may silently be skipped.
 
 Each public runtime ZIP preserves the bytes of its corresponding tested build
 artifact. Its source ZIP contains the filtered cumulative overlay, public
@@ -40,7 +42,26 @@ and cumulative crowd-stability changes. Its rank files use v6 names, so the
 separate updater 3.0.1 adds those exact paths while retaining v5 compatibility
 and the existing preservation policy. v0.1.6 retains that exact updater
 executable and payload policy while publishing the accepted 5f3b625 runtime
-and its 139 cumulative source inputs.
+and its 139 cumulative source inputs. v0.1.7 publishes the accepted `3845047`
+Veteran Honors runtime, with 175 cumulative source inputs and 48 native test
+programs. Its twenty medal masters generate sixty medal files; the sixty v6
+rank files remain included. Updater 3.1.1 accepts the added medal paths and
+retains v5/v6 rank compatibility, version selection, installation backups and
+configuration preservation.
+
+The public runtime ZIP must be copied byte for byte from the accepted private
+build's inner game ZIP. Rename the ZIP for the public tag without unpacking and
+recompressing it. Use the symbols archive from that same successful run attempt
+and verify both DLL/PDB identities before preparing metadata. Public source
+validation rebuilds the code for verification; it must not replace the accepted
+runtime files with those newly compiled DLLs.
+
+The runtime source allowlist deliberately includes only the named
+`overlay/test_equipment_extensions_native_editor.inc` fixture in addition to
+the existing source types. The updater's version catalog is explicitly included
+as `updater/VERSION-CATALOG.md`; its Federation emblem is authored vector code,
+so no extracted game logo or image file is required. Keep these exceptions
+narrow when exporting the filtered public snapshot.
 
 ## Seal, stage and promote
 
@@ -72,13 +93,24 @@ Review the draft and run the manual **Publish a reviewed stable release**
 workflow with its `vX.Y.Z` tag. The workflow checks out that tag, verifies the
 draft assets and corresponding source, rebuilds both DLLs and runs all native
 tests, validates the candidate through the updater, and reproduces the separate
-updater executable. Only after these checks pass does it publish the draft as
-the latest stable release.
+updater executable. It binds the native program list and source inventory to
+the reviewed metadata, requires the real-package and native Windows updater
+tests to pass, and retains the build logs and `public-validation-gates.json`.
+Only after these checks pass does it publish the draft as the latest stable
+release. A preparatory Windows validation against an explicit public source
+commit may run before the immutable tag is created; this permits a candidate
+to be corrected before any version identity is fixed.
 
 The workflow is manual. Ordinary pushes, pull requests and experimental builds
 do not promote themselves to stable. The final publication step requires
 repository write authorization. Never put tokens or credentials in source,
 release metadata, logs or packages.
+
+After publication, verify anonymous discovery through both `/releases/latest`
+and `/releases/tags/v0.1.7`, then verify the public updater can list and select
+the release and download its expected package. Check the returned tag, runtime
+commit and asset hashes. A successful build or an accessible release page alone
+does not prove that the updater's release feed has been refreshed.
 
 ## Public release wording
 

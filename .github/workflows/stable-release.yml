@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Prepared draft release tag, for example v0.1.0'
+        description: 'Prepared draft release tag, for example v0.1.7'
         required: true
         type: string
 
@@ -48,17 +48,20 @@ jobs:
           $descriptor = Get-Content candidate/fw-stable.json -Raw | ConvertFrom-Json
           $package = (Resolve-Path (Join-Path candidate $descriptor.package.name)).Path
           "FW_PUBLIC_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "FW_LOCAL_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $preview = Join-Path $env:GITHUB_WORKSPACE 'updater-preview'
+          "FW_UI_ARTIFACTS=$preview" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Test release preparation and publication constraints
         shell: pwsh
         run: |
-          python -m unittest discover -s tools -p 'test_publish_release.py' -v
+          python -m unittest discover -s tools -p 'test_publish_release.py' -v 2>&1 | Tee-Object -FilePath publisher-windows-tests.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Compile the matching source and run all native regressions
         shell: pwsh
         run: |
           python -m pip install Pillow==11.3.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tools/build_runtime.py --work build-release-validation
+          python tools/build_runtime.py --work build-release-validation 2>&1 | Tee-Object -FilePath native-windows-tests.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Validate the candidate through the shipped updater policy
         working-directory: updater
@@ -76,6 +79,52 @@ jobs:
           $linkFlags = '-H=windowsgui -s -w -X main.publicRepository=' + $env:GITHUB_REPOSITORY
           go build -trimpath -buildvcs=false -ldflags $linkFlags -o ../review-updater/FW-Updater.exe .
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Bind the native and updater evidence to the reviewed candidate
+        shell: pwsh
+        run: |
+          $gate = @'
+          import hashlib
+          import json
+          from pathlib import Path
+          import re
+
+          def read_json(path):
+              return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+          def require(value, message):
+              if not value:
+                  raise SystemExit(message)
+
+          def sha(path):
+              return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+          source = read_json("source-inputs.json")
+          metadata = read_json("release.json")
+          audit = read_json("candidate/release-audit.json")
+          built = read_json("build-release-validation/build-validation.json")
+          programs = metadata["test_programs"]
+          require(built["windows_build_completed"] is True, "Native Windows compilation did not finish")
+          require(built["runtime_commit"] == metadata["runtime_commit"] == source["runtime_commit"], "Runtime source identities differ")
+          require(built["upstream_commit"] == metadata["upstream_commit"] == source["upstream_commit"], "Upstream source identities differ")
+          require(built["source_inputs_sha256"] == metadata["source_inputs_sha256"] == sha("source-inputs.json"), "Runtime inputs differ from tested sources")
+          require(len(source["files"]) == audit["source_files"], "Runtime source inventory count differs")
+          require(len(programs) == len(set(programs)) == metadata["windows_runtime_test_programs"] and built["passed_test_programs"] == programs, "Native regression inventory is incomplete")
+          native = Path("native-windows-tests.log").read_text(encoding="utf-8-sig")
+          require(re.search(r"(?im)\b(?:warning|error) (?:C|LNK)\d+|fatal error|##\[error\]", native) is None, "Native compiler warnings or errors were reported")
+          publisher = Path("publisher-windows-tests.log").read_text(encoding="utf-8-sig")
+          require(re.search(r"(?m)^test_actual_veteran_honors_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
+          updater = Path("updater-windows-tests.log").read_text(encoding="utf-8-sig")
+          passed = re.findall(r"(?m)^--- PASS: (\w+) \(", updater)
+          required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock"}
+          require(required <= set(passed), "Actual package, rollback or native updater tests were skipped")
+          exe = Path("review-updater/FW-Updater.exe")
+          require(metadata["updater_validation"]["binary"] == {"name": "FW-Updater.exe", "sha256": sha(exe), "size": exe.stat().st_size}, "Reproduced updater differs from reviewed metadata")
+          report = {"version": metadata["version"], "runtime_commit": metadata["runtime_commit"], "source_inputs_sha256": sha("source-inputs.json"), "runtime_inputs": len(source["files"]), "native_programs": len(programs), "passed_test_programs": programs, "updater_version": metadata["updater_validation"]["version"], "updater_test_names": passed, "all_prepublication_gates_passed": True, "interactive_gameplay_tested": False}
+          Path("public-validation-gates.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(f"Public gates passed: {len(programs)} native programs, {len(source['files'])} runtime inputs and {len(passed)} Windows updater tests")
+          '@
+          $gate | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Publish the verified draft as the latest stable release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,5 +139,11 @@ jobs:
           name: stable-release-validation-${{ inputs.version }}
           path: |
             build-release-validation/build-validation.json
+            native-windows-tests.log
+            publisher-windows-tests.log
             updater-windows-tests.log
+            public-validation-gates.json
+            review-updater/FW-Updater.exe
+            updater-preview/*
+            candidate/*
           if-no-files-found: warn

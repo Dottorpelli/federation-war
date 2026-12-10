@@ -13,7 +13,8 @@ inline constexpr int legacy_device_count = 2;
 inline constexpr int extra_device_count = device_count - legacy_device_count;
 inline constexpr int legacy_allocation_size = 0xbc;
 inline constexpr int consumed_offset = 0xc4;
-inline constexpr int allocation_size = 0xc8;
+inline constexpr int comm_offset = 0xc8;
+inline constexpr int allocation_size = 0xcc;
 inline constexpr int empty_device = -1;
 inline constexpr int catalog_count = 214;
 inline constexpr int catalog_stride = 0x9c;
@@ -27,7 +28,8 @@ static_assert(sizeof(std::uint32_t) == 4 && sizeof(std::int32_t) == 4);
 static_assert(loadout_count == 6 && device_count == 4);
 static_assert(device_offsets[2] == legacy_allocation_size);
 static_assert(device_offsets[3] + 4 == consumed_offset);
-static_assert(consumed_offset + 4 == allocation_size);
+static_assert(consumed_offset + 4 == comm_offset);
+static_assert(comm_offset + 4 == allocation_size);
 
 constexpr bool valid_device_index(int index) noexcept {
     return index >= 0 && index < device_count;
@@ -58,6 +60,17 @@ inline bool write_word(void* soldier, int offset, std::uint32_t value) noexcept 
     std::memcpy(static_cast<std::uint8_t*>(soldier) + offset, &value, 4);
     return true;
 }
+// COMM is a mod-owned device. Its native type word is always -1; this separate
+// word reserves one of the four device positions without indexing catalogue214.
+// 0 means absent, 1..4 identify the reserved device position.
+inline int comm_slot(const void* soldier) noexcept {
+    const std::uint32_t value = read_word(soldier, comm_offset);
+    return value >= 1u && value <= static_cast<std::uint32_t>(device_count)
+        ? static_cast<int>(value) - 1 : -1;
+}
+inline bool comm_reserved(const void* soldier, int index) noexcept {
+    return soldier && valid_device_index(index) && comm_slot(soldier) == index;
+}
 inline int read_loadout(const void* soldier, int index) noexcept {
     if (!soldier || !valid_loadout_index(index)) return empty_device;
     std::int32_t value = empty_device;
@@ -66,6 +79,10 @@ inline int read_loadout(const void* soldier, int index) noexcept {
 }
 inline bool write_loadout(void* soldier, int index, int value) noexcept {
     if (!soldier || !valid_loadout_index(index) || !valid_type_id(value)) return false;
+    // Both replacement with a native item and an explicit unequip release the
+    // virtual device. set_comm writes the empty native word before reserving it.
+    if (index >= weapon_count && comm_reserved(soldier, index - weapon_count))
+        write_word(soldier, comm_offset, 0);
     const auto word = static_cast<std::int32_t>(value);
     std::memcpy(static_cast<std::uint8_t*>(soldier) + loadout_offset(index), &word, 4);
     return true;
@@ -78,14 +95,16 @@ inline bool write_device(void* soldier, int index, int value) noexcept {
 }
 inline int first_free_device(const void* soldier) noexcept {
     if (!soldier) return -1;
+    if (read_word(soldier, comm_offset) > static_cast<std::uint32_t>(device_count)) return -1;
     for (int i = 0; i < device_count; ++i)
-        if (read_device(soldier, i) == empty_device) return i;
+        if (!comm_reserved(soldier, i) && read_device(soldier, i) == empty_device) return i;
     return -1;
 }
 inline int find_loadout(const void* soldier, int value) noexcept {
     if (!soldier) return -1;
     for (int i = 0; i < loadout_count; ++i)
-        if (read_loadout(soldier, i) == value) return i;
+        if (!(value == empty_device && i >= weapon_count && comm_reserved(soldier, i - weapon_count)) &&
+            read_loadout(soldier, i) == value) return i;
     return -1;
 }
 
@@ -117,12 +136,14 @@ inline void clear_device_usage(void* soldier) noexcept {
 }
 inline void initialize_extra(void* soldier) noexcept {
     if (!soldier) return;
+    write_word(soldier, comm_offset, 0);
     for (int i = legacy_device_count; i < device_count; ++i)
         write_device(soldier, i, empty_device);
     write_word(soldier, consumed_offset, 0);
 }
 inline void clear_loadout(void* soldier) noexcept {
     if (!soldier) return;
+    write_word(soldier, comm_offset, 0);
     for (int i = 0; i < loadout_count; ++i) write_loadout(soldier, i, empty_device);
     clear_device_usage(soldier);
 }

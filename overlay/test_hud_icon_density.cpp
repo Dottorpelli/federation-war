@@ -225,6 +225,63 @@ struct Fixture {
 };
 void run() {
     {
+        // Exercise the new pass through the actual native surface preparation,
+        // including its switch, cached reuse and driver 4x-to-2x fallback.
+        // Use a standalone native-catalog item: binoc1 is instead registered
+        // by the installed B2D documents, which this synthetic fixture lacks.
+        constexpr const char* path="common/textures/binoc3.ppm";
+        Fixture fixture(32,32,path);
+        std::string source="P7\n32 32\n255\n";
+        for(unsigned y=0;y<32;++y) for(unsigned x=0;x<32;++x) {
+            source.push_back(static_cast<char>((x*7u+y*3u)%256u));
+            source.push_back(static_cast<char>((x*x+y*11u)%256u));
+            source.push_back(static_cast<char>(x>y?185:43));
+            source.push_back(static_cast<char>(64u+(x*3u+y*2u)%192u));
+        }
+        fixture.write(path,source);
+        auto& state=hd::state();state.catalog.add_native_ui();state.briefing_precision=false;
+        CHECK(state.catalog.find(path)!=nullptr);
+        auto* plain=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(plain&&plain->factor==4&&plain->local_source);
+        const auto plain_pixels=reinterpret_cast<Surface*>(plain->enhanced)->bytes;
+        CHECK(state.icon_precision==0u&&state.font_precision==0u);
+        hd::before_release(reinterpret_cast<px::Surface>(fixture.original));
+        state.briefing_precision=true;
+        auto* refined=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(refined&&refined->factor==4&&refined->local_source);
+        const auto refined_pixels=reinterpret_cast<Surface*>(refined->enhanced)->bytes;
+        CHECK(refined_pixels!=plain_pixels&&refined_pixels.size()==plain_pixels.size());
+        for(std::size_t offset=3;offset<plain_pixels.size();offset+=4u)
+            CHECK(refined_pixels[offset]==plain_pixels[offset]);
+        CHECK(state.icon_precision==1u&&state.font_precision==0u);
+        CHECK(state.used==128u*128u*4u);
+        const auto surfaces=fixture.driver.surfaces.size();
+        CHECK(hd::ready(fixture.owner.data(),fixture.entry.data(),4)==refined);
+        CHECK(state.icon_precision==1u&&fixture.driver.surfaces.size()==surfaces);
+        hd::before_release(reinterpret_cast<px::Surface>(fixture.original));
+        fixture.driver.max_width=64u;
+        auto* smaller=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(smaller&&smaller->factor==2&&smaller->local_source);
+        CHECK(state.icon_precision==2u&&state.used==64u*64u*4u);
+        px::Image decoded,plain_two;
+        CHECK(hd::source_ppm(source,32,32,decoded));
+        CHECK(hd::upscale(decoded,{{0,0,32,32}},2,false,plain_two,true));
+        CHECK(reinterpret_cast<Surface*>(smaller->enhanced)->bytes!=plain_two.pixels);
+        CHECK(px::field<void*>(fixture.entry.data(),8)==fixture.original);
+        CHECK(fixture.original->bytes==std::vector<std::uint8_t>(32u*32u*2u));
+        hd::before_release(reinterpret_cast<px::Surface>(fixture.original));
+        fixture.driver.max_width=2048u;state.reconstruct=false;
+        auto* legacy=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(legacy&&legacy->factor==4&&state.icon_precision==2u);
+        px::Image legacy_expected;
+        CHECK(hd::upscale(decoded,{{0,0,32,32}},4,false,legacy_expected,false));
+        CHECK(reinterpret_cast<Surface*>(legacy->enhanced)->bytes==legacy_expected.pixels);
+        hd::before_release(reinterpret_cast<px::Surface>(fixture.original));
+        state.reconstruct=true;fixture.write(path,"missing original pixels");
+        auto* cached_native=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(cached_native&&!cached_native->local_source&&state.icon_precision==2u);
+    }
+    {
         Fixture fixture;
         std::string source="P6\n8 8\n255\n";
         for(unsigned y=0;y<8;++y) for(unsigned x=0;x<8;++x) {

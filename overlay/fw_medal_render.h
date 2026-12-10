@@ -16,13 +16,16 @@ struct MedalPicture {
 static_assert(offsetof(MedalPicture,width)==0x14 && offsetof(MedalPicture,height)==0x18);
 static_assert(offsetof(MedalPicture,u)==0x20 && offsetof(MedalPicture,texture)==0x30);
 static_assert(sizeof(MedalPicture)==0x34);
-inline constexpr const char* art_names[10]={
+inline constexpr std::array<const char*,20> art_names{{
     "00_SealOfReturn","01_FlintNeedle","02_WatchOrbit","03_CopperBreach",
     "04_BlackMeridian","05_BughouseI","06_KlendathuService","07_AssaultQualified",
-    "08_FieldEndurance","09_SectionLeader"
-};
+    "08_FieldEndurance","09_SectionLeader","10_ArachnidReaper","11_ExterminationCross",
+    "12_VeteranStar","13_MasterOfArms","14_LivingLegend","15_IronVanguard",
+    "16_CampaignLaureate","17_Stormbreaker","18_SteelGuardian","19_FederationParagon"
+}};
+static_assert(art_names.size()==medal_defaults.size(),"Every expansion medal requires artwork");
 inline bool draw_medal(void* view,void* native_picture,int index,float x,float y) {
-    if(!view||index<0||index>=10) return false;
+    if(!view||index<0||index>=static_cast<int>(art_names.size())) return false;
     char path[128]{};
     std::snprintf(path,sizeof(path),"FederationWar/medals/%s_hd.ppm",art_names[index]);
     WIN32_FILE_ATTRIBUTE_DATA attrs{};

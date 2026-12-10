@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 )
 
@@ -20,6 +22,11 @@ var (
 	gdi              = syscall.NewLazyDLL("gdi32.dll")
 	shell            = syscall.NewLazyDLL("shell32.dll")
 	ole              = syscall.NewLazyDLL("ole32.dll")
+	comdlg           = syscall.NewLazyDLL("comdlg32.dll")
+	openFileDialog   = comdlg.NewProc("GetOpenFileNameW")
+	commonDialogErr  = comdlg.NewProc("CommDlgExtendedError")
+	systemParameters = user32.NewProc("SystemParametersInfoW")
+	unregisterClass  = user32.NewProc("UnregisterClassW")
 	copyNativeMemory = syscall.NewLazyDLL("ntdll.dll").NewProc("RtlMoveMemory")
 	registerClass    = user32.NewProc("RegisterClassExW")
 	createWindow     = user32.NewProc("CreateWindowExW")
@@ -73,6 +80,7 @@ const (
 	wmCreate      = 1
 	wmDestroy     = 2
 	wmPaint       = 0xF
+	wmPrintClient = 0x318
 	wmClose       = 0x10
 	wmCommand     = 0x111
 	wmDrawItem    = 0x2B
@@ -89,6 +97,9 @@ const (
 	idOpenBackup  = 109
 	idRecover     = 111
 	idRoot        = 112
+	idRefresh     = 113
+	idVersion     = 114
+	idLocalZIP    = 115
 	wsChild       = 0x40000000
 	wsVisible     = 0x10000000
 	wsTabstop     = 0x10000
@@ -137,6 +148,25 @@ func nativeDrawItem(address uintptr) drawItem {
 	return item
 }
 
+type openFileName struct {
+	Size                         uint32
+	Owner, Instance              uintptr
+	Filter, CustomFilter         *uint16
+	MaxCustomFilter, FilterIndex uint32
+	File                         *uint16
+	MaxFile                      uint32
+	FileTitle                    *uint16
+	MaxFileTitle                 uint32
+	InitialDir, Title            *uint16
+	Flags                        uint32
+	FileOffset, FileExtension    uint16
+	DefaultExt                   *uint16
+	CustData, Hook               uintptr
+	TemplateName                 *uint16
+	Reserved                     uintptr
+	ReservedWord, FlagsEx        uint32
+}
+
 type browseInfo struct {
 	Owner, Root        uintptr
 	DisplayName, Title *uint16
@@ -167,6 +197,18 @@ var fontBody, fontSmall, fontTitle, fontButton, fontMono uintptr
 var controls = map[int]uintptr{}
 var rootEdit, logEdit, statusLabel, installedLabel, remoteLabel, progressLabel uintptr
 var installedHeader, remoteHeader uintptr
+var versionCombo, versionSummaryLabel uintptr
+var publicVersions, versionChoices, importedVersions []VersionChoice
+var localPaths = map[string]string{}
+var localIdentities = map[string]string{}
+var lastLocalDirectory string
+var transactionReady bool
+var uiScale = 1.0
+var largeFederationIcon, smallFederationIcon uintptr
+var mainInstance uintptr
+
+const mainWindowClass = "FWUpdaterVersionBrowserV31"
+
 var uiReady bool
 var primaryID = idInstall
 var currentRoot string
@@ -178,18 +220,25 @@ var events = make(chan event, 256)
 var wndProcPtr = syscall.NewCallback(wndProc)
 
 type prepared struct {
-	Root     string
-	Run      Run
-	Artifact Artifact
-	Payload  []Payload
+	Root          string
+	Run           Run
+	Artifact      Artifact
+	Payload       []Payload
+	ChoiceID      string
+	State         State
+	Compatibility string
 }
 type result struct {
-	root      string
-	state     State
-	candidate *prepared
-	status    string
-	pending   bool
-	err       error
+	root           string
+	state          State
+	candidate      *prepared
+	status         string
+	pending        bool
+	versions       []VersionChoice
+	loadedVersions bool
+	selectedID     string
+	localPath      string
+	err            error
 }
 type event struct {
 	log      string
@@ -240,13 +289,19 @@ func enabled(h uintptr, v bool) {
 	enableWindow.Call(h, n)
 	invalidate.Call(h, 0, 1)
 }
+func scaleCoord(n int) int { return int(math.Round(float64(n) * uiScale)) }
+func scaleRect(r rect) rect {
+	return rect{int32(scaleCoord(int(r.L))), int32(scaleCoord(int(r.T))), int32(scaleCoord(int(r.R))), int32(scaleCoord(int(r.B)))}
+}
+
 func font(height, weight int, face string) uintptr {
+	height = scaleCoord(height)
 	h, _, _ := createFont.Call(uintptr(height), 0, 0, 0, uintptr(weight), 0, 0, 0, 1, 0, 0, 5, 0, ptr(u16(face)))
 	return h
 }
 func brush(c uintptr) uintptr { h, _, _ := createBrush.Call(c); return h }
 func mk(class, s string, id, x, y, w, h int, style, ex, fo uintptr) uintptr {
-	a, _, _ := createWindow.Call(ex, ptr(u16(class)), ptr(u16(s)), wsChild|wsVisible|style, uintptr(x), uintptr(y), uintptr(w), uintptr(h), window, uintptr(id), 0, 0)
+	a, _, _ := createWindow.Call(ex, ptr(u16(class)), ptr(u16(s)), wsChild|wsVisible|style, uintptr(scaleCoord(x)), uintptr(scaleCoord(y)), uintptr(scaleCoord(w)), uintptr(scaleCoord(h)), window, uintptr(id), 0, 0)
 	if a == 0 {
 		panic("CreateWindow " + class)
 	}
@@ -348,12 +403,12 @@ func short(s string) string {
 func stateLabels() {
 	r, e := validateRoot(value(rootEdit))
 	currentRoot = ""
+	transactionReady = false
 	for _, id := range []int{idRecover, idRollback, idLaunch, idOpenBackup} {
 		enabled(controls[id], false)
 	}
 	if e != nil {
-		label(installedLabel, "Existing re-stta installation required")
-		label(remoteLabel, "—")
+		label(installedLabel, "Choose an existing game folder")
 		return
 	}
 	currentRoot = r
@@ -362,40 +417,48 @@ func stateLabels() {
 		label(installedLabel, "Update state could not be read")
 		return
 	}
-	installed := "Build " + short(st.Commit)
-	if st.Release != "" {
-		installed = st.Release + " / " + short(st.Commit)
+	observed, observeError := observedInstalledState(r, st)
+	if observeError != nil {
+		label(installedLabel, "Installed version could not be identified")
+	} else {
+		label(installedLabel, versionDisplay(observed.Release, observed.Commit))
 	}
-	label(installedLabel, installed)
 	id, pe := pending(r)
-	if pe != nil || id != "" {
+	transactionReady = pe == nil && id == ""
+	if !transactionReady {
 		label(statusLabel, "RECOVERY REQUIRED")
 		enabled(controls[idRecover], !busy && pe == nil)
 	}
-	enabled(controls[idRollback], !busy && pe == nil && id == "" && st.Last != "")
-	enabled(controls[idLaunch], !busy && pe == nil && id == "")
+	enabled(controls[idRollback], !busy && transactionReady && st.Last != "")
+	enabled(controls[idLaunch], !busy && transactionReady)
 	enabled(controls[idOpenBackup], !busy && exists(filepath.Join(r, app, "backups")))
 }
+
 func setBusy(v bool) {
 	busy = v
-	for _, id := range []int{idBrowse, idCheck, idInstall, idRollback, idLaunch, idOpenRun, idOpenBackup, idRecover, idRoot} {
+	for _, id := range []int{idBrowse, idCheck, idInstall, idRollback, idLaunch, idOpenRun, idOpenBackup, idRecover, idRoot, idRefresh, idVersion, idLocalZIP} {
 		enabled(controls[id], !v)
 	}
-	if !v {
-		stateLabels()
-		enabled(controls[idInstall], candidate != nil && candidate.Root == currentRoot)
-		enabled(controls[idOpenRun], candidate != nil && candidate.Root == currentRoot)
-	}
+	stateLabels()
+	_, selected := selectedVersion()
+	enabled(controls[idCheck], !busy && selected && currentRoot != "" && transactionReady)
+	enabled(controls[idLocalZIP], !busy && currentRoot != "" && transactionReady)
+	ready := preparedForSelection()
+	enabled(controls[idInstall], !busy && transactionReady && ready != nil)
+	enabled(controls[idOpenRun], !busy && ready != nil && ready.Run.HTMLURL != "")
 	invalidate.Call(window, 0, 0)
 }
+
 func refresh() {
 	candidate = nil
-	label(remoteLabel, "—")
+	label(remoteLabel, "Not verified")
 	label(statusLabel, "READY")
-	label(progressLabel, "Ready to check the public stable channel")
+	label(progressLabel, "Choose a version, then verify its package")
 	progress = 0
+	updateChoiceSummary()
 	setBusy(false)
 }
+
 func start(task func() result) {
 	if busy {
 		return
@@ -403,11 +466,179 @@ func start(task func() result) {
 	setBusy(true)
 	go func() { r := task(); post(event{done: &r}) }()
 }
-func checkAction() {
+func selectedVersion() (VersionChoice, bool) {
+	if versionCombo == 0 {
+		return VersionChoice{}, false
+	}
+	index, _, _ := sendMessage.Call(versionCombo, 0x147, 0, 0) // CB_GETCURSEL
+	if index >= uintptr(len(versionChoices)) {
+		return VersionChoice{}, false
+	}
+	return versionChoices[int(index)], true
+}
+func preparedForSelection() *prepared {
+	choice, ok := selectedVersion()
+	if !ok || candidate == nil || candidate.ChoiceID != choice.ID || candidate.Root != currentRoot {
+		return nil
+	}
+	textRoot := strings.Trim(strings.TrimSpace(value(rootEdit)), "\"")
+	actual, e := filepath.Abs(textRoot)
+	if e != nil || textRoot == "" || !strings.EqualFold(filepath.Clean(actual), filepath.Clean(candidate.Root)) {
+		return nil
+	}
+	return candidate
+}
+func choiceLabel(choice VersionChoice) string {
+	identity := choice.Tag
+	if identity == "" {
+		identity = short(choice.Commit)
+	}
+	kind := "Public"
+	if choice.Local {
+		kind = "Local ZIP"
+	} else if localPaths[choice.ID] != "" {
+		kind = "Public + local ZIP"
+	}
+	return choice.Name + "  /  " + identity + "  [" + kind + "]"
+}
+func compatibilityNote(root string, st State, run Run) string {
+	note, e := installationCompatibility(root, st, run)
+	if e != nil {
+		return "Save compatibility could not be verified: " + e.Error() + "\nKeep a compatible campaign backup before changing versions."
+	}
+	return note
+}
+func sourceDisplay(run Run) string {
+	switch run.Source {
+	case "local-verified":
+		return "Local ZIP — matches a known Federation War build"
+	case "local-package":
+		return "Local ZIP — package integrity checked; publisher not verified"
+	default:
+		return "Public release — verified against the project's GitHub metadata"
+	}
+}
+func updateChoiceSummary() {
+	choice, ok := selectedVersion()
+	if !ok {
+		label(versionSummaryLabel, "Refresh the public version list, or open a local update ZIP.")
+		return
+	}
+	summary := choice.Summary
+	if choice.Local || localPaths[choice.ID] != "" {
+		if localPaths[choice.ID] == "" {
+			summary = "Local ZIP required. " + summary
+		} else {
+			summary = "Local ZIP selected. " + summary
+		}
+	}
+	label(versionSummaryLabel, summary)
+}
+func versionSelectionChanged() {
+	candidate = nil
+	label(remoteLabel, "Not verified")
+	label(statusLabel, "READY")
+	label(progressLabel, "Choose a version, then verify its package")
+	progress = 0
+	updateChoiceSummary()
+	setBusy(busy)
+}
+func rebuildVersionChoices(desiredID string, chooseFirst bool) {
+	versionChoices = nil
+	seen := map[string]bool{}
+	for _, group := range [][]VersionChoice{publicVersions, knownLocalVersions(), importedVersions} {
+		for _, choice := range group {
+			if choice.ID != "" && !seen[choice.ID] {
+				if identity := localIdentities[choice.ID]; identity != "" {
+					choice.Commit = identity
+				}
+				seen[choice.ID] = true
+				versionChoices = append(versionChoices, choice)
+			}
+		}
+	}
+	sendMessage.Call(versionCombo, 0x14B, 0, 0) // CB_RESETCONTENT
+	selected := -1
+	for i, choice := range versionChoices {
+		sendMessage.Call(versionCombo, 0x143, 0, ptr(u16(choiceLabel(choice)))) // CB_ADDSTRING
+		if choice.ID == desiredID {
+			selected = i
+		}
+	}
+	if selected < 0 && chooseFirst && len(versionChoices) > 0 {
+		selected = 0
+	}
+	sendMessage.Call(versionCombo, 0x14E, uintptr(selected), 0) // CB_SETCURSEL, -1 clears it
+	versionSelectionChanged()
+}
+func refreshVersionsAction() {
+	selectedID := ""
+	if choice, ok := selectedVersion(); ok {
+		selectedID = choice.ID
+	}
+	candidate = nil
+	label(remoteLabel, "Not verified")
+	appendLog("Refreshing published versions. Local ZIP choices remain available.")
+	start(func() result {
+		phase("Loading published Federation War versions", 15)
+		choices, e := listVersions(client())
+		if e != nil {
+			return result{err: e}
+		}
+		return result{versions: choices, loadedVersions: true, selectedID: selectedID, status: "VERSION LIST UPDATED"}
+	})
+}
+func chooseLocalZIP(title string) (string, error) {
+	buffer := make([]uint16, 32768)
+	filter := utf16.Encode([]rune("Federation War update ZIP (*.zip)\x00*.zip\x00All files (*.*)\x00*.*\x00\x00"))
+	directory := lastLocalDirectory
+	if directory == "" {
+		if exe, e := os.Executable(); e == nil {
+			directory = filepath.Dir(exe)
+		}
+	}
+	info := openFileName{Size: uint32(unsafe.Sizeof(openFileName{})), Owner: window, Filter: &filter[0], FilterIndex: 1,
+		File: &buffer[0], MaxFile: uint32(len(buffer)), InitialDir: u16(directory), Title: u16(title),
+		Flags: 0x80000 | 0x1000 | 0x800 | 0x8 | 0x4, DefaultExt: u16("zip")}
+	accepted, _, _ := openFileDialog.Call(uintptr(unsafe.Pointer(&info)))
+	runtime.KeepAlive(filter)
+	runtime.KeepAlive(buffer)
+	if accepted == 0 {
+		code, _, _ := commonDialogErr.Call()
+		if code != 0 {
+			return "", fail("The ZIP file picker could not open (Windows error 0x%x)", code)
+		}
+		return "", nil
+	}
+	path := syscall.UTF16ToString(buffer)
+	lastLocalDirectory = filepath.Dir(path)
+	return path, nil
+}
+func localChoice(run Run, art Artifact) VersionChoice {
+	if run.Tag != "" {
+		// Public and locally imported copies of the same reviewed release share one selector row.
+		return VersionChoice{ID: "release:" + run.Tag, Name: run.Name, Tag: run.Tag, Commit: run.HeadSHA,
+			Channel: run.Source, Summary: run.Summary, Local: true}
+	}
+	for _, choice := range knownLocalVersions() {
+		if choice.Commit == run.HeadSHA {
+			return choice
+		}
+	}
+	return VersionChoice{ID: "imported:" + strings.TrimPrefix(art.Digest, "sha256:"), Name: run.Name, Tag: run.Tag,
+		Commit: run.HeadSHA, Channel: run.Source, Summary: run.Summary, Local: true}
+}
+func logPreparedFiles(ps []Payload) {
+	var lines []string
+	for _, p := range ps {
+		lines = append(lines, fmt.Sprintf("  %-11s %s", strings.ToUpper(p.Mode), p.Path))
+	}
+	post(event{log: fmt.Sprintf("Package and file hashes verified. %d files:\n%s", len(ps), strings.Join(lines, "\n"))})
+}
+func verifyLocalZIP(path string, chosen VersionChoice, strict bool) {
 	root := value(rootEdit)
 	candidate = nil
-	label(remoteLabel, "Checking…")
-	appendLog("Checking public GitHub Releases. Only stable re-stta 0.3.1 updates are accepted.")
+	label(remoteLabel, "Verifying local ZIP…")
 	start(func() result {
 		r, unlock, e := openRoot(root)
 		if e != nil {
@@ -418,21 +649,97 @@ func checkAction() {
 		if e != nil {
 			return result{root: r, err: e}
 		}
-		id, e := pending(r)
+		if id, e := pending(r); e != nil || id != "" {
+			return result{root: r, pending: true, err: fail("Recover the interrupted update before opening another package")}
+		}
+		phase("Reading and verifying the local update ZIP", 30)
+		run, art, ps, e := readLocalPackage(path)
 		if e != nil {
 			return result{root: r, err: e}
 		}
-		if id != "" {
+		choice := localChoice(run, art)
+		if strict {
+			if chosen.Commit != "" && run.HeadSHA != chosen.Commit || chosen.Tag != "" && run.Tag != chosen.Tag {
+				return result{root: r, err: fail("This ZIP is a different version. Choose the %s ZIP, or use OPEN LOCAL ZIP to select it as another version.", chosen.Name)}
+			}
+			if strings.HasPrefix(chosen.ID, "imported:") && chosen.ID != choice.ID {
+				return result{root: r, err: fail("The selected local ZIP changed. Use OPEN LOCAL ZIP to review the changed package.")}
+			}
+			choice = chosen
+		}
+		post(event{log: versionDisplay(run.Tag, run.HeadSHA) + "\n" + sourceDisplay(run)})
+		logPreparedFiles(ps)
+		note := compatibilityNote(r, st, run)
+		if note != "" {
+			post(event{log: note})
+		}
+		phase("Local package verified", 90)
+		status := "LOCAL VERSION READY TO INSTALL"
+		observed, observeError := observedInstalledState(r, st)
+		if observeError == nil && installedCandidate(observed, run, art) {
+			status = "SELECTED VERSION IS ALREADY INSTALLED"
+		}
+		return result{root: r, state: st, candidate: &prepared{Root: r, Run: run, Artifact: art, Payload: ps, ChoiceID: choice.ID, State: st, Compatibility: note},
+			selectedID: choice.ID, localPath: path, status: status}
+	})
+}
+func openLocalZIPAction() {
+	path, e := chooseLocalZIP("Open a Federation War update ZIP")
+	if e != nil {
+		alert(e.Error())
+		return
+	}
+	if path != "" {
+		verifyLocalZIP(path, VersionChoice{}, false)
+	}
+}
+
+func checkAction() {
+	choice, ok := selectedVersion()
+	if !ok {
+		return
+	}
+	if choice.Local || localPaths[choice.ID] != "" {
+		path := localPaths[choice.ID]
+		if path == "" {
+			var e error
+			path, e = chooseLocalZIP("Open " + choice.Name + " update ZIP")
+			if e != nil {
+				alert(e.Error())
+				return
+			}
+			if path == "" {
+				return
+			}
+		}
+		verifyLocalZIP(path, choice, true)
+		return
+	}
+	root := value(rootEdit)
+	candidate = nil
+	label(remoteLabel, "Verifying selected version…")
+	appendLog("Selected public release: " + choice.Name + " / " + choice.Tag)
+	start(func() result {
+		r, unlock, e := openRoot(root)
+		if e != nil {
+			return result{err: e}
+		}
+		defer unlock()
+		st, e := readState(r)
+		if e != nil {
+			return result{root: r, err: e}
+		}
+		if id, e := pending(r); e != nil || id != "" {
 			return result{root: r, pending: true, err: fail("An update was interrupted. Select RECOVER before continuing.")}
 		}
-		phase("Finding the latest public stable release", 8)
+		phase("Resolving the selected public release", 8)
 		c := client()
-		run, a, e := latest(c)
+		run, a, e := selectVersion(c, choice.Tag)
 		if e != nil {
 			return result{root: r, err: e}
 		}
-		post(event{log: fmt.Sprintf("Stable %s | runtime %s | %.2f MB", run.Tag, short(run.HeadSHA), float64(a.Size)/1000000)})
-		phase("Downloading the package", 20)
+		post(event{log: fmt.Sprintf("%s | %.2f MB", versionDisplay(run.Tag, run.HeadSHA), float64(a.Size)/1000000)})
+		phase("Downloading the selected package", 20)
 		last := -1
 		b, e := getProgress(c, a.DownloadURL, maxDownload, func(done, total int64) {
 			if total <= 0 {
@@ -450,33 +757,37 @@ func checkAction() {
 		if e != nil {
 			return result{root: r, err: e}
 		}
-		phase("Verifying package, manifest and file SHA-256 hashes", 82)
+		phase("Verifying package, manifest and file hashes", 82)
 		ps, e := payload(b, run, a)
 		if e != nil {
 			return result{root: r, err: e}
 		}
-		var lines []string
-		for _, p := range ps {
-			mode := "REPLACE"
-			if p.Mode == "preserve" {
-				mode = "PRESERVE"
-			}
-			lines = append(lines, fmt.Sprintf("  %-11s %s", mode, p.Path))
+		logPreparedFiles(ps)
+		note := compatibilityNote(r, st, run)
+		if note != "" {
+			post(event{log: note})
 		}
-		post(event{log: fmt.Sprintf("Package and manifest hashes verified. %d files:\n%s", len(ps), strings.Join(lines, "\n"))})
-		status := "STABLE UPDATE AVAILABLE"
-		if installedCandidate(st, run, a) {
-			status = "THIS STABLE RELEASE IS ALREADY INSTALLED"
+		status := "SELECTED VERSION READY TO INSTALL"
+		observed, observeError := observedInstalledState(r, st)
+		if observeError == nil && installedCandidate(observed, run, a) {
+			status = "SELECTED VERSION IS ALREADY INSTALLED"
 		}
-		return result{root: r, state: st, candidate: &prepared{r, run, a, ps}, status: status}
+		return result{root: r, state: st, candidate: &prepared{Root: r, Run: run, Artifact: a, Payload: ps, ChoiceID: choice.ID, State: st, Compatibility: note}, status: status, selectedID: choice.ID}
 	})
 }
+
 func installAction() {
-	p := candidate
-	if p == nil || p.Root != currentRoot {
+	p := preparedForSelection()
+	if p == nil {
 		return
 	}
-	if !confirm("Install stable release " + p.Run.Tag + " (" + short(p.Run.HeadSHA) + ")?\n\nClose the game first. Changed files and existing campaign saves will be backed up.\nExisting personal settings marked PRESERVE will be kept.") {
+	message := "Install " + versionDisplay(p.Run.Tag, p.Run.HeadSHA) + "?\n\n" + sourceDisplay(p.Run) +
+		"\nClose the game first. Changed files and current campaign saves will receive backups.\nPersonal settings marked PRESERVE will be kept."
+	confirmedCompatibility := compatibilityNote(p.Root, p.State, p.Run)
+	if confirmedCompatibility != "" {
+		message += "\n\n" + confirmedCompatibility
+	}
+	if !confirm(message) {
 		return
 	}
 	start(func() result {
@@ -492,17 +803,26 @@ func installAction() {
 		if e != nil {
 			return result{root: r, err: e}
 		}
-		phase("Backing up and installing the update", 88)
+		if st != p.State {
+			return result{root: r, err: fail("The installed version changed after verification. Verify your selection again before installing.")}
+		}
+		if compatibilityNote(r, st, p.Run) != confirmedCompatibility {
+			return result{root: r, err: fail("Campaign compatibility changed after confirmation. Verify your selection again before installing.")}
+		}
+		phase("Backing up and installing the selected version", 88)
 		if e = install(r, p.Payload, p.Run, p.Artifact, st); e != nil {
 			return result{root: r, err: e}
 		}
 		st, e = readState(r)
-		return result{root: r, state: st, candidate: p, status: "STABLE UPDATE INSTALLED", err: e}
+		updated := *p
+		updated.State = st
+		return result{root: r, state: st, candidate: &updated, status: "SELECTED VERSION INSTALLED", selectedID: p.ChoiceID, err: e}
 	})
 }
+
 func rollbackAction(recover bool) {
 	root := value(rootEdit)
-	if !confirm("Restore the files changed by the last update?\nCurrent saved games will be preserved.\nThis does not convert expanded campaign saves for older runtimes.") {
+	if !confirm("Restore the files changed by the last update?\nCurrent saved games will be preserved.\nThis does not convert expanded campaign saves for older runtimes.\nSaving a campaign in an older runtime can discard COMM data or the ten new Veteran Honors awards. Keep a compatible campaign checkpoint.") {
 		return
 	}
 	candidate = nil
@@ -569,6 +889,12 @@ func selectRoot() {
 	}
 }
 func onCommand(id, notification int) {
+	if id == idVersion && notification == 1 { // CBN_SELCHANGE
+		if !busy && uiReady {
+			versionSelectionChanged()
+		}
+		return
+	}
 	if id == idRoot && notification == 0x300 {
 		if !busy && uiReady {
 			refresh()
@@ -581,6 +907,10 @@ func onCommand(id, notification int) {
 	switch id {
 	case idBrowse:
 		selectRoot()
+	case idRefresh:
+		refreshVersionsAction()
+	case idLocalZIP:
+		openLocalZIPAction()
 	case idCheck:
 		checkAction()
 	case idInstall:
@@ -590,8 +920,8 @@ func onCommand(id, notification int) {
 	case idRecover:
 		rollbackAction(true)
 	case idOpenRun:
-		if candidate != nil {
-			shellOpen(candidate.Run.HTMLURL)
+		if p := preparedForSelection(); p != nil && p.Run.HTMLURL != "" {
+			shellOpen(p.Run.HTMLURL)
 		}
 	case idOpenBackup:
 		if r, e := validateRoot(value(rootEdit)); e == nil {
@@ -639,30 +969,124 @@ func buildUI() {
 	txt("EXISTING GAME FOLDER  /  RE-STTA 0.3.1", 28, 106, 800, 22, fontSmall)
 	rootEdit = edit(initialRoot(), idRoot, 28, 131, 695, 33, 0x80, fontBody)
 	button(idBrowse, "BROWSE…", 735, 130, 137, 35)
-	installedHeader = txt("INSTALLED BUILD", 42, 186, 365, 19, fontSmall)
-	installedLabel = txt("—", 42, 210, 365, 26, fontBody)
-	remoteHeader = txt("PUBLIC STABLE RELEASE", 465, 186, 390, 19, fontSmall)
-	remoteLabel = txt("—", 465, 210, 390, 26, fontBody)
-	button(idCheck, "01   CHECK FOR UPDATES", 28, 259, 263, 48)
-	button(idInstall, "02   INSTALL UPDATE", 303, 259, 280, 48)
-	button(idLaunch, "03   LAUNCH STTA", 595, 259, 277, 48)
-	statusLabel = txt("READY", 28, 323, 844, 24, fontButton)
-	progressLabel = txt("Ready to check the public stable channel", 28, 371, 844, 21, fontSmall)
-	txt("UPDATE LOG", 28, 399, 420, 21, fontSmall)
-	button(idOpenRun, "RELEASE", 753, 392, 119, 30)
-	logEdit = edit("", 0, 28, 427, 844, 113, 0x4|0x800|0x40|wsVScroll, fontMono)
+	txt("CHOOSE A VERSION", 28, 179, 560, 20, fontSmall)
+	versionCombo = mk("COMBOBOX", "", idVersion, 28, 202, 695, 220, wsTabstop|wsVScroll|0x3, 0, fontBody)
+	sendMessage.Call(versionCombo, 0x153, ^uintptr(0), uintptr(scaleCoord(26))) // CB_SETITEMHEIGHT selection field
+	button(idRefresh, "REFRESH LIST", 735, 201, 137, 35)
+	versionSummaryLabel = txt("Refresh public versions or open a local update ZIP.", 28, 245, 844, 40, fontSmall)
+	installedHeader = txt("INSTALLED VERSION", 42, 302, 365, 18, fontSmall)
+	installedLabel = txt("—", 42, 325, 365, 26, fontBody)
+	remoteHeader = txt("VERIFIED PACKAGE", 465, 302, 390, 18, fontSmall)
+	remoteLabel = txt("Not verified", 465, 325, 390, 26, fontBody)
+	button(idCheck, "01   VERIFY SELECTED", 28, 371, 263, 45)
+	button(idInstall, "02   INSTALL SELECTED", 303, 371, 280, 45)
+	button(idLaunch, "03   LAUNCH STTA", 595, 371, 277, 45)
+	statusLabel = txt("READY", 28, 430, 844, 24, fontButton)
+	progressLabel = txt("Choose a version, then verify its package", 28, 477, 844, 21, fontSmall)
+	txt("UPDATE LOG", 28, 507, 420, 21, fontSmall)
+	button(idOpenRun, "RELEASE", 753, 500, 119, 30)
+	logEdit = edit("", 0, 28, 535, 844, 99, 0x4|0x800|0x40|wsVScroll, fontMono)
 	sendMessage.Call(logEdit, 0xC5, 60000, 0)
-	button(idRollback, "ROLLBACK", 28, 552, 165, 36)
-	button(idRecover, "RECOVER", 202, 552, 165, 36)
-	button(idOpenBackup, "OPEN BACKUPS", 376, 552, 165, 36)
-	txt("PUBLIC STABLE CHANNEL", 28, 602, 260, 19, fontSmall)
-	txt("GitHub Releases  /  No account or token required", 294, 602, 578, 19, fontSmall)
-	txt("Requires an existing re-stta 0.3.1 installation and your own original game files.", 28, 627, 844, 20, fontSmall)
-	txt("Saves, portraits and launcher.ini are preserved. Rollback never replaces current saves.", 28, 648, 844, 19, fontSmall)
+	button(idRollback, "ROLLBACK", 28, 646, 145, 36)
+	button(idRecover, "RECOVER", 183, 646, 145, 36)
+	button(idOpenBackup, "OPEN BACKUPS", 338, 646, 180, 36)
+	button(idLocalZIP, "OPEN LOCAL ZIP…", 528, 646, 200, 36)
+	txt("PUBLIC RELEASES + LOCAL BUILDS", 28, 705, 355, 19, fontSmall)
+	txt("Choose a version. Verify it. Install when ready.", 395, 705, 477, 19, fontSmall)
+	txt("Saves and personal settings are preserved. Older builds may need an older compatible save.", 28, 730, 844, 19, fontSmall)
 	uiReady = true
-	appendLog("Federation War public stable channel / re-stta 0.3.1. No game files have been changed.")
+	rebuildVersionChoices("", false)
+	appendLog("Federation War version browser / re-stta 0.3.1. No game files have been changed.")
 	refresh()
 }
+
+func applyResult(input *result) {
+	r := *input
+	if r.err == nil && r.loadedVersions {
+		publicVersions = r.versions
+		rebuildVersionChoices(r.selectedID, true)
+	}
+	if r.err == nil && r.candidate != nil {
+		actual, e := validateRoot(value(rootEdit))
+		if e != nil || !strings.EqualFold(actual, r.candidate.Root) {
+			r.err = fail("The game folder changed. Verify the selected package again.")
+		} else if st, e := readState(actual); e != nil || st != r.candidate.State {
+			r.err = fail("The installed version changed. Verify the selected package again.")
+		} else if r.localPath != "" {
+			choice := localChoice(r.candidate.Run, r.candidate.Artifact)
+			choice.ID = r.candidate.ChoiceID
+			known := false
+			for _, current := range append(knownLocalVersions(), importedVersions...) {
+				if current.ID == choice.ID {
+					known = true
+					break
+				}
+			}
+			if !known {
+				importedVersions = append(importedVersions, choice)
+			}
+			localPaths[choice.ID] = r.localPath
+			localIdentities[choice.ID] = r.candidate.Run.HeadSHA
+			rebuildVersionChoices(choice.ID, false)
+		} else if chosen, ok := selectedVersion(); !ok || chosen.ID != r.candidate.ChoiceID {
+			r.err = fail("The selected version changed. Verify the new selection before installing.")
+		}
+	}
+	candidate = r.candidate
+	if r.err != nil {
+		candidate = nil
+		appendLog("ERROR: " + r.err.Error())
+		label(statusLabel, "OPERATION DID NOT COMPLETE")
+		label(progressLabel, "See the update log for details")
+		label(remoteLabel, "Not verified")
+		progress = 0
+	} else {
+		progress = 100
+		label(statusLabel, r.status)
+		label(progressLabel, "Operation completed")
+		appendLog(r.status)
+		if candidate != nil {
+			kind := "Public release"
+			if strings.HasPrefix(candidate.Run.Source, "local-") {
+				kind = "Local ZIP"
+			}
+			label(remoteLabel, fmt.Sprintf("%s / %s / %.2f MB", kind, short(candidate.Run.HeadSHA), float64(candidate.Artifact.Size)/1e6))
+		} else {
+			label(remoteLabel, "Not verified")
+		}
+	}
+	setBusy(false)
+	if r.err != nil {
+		alert(r.err.Error())
+	}
+}
+
+func paintWindow(dc, h uintptr) {
+	var client rect
+	getClientRect.Call(h, uintptr(unsafe.Pointer(&client)))
+	rectFill(dc, client, brushBG)
+	colorRect(dc, scaleRect(rect{0, 0, 900, 91}), rgb(31, 43, 61))
+	colorRect(dc, scaleRect(rect{0, 0, 7, 91}), colGold)
+	drawFederationEmblem(dc, scaleRect(rect{26, 12, 91, 77}))
+	drawString(dc, "FEDERATION WAR", scaleRect(rect{108, 15, 640, 56}), fontTitle, colText, 0x20)
+	drawString(dc, "MOBILE INFANTRY  //  DEPLOYMENT COMMAND", scaleRect(rect{110, 57, 646, 78}), fontSmall, colGold, 0x20)
+	drawString(dc, "[ VERSION SELECTOR ]", scaleRect(rect{675, 19, 872, 43}), fontButton, colGold, 0x22)
+	drawString(dc, "FW UPDATER  /  v"+updaterVersion, scaleRect(rect{675, 48, 872, 70}), fontSmall, colMuted, 0x22)
+	colorRect(dc, scaleRect(rect{0, 89, 900, 91}), rgb(119, 139, 160))
+	colorRect(dc, scaleRect(rect{0, 91, 900, 93}), colLine)
+	for _, r := range []rect{{28, 293, 437, 361}, {451, 293, 872, 361}} {
+		rectFill(dc, scaleRect(r), brushPanel)
+		outline(dc, scaleRect(r), brushLine)
+		colorRect(dc, scaleRect(rect{r.L, r.T, r.L + 3, r.B}), colGold)
+	}
+	colorRect(dc, scaleRect(rect{28, 458, 872, 471}), colEdit)
+	outline(dc, scaleRect(rect{28, 458, 872, 471}), brushLine)
+	if progress > 0 {
+		colorRect(dc, scaleRect(rect{30, 460, 30 + int32(840*progress/100), 469}), colGold)
+	}
+	colorRect(dc, scaleRect(rect{28, 694, 872, 695}), colLine)
+}
+
 func wndProc(h uintptr, m uint32, w, l uintptr) uintptr {
 	switch m {
 	case wmCommand:
@@ -682,37 +1106,15 @@ func wndProc(h uintptr, m uint32, w, l uintptr) uintptr {
 					invalidate.Call(h, 0, 0)
 				}
 				if e.done != nil {
-					r := e.done
-					candidate = r.candidate
-					if r.err != nil {
-						appendLog("ERROR: " + r.err.Error())
-						label(statusLabel, "OPERATION DID NOT COMPLETE")
-						label(progressLabel, "See the update log for details")
-						progress = 0
-						label(remoteLabel, "—")
-					} else {
-						progress = 100
-						label(statusLabel, r.status)
-						label(progressLabel, "Operation completed")
-						appendLog(r.status)
-						if candidate != nil {
-							label(remoteLabel, fmt.Sprintf("%s / %s / %.2f MB", candidate.Run.Tag, short(candidate.Run.HeadSHA), float64(candidate.Artifact.Size)/1e6))
-						} else {
-							label(remoteLabel, "—")
-						}
-					}
-					setBusy(false)
-					if r.err != nil {
-						alert(r.err.Error())
-					}
+					applyResult(e.done)
 				}
 			default:
 				return 0
 			}
 		}
-	case wmColorEdit, wmColorStatic:
+	case wmColorEdit, wmColorStatic, 0x134: // WM_CTLCOLORLISTBOX
 		setBkMode.Call(w, 2)
-		if l == logEdit || l == rootEdit {
+		if l == logEdit || l == rootEdit || l == versionCombo {
 			setTextColor.Call(w, colText)
 			setBkColor.Call(w, colEdit)
 			return brushEdit
@@ -770,38 +1172,15 @@ func wndProc(h uintptr, m uint32, w, l uintptr) uintptr {
 			focusRect.Call(d.DC, uintptr(unsafe.Pointer(&rr)))
 		}
 		return 1
+	case wmPrintClient:
+		if w != 0 {
+			paintWindow(w, h)
+		}
+		return 0
 	case wmPaint:
 		var ps paintStruct
 		dc, _, _ := beginPaint.Call(h, uintptr(unsafe.Pointer(&ps)))
-		var r rect
-		getClientRect.Call(h, uintptr(unsafe.Pointer(&r)))
-		rectFill(dc, r, brushBG)
-		colorRect(dc, rect{0, 0, 900, 91}, rgb(31, 43, 61))
-		colorRect(dc, rect{0, 0, 7, 91}, colGold)
-		for i := 0; i < 3; i++ {
-			y := int32(21 + i*10)
-			inset := int32(i * 6)
-			colorRect(dc, rect{28 + inset, y, 49, y + 6}, colGold)
-			colorRect(dc, rect{62, y, 83 - inset, y + 6}, colGold)
-		}
-		colorRect(dc, rect{52, 18, 59, 61}, colGold)
-		drawString(dc, "FEDERATION WAR", rect{100, 15, 630, 56}, fontTitle, colText, 0x20)
-		drawString(dc, "MOBILE INFANTRY  //  SOFTWARE DEPLOYMENT COMMAND", rect{30, 56, 602, 78}, fontSmall, colGold, 0x20)
-		drawString(dc, "[ STABLE / 0.3.1 ]", rect{675, 19, 872, 43}, fontButton, colGold, 0x22)
-		drawString(dc, "FW UPDATER  /  v"+updaterVersion, rect{675, 48, 872, 70}, fontSmall, colMuted, 0x22)
-		colorRect(dc, rect{0, 89, 900, 91}, rgb(119, 139, 160))
-		colorRect(dc, rect{0, 91, 900, 93}, colLine)
-		for _, q := range []rect{{28, 177, 437, 247}, {451, 177, 872, 247}} {
-			rectFill(dc, q, brushPanel)
-			outline(dc, q, brushLine)
-			colorRect(dc, rect{q.L, q.T, q.L + 3, q.B}, colGold)
-		} // panel labels use panel background (handled below for static text)
-		colorRect(dc, rect{28, 350, 872, 363}, colEdit)
-		outline(dc, rect{28, 350, 872, 363}, brushLine)
-		if progress > 0 {
-			colorRect(dc, rect{30, 352, 30 + int32(840*progress/100), 361}, colGold)
-		}
-		colorRect(dc, rect{28, 594, 872, 595}, colLine)
+		paintWindow(dc, h)
 		endPaint.Call(h, uintptr(unsafe.Pointer(&ps)))
 		return 0
 	case wmClose:
@@ -818,57 +1197,81 @@ func wndProc(h uintptr, m uint32, w, l uintptr) uintptr {
 	v, _, _ := defWindow.Call(h, uintptr(m), w, l)
 	return v
 }
+func createMainWindow() error {
+	inst, _, _ := getModule.Call(0)
+	mainInstance = inst
+	cursor, _, _ := loadCursor.Call(0, 32512)
+	largeFederationIcon = loadFederationIcon(32)
+	smallFederationIcon = loadFederationIcon(16)
+	class := u16(mainWindowClass)
+	wc := wndClass{Size: uint32(unsafe.Sizeof(wndClass{})), Style: 3, Proc: wndProcPtr, Inst: inst,
+		Icon: largeFederationIcon, Cursor: cursor, Name: class, SmallIcon: smallFederationIcon}
+	if a, _, e := registerClass.Call(uintptr(unsafe.Pointer(&wc))); a == 0 {
+		return e
+	}
+	sw, _, _ := getMetrics.Call(0)
+	sh, _, _ := getMetrics.Call(1)
+	work := rect{0, 0, int32(sw), int32(sh)}
+	systemParameters.Call(0x30, 0, uintptr(unsafe.Pointer(&work)), 0) // SPI_GETWORKAREA
+	uiScale = math.Min(1, math.Min(float64(work.R-work.L-32)/900, float64(work.B-work.T-72)/760))
+	if uiScale <= 0 {
+		uiScale = 1
+	}
+	style := uintptr(0x02CA0000)
+	r := scaleRect(rect{0, 0, 900, 760})
+	adjustRect.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0)
+	ww, hh := int(r.R-r.L), int(r.B-r.T)
+	x, y := int(work.L)+(int(work.R-work.L)-ww)/2, int(work.T)+(int(work.B-work.T)-hh)/2
+	if x < int(work.L) {
+		x = int(work.L)
+	}
+	if y < int(work.T) {
+		y = int(work.T)
+	}
+	var e error
+	window, _, e = createWindow.Call(0, ptr(class), ptr(u16("Federation War | Version Selector")), style,
+		uintptr(x), uintptr(y), uintptr(ww), uintptr(hh), 0, 0, inst, 0)
+	if window == 0 {
+		return e
+	}
+	buildUI()
+	return nil
+}
+func releaseUIResources() {
+	for _, handle := range []uintptr{brushBG, brushPanel, brushEdit, brushLine, fontBody, fontSmall, fontTitle, fontButton, fontMono} {
+		if handle != 0 {
+			deleteObject.Call(handle)
+		}
+	}
+	releaseFederationEmblems()
+	unregisterClass.Call(ptr(u16(mainWindowClass)), mainInstance)
+	destroyFederationIcon(largeFederationIcon)
+	destroyFederationIcon(smallFederationIcon)
+	largeFederationIcon, smallFederationIcon = 0, 0
+	uiReady = false
+}
 func main() {
 	runtime.LockOSThread()
 	oleInitialize.Call(0)
 	defer oleUninitialize.Call()
-	inst, _, _ := getModule.Call(0)
-	cursor, _, _ := loadCursor.Call(0, 32512)
-	ico, _, _ := loadIcon.Call(0, 32512)
-	class := u16("FWUpdaterPublicStableV3")
-	wc := wndClass{Size: uint32(unsafe.Sizeof(wndClass{})), Style: 3, Proc: wndProcPtr, Inst: inst, Icon: ico, Cursor: cursor, Name: class, SmallIcon: ico}
-	a, _, e := registerClass.Call(uintptr(unsafe.Pointer(&wc)))
-	if a == 0 {
+	if e := createMainWindow(); e != nil {
 		messageBox.Call(0, ptr(u16(e.Error())), ptr(u16("FW Updater")), 0x10)
+		releaseUIResources()
 		return
 	}
-	style := uintptr(0x02CA0000)
-	r := rect{0, 0, 900, 676}
-	adjustRect.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0)
-	sw, _, _ := getMetrics.Call(0)
-	sh, _, _ := getMetrics.Call(1)
-	ww, hh := int(r.R-r.L), int(r.B-r.T)
-	x, y := (int(sw)-ww)/2, (int(sh)-hh)/2
-	if x < 0 {
-		x = 0
-	}
-	if y < 0 {
-		y = 0
-	}
-	window, _, e = createWindow.Call(0, ptr(class), ptr(u16("Federation War | Deployment Command")), style, uintptr(x), uintptr(y), uintptr(ww), uintptr(hh), 0, 0, inst, 0)
-	if window == 0 {
-		messageBox.Call(0, ptr(u16(e.Error())), ptr(u16("FW Updater")), 0x10)
-		return
-	}
-	buildUI()
+	defer releaseUIResources()
 	showWindow.Call(window, 1)
 	updateWindow.Call(window)
-	setFocus.Call(controls[idCheck])
+	setFocus.Call(controls[idRefresh])
 	var ms msg
 	for {
 		n, _, _ := getMessage.Call(uintptr(unsafe.Pointer(&ms)), 0, 0, 0)
 		if int32(n) <= 0 {
 			break
 		}
-		v, _, _ := isDialogMessage.Call(window, uintptr(unsafe.Pointer(&ms)))
-		if v == 0 {
+		if v, _, _ := isDialogMessage.Call(window, uintptr(unsafe.Pointer(&ms))); v == 0 {
 			translateMessage.Call(uintptr(unsafe.Pointer(&ms)))
 			dispatchMessage.Call(uintptr(unsafe.Pointer(&ms)))
-		}
-	}
-	for _, v := range []uintptr{brushBG, brushPanel, brushEdit, brushLine, fontBody, fontSmall, fontTitle, fontButton, fontMono} {
-		if v != 0 {
-			deleteObject.Call(v)
 		}
 	}
 }

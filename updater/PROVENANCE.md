@@ -28,3 +28,24 @@ components remain subject to the Go project's BSD-style license notices.
 Version 3.0.1 adds the exact rank-v6 payload paths used by the accepted HD
 release while retaining v5 compatibility and all preservation rules. No other
 installation, authentication, backup or rollback behaviour changes.
+
+Version 3.1.0 starts from the public 3.0.1 updater at Federation War source
+commit `46f55c45584956240dca27b4aa034205f4643858`. It adds named public release
+selection, reviewed local-package identities, explicit local provenance and
+campaign compatibility notices while retaining the transaction and preservation
+rules. Candidate game packages remain local imports; they are not published by
+the updater.
+
+The Federation eagle and roundel are newly authored vector geometry rendered
+by `emblem.go`, with antialiasing and native Win32 bitmap/icon adapters. They
+are drawn in code from the requested Federation symbol, not copied from an
+extracted game bitmap. No original texture or image-generation dependency is
+embedded in the executable.
+
+Version 3.1.1 adds the exact ten Veteran Honors medal asset names, the v0.1.7
+catalog identity and matching runtime-DLL pair, and bounded detection of the
+new career save section. Its downgrade notices explain the loss of the ten
+new awards after saving in an older runtime. The real-package gates cover the
+accepted 139-file package while retaining the reviewed 109-file predecessors.
+No authentication, transaction, backup, preservation or rollback mechanism
+changes are included.

@@ -7,6 +7,8 @@
 #endif
 
 int run_hud_detail_catalog_tests(int,char**);
+int run_bitmap_font_precision_tests();
+int run_briefing_precision_tests();
 namespace hd=fw031::hud_detail;
 namespace px=fw031::texture_hd;
 namespace {
@@ -376,6 +378,8 @@ static void run() {
 
 int main() {
     run_hud_detail_catalog_tests(0,nullptr);
+    run_bitmap_font_precision_tests();
+    run_briefing_precision_tests();
     pixel_tests();
     native_atlas_pixel_tests();
     reconstruction_tests();

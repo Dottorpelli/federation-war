@@ -6,7 +6,7 @@ def apply_hud_detail(root, change):
     root = Path(root)
     here = Path(__file__).resolve().parent
     for name in ("fw_hud_detail.h", "fw_hud_detail_rules.h", "fw_hud_detail_catalog.h", "fw_hud_scale_rules.h",
-                 "fw_image_reconstruction.h"):
+                 "fw_image_reconstruction.h", "fw_bitmap_font_precision.h", "fw_briefing_emblem.h"):
         (root / "src/d3d/game" / name).write_text(
             (here / name).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     path = "src/d3d/game/d3d_08.cpp"
@@ -69,11 +69,16 @@ def apply_hud_detail(root, change):
         change(path, body, updated)
     for source, target in (("test_hud_detail.cpp", "fw_hud_detail_tests.cpp"),
                            ("test_hud_detail_catalog.cpp", "fw_hud_detail_catalog_tests.cpp"),
+                           ("test_bitmap_font_precision.cpp", "fw_bitmap_font_precision_tests.cpp"),
+                           ("test_briefing_precision.cpp", "fw_briefing_precision_tests.cpp"),
                            ("test_hud_icon_density.cpp", "fw_hud_icon_density_tests.cpp")):
         (root / target).write_text((here / source).read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     with (root / "CMakeLists.txt").open("a", encoding="utf-8") as file:
-        file.write("\nadd_executable(fw_hud_detail_tests fw_hud_detail_tests.cpp fw_hud_detail_catalog_tests.cpp)\n"
+        file.write("\nadd_executable(fw_hud_detail_tests fw_hud_detail_tests.cpp fw_hud_detail_catalog_tests.cpp "
+                   "fw_bitmap_font_precision_tests.cpp fw_briefing_precision_tests.cpp)\n"
                    "target_include_directories(fw_hud_detail_tests PRIVATE src/d3d/game)\n"
+                   "target_compile_features(fw_hud_detail_tests PRIVATE cxx_std_20)\n"
+                   "if(MSVC)\n    target_compile_options(fw_hud_detail_tests PRIVATE /W4 /WX)\nendif()\n"
                    "add_executable(fw_hud_icon_density_tests fw_hud_icon_density_tests.cpp)\n"
                    "target_include_directories(fw_hud_icon_density_tests PRIVATE src/d3d/game)\n"
                    "target_compile_features(fw_hud_icon_density_tests PRIVATE cxx_std_20)\n"

@@ -13,9 +13,10 @@ import (
 
 // Set only at build time with -X main.publicRepository=owner/repository.
 // The installed client never reads tokens, private Actions runs, or local feeds.
+// Explicit local ZIP imports use the same payload policy without a network feed.
 var publicRepository = "Dottorpelli/federation-war"
 
-const updaterVersion = "3.0.1"
+const updaterVersion = "3.1.1"
 const stableDescriptorName = "fw-stable.json"
 
 var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$`)
@@ -30,6 +31,9 @@ type Run struct {
 	HeadSHA string
 	Tag     string
 	HTMLURL string
+	Name    string
+	Summary string
+	Source  string
 }
 type Artifact struct {
 	ID          int64
@@ -50,6 +54,7 @@ type releaseAsset struct {
 type publicRelease struct {
 	ID         int64          `json:"id"`
 	Tag        string         `json:"tag_name"`
+	Name       string         `json:"name"`
 	HTMLURL    string         `json:"html_url"`
 	Draft      bool           `json:"draft"`
 	Prerelease bool           `json:"prerelease"`
@@ -199,17 +204,30 @@ func latest(c *http.Client) (Run, Artifact, error) {
 	if e = json.Unmarshal(b, &release); e != nil {
 		return run, art, fail("Invalid public release metadata: %v", e)
 	}
+	return resolveRelease(c, release)
+}
+
+func validateRelease(release publicRelease) error {
 	if release.ID <= 0 || release.Draft || release.Prerelease || !versionPattern.MatchString(release.Tag) || release.Published == "" || release.HTMLURL != canonicalReleaseURL(release.Tag) {
-		return run, art, errors.New("Only published stable vX.Y.Z releases from this project can be installed")
+		return errors.New("Only published stable vX.Y.Z releases from this project can be installed")
 	}
-	if _, e = time.Parse(time.RFC3339, release.Published); e != nil {
-		return run, art, errors.New("The stable release has an invalid publication date")
+	if _, e := time.Parse(time.RFC3339, release.Published); e != nil {
+		return errors.New("The stable release has an invalid publication date")
+	}
+	return nil
+}
+
+func resolveRelease(c *http.Client, release publicRelease) (Run, Artifact, error) {
+	var run Run
+	var art Artifact
+	if e := validateRelease(release); e != nil {
+		return run, art, e
 	}
 	descriptorAsset, e := findReleaseAsset(release, stableDescriptorName, 64<<10)
 	if e != nil {
 		return run, art, e
 	}
-	b, e = get(c, descriptorAsset.URL, 64<<10)
+	b, e := get(c, descriptorAsset.URL, 64<<10)
 	if e != nil {
 		return run, art, e
 	}
@@ -233,16 +251,24 @@ func latest(c *http.Client) (Run, Artifact, error) {
 	if packageAsset.Size != descriptor.Package.Size || packageSHA != descriptor.Package.SHA256 {
 		return run, art, errors.New("The package metadata does not match the stable descriptor")
 	}
-	run = Run{ID: release.ID, HeadSHA: descriptor.Commit, Tag: release.Tag, HTMLURL: release.HTMLURL}
+	name, summary := versionIdentity(release.Tag, descriptor.Commit, release.Name)
+	run = Run{ID: release.ID, HeadSHA: descriptor.Commit, Tag: release.Tag, HTMLURL: release.HTMLURL, Name: name, Summary: summary, Source: "public-stable"}
 	art = Artifact{ID: packageAsset.ID, Name: packageAsset.Name, Digest: packageAsset.Digest, Size: packageAsset.Size, DownloadURL: packageAsset.URL, ManifestSHA: descriptor.ManifestSHA}
 	return run, art, nil
 }
 
 func installedCandidate(st State, r Run, a Artifact) bool {
-	return st.Source == "public-stable" && st.Release == r.Tag && st.Commit == r.HeadSHA && st.PackageSHA == strings.TrimPrefix(a.Digest, "sha256:")
+	return st.Source == runSource(r) && st.Release == r.Tag && st.Commit == r.HeadSHA && st.PackageSHA == strings.TrimPrefix(a.Digest, "sha256:")
 }
 func candidateState(r Run, a Artifact, last string) State {
-	return State{Artifact: a.ID, Commit: r.HeadSHA, Last: last, Source: "public-stable", Release: r.Tag, PackageSHA: strings.TrimPrefix(a.Digest, "sha256:")}
+	return State{Artifact: a.ID, Commit: r.HeadSHA, Last: last, Source: runSource(r), Release: r.Tag, PackageSHA: strings.TrimPrefix(a.Digest, "sha256:")}
+}
+
+func runSource(r Run) string {
+	if r.Source == "" {
+		return "public-stable"
+	} // Existing v3 callers and journals.
+	return r.Source
 }
 
 // A public stable package is not authenticated by a detached signature. Trust

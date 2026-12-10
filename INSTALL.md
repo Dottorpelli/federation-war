@@ -1,9 +1,9 @@
 # Install Federation War
 
-**FW Updater 3.0.1 installs v0.1.6 directly.** Keep using an existing 3.0.1
-executable. Replace an older 3.0.0 updater manually because it cannot recognise
-the HD rank filenames. Backups, rollback and personal-file preservation remain.
-
+**Use FW Updater 3.1.1 for v0.1.7 — Veteran Honors.** Replace an older public
+updater once: versions 3.0.1 and 3.1.0 do not recognise all twenty expansion
+medal paths. The updater cannot replace its own executable. Backup, rollback
+and preservation of personal files remain available.
 
 ## Requirements
 
@@ -20,19 +20,21 @@ established by this release. The mod does not supply the retail executable,
 
 ## Recommended: public updater
 
-1. Download `FW-Updater.exe` from the
-   [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest).
-2. Use **BROWSE…** to select the folder containing your existing re-stta game installation.
-3. Select **01 CHECK FOR UPDATES**. For this release, the proposed mod version is
-   **v0.1.6**, with runtime revision **5f3b625**.
-4. Review the file changes and choose **02 INSTALL UPDATE**. The updater validates the
-   downloaded package and creates a backup of files it replaces.
-5. Use **03 LAUNCH STTA** or your existing re-stta launcher to start the game.
+1. Download `FW-Updater.exe` 3.1.1 from the
+   [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest),
+   replacing your older public updater executable.
+2. Use **BROWSE** to select your existing re-stta game installation.
+3. Use **REFRESH LIST** and choose **v0.1.7 — Veteran Honors**. Its runtime
+   revision is **3845047**.
+4. Use **VERIFY SELECTED** to download and validate that exact package.
+5. Close the game and launcher, review the changes and use **INSTALL SELECTED**.
+   The updater backs up changed files and snapshots current campaign saves.
+6. Use **LAUNCH STTA** or your existing re-stta launcher.
 
-The public updater needs no GitHub login, personal access token or private
-repository access. It installs versioned public release packages. Use this
-updater for the public stable channel; an earlier private development updater
-may follow a different feed.
+Refreshing the list, choosing a version and verifying a package do not install
+files. Changing the folder or selected version clears the prepared install.
+The public updater requires no GitHub login or private repository access.
+An earlier private development updater follows its own development feed.
 
 ## Settings and files
 
@@ -76,12 +78,12 @@ Useful settings, applied after restarting the game:
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.6.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.7.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.6.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.7.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and
@@ -110,6 +112,24 @@ update, or **RECOVER** if an installation was interrupted. **OPEN BACKUPS** open
 the backup location. To return to an earlier save format, also restore the matching
 earlier campaign save/checkpoint. Keep a separate copy of the current expanded
 save before doing so.
+
+### Returning to earlier equipment or medal versions
+
+Fleet Commlink adds `[FWCommV1]` campaign metadata; Harness Mk II uses the native upgrade flag. The runtime
+keeps a `.pre-comm-v1.bak` checkpoint before the first migration. Returning to a
+pre-COMM build requires a suitable earlier checkpoint to retain compatible state.
+
+Veteran Honors records twenty expansion medal flags and writes a legacy
+projection for the first ten. Saving in an older runtime can discard the ten
+new awards. Cumulative achievements can be awarded again at a later successful
+surviving debrief; Stormbreaker requires another qualifying 50-kill victory.
+The updater warns about these transitions and keeps campaign snapshots, but
+does not translate campaign formats. Retain the matching earlier checkpoint.
+
+Existing `medals.ini` files are preserved. Missing new medal sections use the
+runtime's defaults, so obtaining the new awards does not require replacing
+personal settings. Existing eligible veterans receive cumulative awards after
+their next surviving successful mission debrief, not merely by opening a profile.
 
 ## First launch and troubleshooting
 

@@ -1,144 +1,145 @@
-# Federation War Public Stable Updater
+# Federation War Updater 3.1.1
 
-**FW Updater 3.0.1** is an English native Windows application for the public
-Federation War stable channel. It adapts the existing FW-Updater-v2 interface,
-installation journal, backup and recovery system. It downloads precompiled game
-updates from public GitHub Releases. No GitHub account, token, GitHub CLI,
-browser runtime or separate Go installation is required to run the executable.
+A native English Windows updater with a named version selector, local package
+import and the Federation eagle in its header and window icon. It requires an
+existing working re-stta 0.3.1 installation and the owner's original game data.
+It uses only Go's standard library and native Windows controls.
 
-## Upgrade from updater 3.0.0
+Version 3.1.1 supports **v0.1.7 — Veteran Honors**, including its 139-file
+cumulative payload and all twenty expansion medal portraits. Earlier public
+updaters 3.0.1 and 3.1.0 do not accept the ten new medal asset names; replace
+their executable with this updater once before installing v0.1.7. Existing
+installation state, backups and private-updater credentials remain untouched.
 
-An existing 3.0.1 executable can install Federation War v0.1.6 directly.
-Download 3.0.1 manually if you still use updater 3.0.0.
-Version 3.0.0 deliberately rejects the new rank v6 filenames. Version 3.0.1
-accepts the exact reviewed v5 and v6 rank sets, retaining the same preservation,
-backup and rollback rules. It does not replace its own executable.
+## Choose a version
 
-## Prerequisites
+1. Replace your old updater with the new `FW-Updater.exe`, then open it.
+2. Select your existing game folder with **BROWSE**.
+3. Use **REFRESH LIST** to retrieve published versions from
+   [Dottorpelli/federation-war](https://github.com/Dottorpelli/federation-war).
+4. Choose a named version in the dropdown and read its summary.
+5. Use **VERIFY SELECTED** to download and validate that exact version.
+6. Close the game and launcher, then use **INSTALL SELECTED** and confirm the
+   displayed version. Changed files and current campaign saves receive backups.
+7. Use **LAUNCH STTA** or start the game normally.
 
-Use Windows 10 or later and an already working **re-stta 0.3.1** installation of
-*Starship Troopers: Terran Ascendancy*. You must supply your own original game
-files. This updater does not install the commercial game, install re-stta from
-scratch, or convert an unrelated re-stta version.
+Refreshing the list, selecting a version and verifying a ZIP do not install
+game files. Changing the selected version or game folder clears the prepared
+installation. Installation requires the same folder and selection that were
+verified; checks and downloads run outside the UI thread.
 
-The selected folder must contain nonempty `StarshipTroopers.exe`, `stta-re.dll`,
-`D3D.dll`, `units/st_db_attr.txt`, the existing `missions` directory, and either
-`D3D_orig.dll` or `stta-d3d-image.bin` for the native renderer. These checks
-identify a compatible folder structure; they do not prove the provenance or
-authenticity of the original game data.
+The list contains published stable release tags, newest first. It excludes
+drafts, prereleases and unrelated tags. Pagination is complete: a failed later
+page does not produce a misleading partial version history. The selected tag
+is resolved explicitly instead of silently installing the latest release.
 
-## Install an update
+## Use a local development build
 
-1. Download `FW-Updater.exe` from the project's public Releases page. Keep it
-   beside your game or in another convenient folder.
-2. Run it and choose your existing game folder with **BROWSE**.
-3. Select **CHECK FOR UPDATES**. The updater retrieves the latest public stable
-   release, downloads the package and verifies every required SHA-256 hash.
-4. Review the file list in **UPDATE LOG**. `REPLACE` files receive backups;
-   `PRESERVE` files are installed only when missing.
-5. Close the game and its launcher. Select **INSTALL UPDATE**, confirm the
-   displayed version and wait for **STABLE UPDATE INSTALLED**.
-6. Use **LAUNCH STTA** or start the game normally. The button uses `stta.exe`
-   when a developer/manual rebuild launcher is present; otherwise it uses the
-   upstream setup's launcher installed as `StarshipTroopers.exe`.
+The version list also names the reviewed local candidates **Planetfall**,
+**Federation Detail** and **Fleet Command**. Select one and open its cumulative
+game ZIP when requested. **OPEN LOCAL ZIP** also imports another compatible
+package already downloaded to your computer.
 
-Checking a release does not install game files. No program or script inside the
-downloaded package is executed. The updater deliberately cannot overwrite its
-own executable; replace the updater manually when a newer updater is released.
+The exact reviewed archive sizes, ZIP hashes and manifest hashes identify known
+builds. A file claiming one of those commits must match its recorded identity.
+HD4K/Eagle Eye and Sharp1440/Clear Horizon are aliases of the same builds.
 
-The default public project is
-[Dottorpelli/federation-war](https://github.com/Dottorpelli/federation-war).
-Anonymous GitHub rate limits can be resolved by trying again later.
+All local imports validate the legacy channel, commit, manifest, every payload
+hash, allowed paths and modes, bounded ZIP sizes and both Win32 x86 runtime
+DLLs. Source archives, debug-symbol archives and updater ZIPs cannot be installed
+as game updates. Unknown compatible packages are explicitly local packages:
+integrity checks do not independently authenticate their publisher.
 
-## Files and settings
+The public client remains anonymous. It never requests GitHub credentials,
+reads old private tokens, runs GitHub CLI or accesses private Actions. Importing
+a local candidate does not publish it. The complete names and feature summaries
+are in `VERSION-CATALOG.md`.
 
-The v0.1.6 package is the accepted cumulative runtime at commit
-`5f3b6256ac42742d7a07b189e405d20ddae2c95a`. It contains the matching `stta-re.dll`
-and `D3D.dll`, authored rank and medal artwork, six configuration files and
-technical documentation: **109 manifest entries plus `fw-update.json`**.
+## Installation and preservation
 
-| Files | Update behavior |
-| --- | --- |
-| Matching runtime DLLs, authored artwork and shipped documentation | Replace after backup |
-| `FederationWar/ranks.ini`, `FederationWar/progression.ini` | Replace after backup to apply the cumulative campaign balance |
-| `FederationWar/medals.ini`, `ui.ini`, `enemies.ini`, `visuals.ini` | Preserve existing files; install defaults only when missing |
-| Saves, `platoons`, `sessione`, `portraits`, `launcher.ini`, `restta.ini` | Never replaced by an update |
-| Original game EXEs, original renderer DLL and image data, original missions and unit data | Never supplied or replaced |
-| Locally generated HUD font caches and any files outside the explicit payload | Left in place |
+Use Windows 10 or later. A compatible folder contains nonempty
+`StarshipTroopers.exe`, `stta-re.dll`, `D3D.dll`, `units/st_db_attr.txt`,
+the existing `missions` directory and either `D3D_orig.dll` or
+`stta-d3d-image.bin`. The updater does not install the commercial game or
+convert another re-stta engine version.
 
-The client uses a reviewed path and mode allowlist. Publishing a future package
-with new asset paths or a different preservation policy requires a deliberate
-updater policy revision. Other source archives, symbols, documentation downloads
-and release attachments are never installed as game content.
+| Files | Behavior |
+|---|---|
+| Matching game DLLs, authored art and shipped documentation | Replace after backup |
+| `FederationWar/ranks.ini` and `progression.ini` | Replace after backup |
+| `medals.ini`, `ui.ini`, `enemies.ini` and `visuals.ini` | Preserve existing files; add only when absent |
+| Saves, platoons, sessione, portraits and launcher settings | Preserve; snapshot campaign files before installation |
+| Original game executables, renderer data, missions and units | Never supplied or replaced |
+| Files outside the reviewed payload | Leave in place |
 
-## Backup, rollback and recovery
+The reviewed v5 and v6 artwork paths remain supported, alongside the exact
+twenty reviewed medal filenames and their existing native/PNG suffixes. Both game DLLs are
+installed together. The updater does not execute programs or scripts from an
+update archive and cannot overwrite its own executable. Replace the updater
+manually when a newer updater is supplied.
 
-Modified files are backed up under
-`.fw-updater/backups/<update-id>/files`. Existing `platoons` and `sessione`
-content is additionally copied into `save-snapshot` before game files change.
-**OPEN BACKUPS** opens the backup directory.
+## Earlier versions, backup and recovery
 
-**ROLLBACK** restores the last changed files and removes files that the update
-introduced. It first verifies backup hashes and refuses to overwrite a file
-that someone has changed since the update. Current saved games are preserved.
-Rollback does not convert an expanded 28-person campaign back to an older save
-format; retain a compatible runtime for those saves.
+An older version may have a different campaign format or fewer features.
+Selecting one displays an appropriate compatibility notice. The updater
+preserves current saves and snapshots them but does not convert them. In
+particular, Fleet Command introduces `[FWCommV1]` and the Harness Mk II flag;
+retain a compatible checkpoint from before Fleet Command when returning to an
+earlier runtime.
+
+Veteran Honors stores its twenty expansion awards in `[FWCareerV2]` and also
+writes a legacy projection of the first ten. **Saving again in an older build
+drops the ten new awards.** Cumulative awards can be earned again at a later
+successful surviving debrief after returning to Veteran Honors; Stormbreaker
+requires another winning 50-kill sortie. Keep a Veteran Honors checkpoint
+before playing an older runtime. Selecting an older build displays the
+relevant medal and/or COMM compatibility notice.
+
+Backups are stored under `.fw-updater/backups/<update-id>/files`; campaign
+snapshots are under `save-snapshot`. **OPEN BACKUPS** opens this directory.
+
+**ROLLBACK** restores the last changed files and removes files that the last
+update introduced. It verifies backups and refuses to overwrite a file that
+was subsequently modified. Current saves are retained. Rollback and switching
+versions are separate operations.
 
 **RECOVER** restores the prepared backup after an interrupted transaction. The
 updater blocks another installation or game launch while a transaction is
-pending. State and backup records from FW-Updater-v2 remain readable. The public
-client does not read or change previously saved private GitHub credentials.
+pending. Existing v2/v3 installation state and journal formats remain readable.
+Local installation records identify their source instead of claiming to be a
+public release.
 
-## Public release protocol
+Clear Horizon, Federation Detail, Fleet Command and Veteran Honors are also recognized from
+their matching DLL pairs after manual installation. This read-only observation
+does not rewrite the installation journal or claim that all package files were
+installed. Before returning to an earlier build, the updater also checks the
+selected game's campaign files for the COMM and Veteran Honors save markers using bounded local
+reads. No save content is uploaded or rewritten by this check.
 
-The client requests only the configured project's public
-`/repos/<owner>/<repository>/releases/latest` API endpoint. Draft releases,
-prereleases and tags outside the stable `vX.Y.Z` format are rejected.
+## Release integrity
 
-Required release assets are:
+Public history comes from the configured repository's `/releases` endpoint;
+the selected release is read from `/releases/tags/vX.Y.Z`. Every installable
+public release must supply `fw-stable.json` and its matching
+`Federation-War-vX.Y.Z.zip`.
 
-- `fw-stable.json`: the stable descriptor below.
-- `Federation-War-vX.Y.Z.zip`: the direct cumulative update ZIP, including its
-  original `fw-update.json` schema-1 manifest.
-- `FW-Updater.exe`: a separate user download, never part of the installed
-  payload.
+The descriptor retains schema 1, stable channel and the legacy runtime channel.
+Its version, runtime commit, archive size, SHA-256 and manifest SHA-256 must
+agree with the release and GitHub asset metadata. Downloaded bytes and every
+manifest entry are checked before installation. Requests and redirects use
+HTTPS and approved public GitHub hosts; credentials are never forwarded.
 
-The descriptor has this shape:
-
-```json
-{
-  "schema": 1,
-  "channel": "stable",
-  "runtime_channel": "legacy-0.3.1",
-  "version": "v0.1.0",
-  "commit": "de726a18d1116cc018129ae25178f0bac73b7eae",
-  "package": {
-    "name": "Federation-War-v0.1.0.zip",
-    "sha256": "64 lowercase hexadecimal characters",
-    "size": 123456
-  },
-  "manifest_sha256": "64 lowercase hexadecimal characters"
-}
-```
-
-The example size and hashes are placeholders. Publication tooling must compute
-them from the actual ZIP bytes and the exact `fw-update.json` entry bytes.
-
-The client checks the descriptor's size and SHA-256 against its GitHub Release
-asset metadata. It then requires the package's size and SHA-256 to agree between
-the descriptor and GitHub asset metadata. After downloading, it checks the ZIP,
-the inner manifest, every listed file, the runtime commit, channel, paths and
-preservation modes. A missing GitHub `sha256:` asset digest stops the update.
-
-Connections and redirects must use HTTPS and GitHub's public release hosts.
-Requests are anonymous. Release assets and the descriptor are trusted through
-the configured GitHub project over HTTPS; this is integrity verification, not
-an independent digital signature or Windows code-signing certificate.
+These are integrity checks tied to the configured project, not an independent
+digital signature or Windows code-signing certificate. No runtime setting or
+user-supplied feed can redirect the updater to another repository.
 
 ## Build and verification
 
-The source uses only Go's standard library. The release toolchain is Go 1.27.5.
-From this directory, in PowerShell:
+The Windows workflow uses Go 1.27.5, GOOS=windows, GOARCH=386 and CGO_ENABLED=0.
+It runs `go vet` and the complete test suite, including the actual reviewed
+Veteran Honors archive, native UI selection and generated visual evidence.
+
+Build from this directory:
 
 ```powershell
 $env:CGO_ENABLED = '0'
@@ -148,25 +149,8 @@ go test -count=1 ./...
 go build -buildvcs=false -trimpath -ldflags '-H=windowsgui -s -w -X main.publicRepository=Dottorpelli/federation-war' -o FW-Updater.exe .
 ```
 
-The resulting Win32 GUI executable runs on supported 32-bit and 64-bit Windows.
-To configure an independently maintained public fork at build time:
-
-```powershell
-go build -buildvcs=false -trimpath -ldflags '-H=windowsgui -s -w -X main.publicRepository=Owner/Repository' -o FW-Updater.exe .
-```
-
-Use the repository owner's exact public spelling. No runtime configuration
-file, environment variable or user-supplied URL can redirect the installed
-updater to another feed.
-
-Portable tests cover anonymous stable discovery, tampered hashes, invalid
-releases, strict manifest and path policy, real file installation, preservation,
-backup, conflict-aware rollback, interrupted recovery and unsafe linked paths.
-On Windows, the same core tests exercise native file replacement, process checks
-and an additional exclusive updater-lock test. Set `FW_PUBLIC_PACKAGE` to the
-audited release ZIP to additionally validate and install/rollback the actual
-109-file package in a temporary game-folder fixture.
-
-These tests do not constitute an interactive Windows GUI session, an original
-game-data playthrough or a live public-channel acceptance test. Record those
-separately after the public release is available.
+Set `FW_PUBLIC_PACKAGE` and `FW_LOCAL_PACKAGE` to the reviewed cumulative
+archive to enable real-package installation, local recognition and rollback
+tests. Set `FW_UI_ARTIFACTS` to an output directory for native Windows visual
+evidence. The tests use temporary installation fixtures and no original game
+assets. They do not establish gameplay acceptance of any selectable build.

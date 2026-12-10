@@ -8,7 +8,7 @@ The cumulative runtime is generated from two identified inputs:
    `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`, from
    <https://github.com/maluramichael/re-stta>.
 2. The complete Federation War cumulative overlay from runtime revision
-   `5f3b6256ac42742d7a07b189e405d20ddae2c95a`, exported into `overlay/`.
+   `384504793c45826e14791a06531e8275a18766d8`, exported into `overlay/`.
 
 The source bundle contains every overlay Python module, C/C++ header, test
 source and test-generation template needed by `apply.py`, plus all six INI
@@ -36,7 +36,13 @@ into full route nodes. The HD front-end target, rank-v6 atlas density, adaptive
 bitmap icons and higher-density native font frames are included with their
 regressions. The v0.1.6 source reconstruction, 1440p mission target, compact HUD,
 model refinement, longer draw LOD and terrain detail policies are also included.
-These 139 inputs are the complete cumulative runtime source set.
+Veteran Honors also includes the accepted briefing glyph/equipment precision
+work, Fleet Commlink support accounting, Combat Harness Mk II, twenty extension
+medals with classic artwork, V2 award persistence and the expanded profile view.
+These **175 inputs** are the complete cumulative runtime source set. They
+include the `test_equipment_extensions_native_editor.inc` fixture consumed by
+the equipment editor regression generator, alongside the Python, C/C++, INI and
+artwork inputs.
 
 The original exact-checkout and clean-tree guards in `apply.py` remain intact.
 The build helper adds a prominent Federation War modification notice to each
@@ -65,8 +71,10 @@ identity of the already tested DLL package.
 
 ## Release maintenance
 
-The updater's current stable payload policy admits the 109 paths in this
-release's manifest and their explicit preserve/replace modes. A future release
+The updater's current stable payload policy admits the 139 paths in this
+release's manifest and their explicit preserve/replace modes. The ten new
+medal families add 30 authored files; public updaters predating the compatible
+Veteran Honors client do not admit these paths. A future release
 that adds an installation path or changes one of those modes must update the
 updater policy and ship a compatible client. Run that candidate package through
 the updater's real-package policy test before publication. Source snapshots and

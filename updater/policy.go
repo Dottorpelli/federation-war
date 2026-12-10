@@ -38,6 +38,10 @@ var stablePayloadModes = func() map[string]string {
 		"00_SealOfReturn", "01_FlintNeedle", "02_WatchOrbit", "03_CopperBreach",
 		"04_BlackMeridian", "05_BughouseI", "06_KlendathuService",
 		"07_AssaultQualified", "08_FieldEndurance", "09_SectionLeader",
+		"10_ArachnidReaper", "11_ExterminationCross", "12_VeteranStar",
+		"13_MasterOfArms", "14_LivingLegend", "15_IronVanguard",
+		"16_CampaignLaureate", "17_Stormbreaker", "18_SteelGuardian",
+		"19_FederationParagon",
 	}
 	for _, medal := range medals {
 		for _, suffix := range []string{"_hd.png", "_hd.ppm", "_hd_l.ppm"} {

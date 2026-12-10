@@ -1,357 +1,322 @@
-# Technical changes and validation — v0.1.6
+# Technical changes and validation — v0.1.7 Veteran Honors
 
-1440p mission rendering, source texture detail and retained gameplay fixes — 9 December 2026.
+10 December 2026. Cumulative modification for the **re-stta 0.3.1 rebuild**.
 
-This cumulative release uses runtime revision `5f3b6256ac42742d7a07b189e405d20ddae2c95a` for the
-**re-stta 0.3.1 rebuild**. The public game ZIP retains the exact bytes of its
-successful Windows build. The upstream version remains 0.3.1.
+Veteran Honors publishes the runtime accepted by the owner at commit
+`384504793c45826e14791a06531e8275a18766d8`. It includes the classic medal artwork,
+ten additional veteran awards, Fleet Commlink, Combat Harness Mk II and the
+briefing precision work, together with the preceding career, platoon, graphics
+and stability changes. The upstream engine remains re-stta 0.3.1.
 
-## Sharper mission rendering and source reconstruction in v0.1.6
+## Release identity and contents
 
-The accepted runtime is `5f3b6256ac42742d7a07b189e405d20ddae2c95a`, from Windows
-run 48353773282, job 148481222954. Both the public runtime ZIP and matching
-symbols ZIP preserve the accepted artifacts byte for byte. The public source
-exports all 139 cumulative runtime inputs from that revision; its upstream pin
-remains re-stta 0.3.1 commit `86b09fb9666b5cdabc0cf05d503260a80d25c5e6`.
+| Item | Accepted identity or count |
+| --- | --- |
+| Runtime revision | `384504793c45826e14791a06531e8275a18766d8` |
+| Runtime source tree | `cd3e6ce08e684d61eafadf8612576501024f5cba` |
+| Pinned upstream | `86b09fb9666b5cdabc0cf05d503260a80d25c5e6` |
+| Accepted Windows workflow | Run `48431699770`, attempt **2**, job `148767951916` |
+| Native test programs passed | **48** |
+| Installed payload | **139 files**, plus `fw-update.json`: **140 ZIP entries** |
+| Project artwork | **120 files**: 60 rank files and 60 medal files |
+| Exported cumulative runtime source | **175 inputs** |
+| Compatible public updater supplied | **3.1.1** |
 
-### Display resolution and HUD
+The public runtime ZIP preserves the bytes of the accepted Windows package.
+The separately distributed debug symbols come from that same build; both DLLs'
+CodeView identities match their PDBs. `release.json`, `release-audit.json` and
+`fw-stable.json` record the exact package, manifest, DLL and symbol hashes and
+sizes. `SHA256SUMS.txt` covers the final release assets.
 
-At a 2560×1440 output, launcher Auto can retain a 1280×720 logical scene.
-`SceneHD=1` renders supported mission scenes into a larger target before the
-native presentation step, reaching 2560×1440 in that case. Camera calculations,
-logical view dimensions, selection and pointer coordinates remain native.
-The target is bounded by an 8,294,400-pixel limit and 450% density, with native
-fallback for unsupported presentation paths or resource failures. Depth,
-viewport and render-target ownership use the same guarded lifecycle as the HD
-front-end. A successful COM return alone is not used to infer the active target;
-recovery verifies the actual target before permitting drawing or presentation.
+The source export contains all required Python modules, C/C++ sources, tests,
+default configurations and production medal masters. It includes
+`overlay/test_equipment_extensions_native_editor.inc`, which the equipment
+editor regression generator consumes. Every one of the 175 inputs is bound to
+its original Git blob, SHA-256 and size in `source-inputs.json`.
 
-The compact HUD defaults to 100%. With `Compact=1`, an older shipped 150% value
-is interpreted as 100%; other explicit scale choices retain their meaning.
-The detail pass reconstructs supported bitmap icons directly from their source,
-with bounded colour ranges, alpha-aware samples and verified sprite-cell edges.
-Native bitmap font items retain the earlier crisp path. The earlier 64 MiB HUD
-detail budget is promoted to 128 MiB under the quality default, within the same
-128 MiB hard limit. Settings files retain their `preserve` installation mode.
+Original game executables, extracted graphics, fonts, models, missions, voices,
+saves, portraits, account data and private development history are excluded.
+Rebuilding the mod uses the pinned public upstream source and does not require
+a private repository or the image-generation service. See [SOURCE.md](SOURCE.md),
+[BUILDING.md](BUILDING.md) and [ARTWORK.md](ARTWORK.md).
 
-### World materials and geometry
+## Classic medals and veteran progression
 
-The world-texture path now supports a 4× top level. Where an existing authored
-2× master is available, its pixels form the exact middle level; the native lower
-mips remain unchanged. The reconstruction preserves parent alpha and unused bits
-in the supported packed pixel formats. Known effect cells are isolated during
-filtering. Unverified effect atlases retain an exact available master at 2× or
-the native image, avoiding guesses about sprite boundaries. The native texture
-sampler remains unchanged. Size, device and memory pressure can fall back to 2×
-or the original image, within the existing 256 MiB extra-texture budget.
+The catalogue contains **28 entries**: eight original medals, ten earlier
+Federation War additions and ten new veteran decorations. **Field Endurance
+remains reserved**, with no active award condition, so 27 entries have an award
+route. The artwork pass does not activate that reserved medal.
 
-The quality preset promotes earlier shipped defaults to texture scale 4,
-two bounded curved-edge refinement passes and terrain detail 225%. The model
-selector keeps detailed draw LODs to twice their native distance by scaling only
-the render-distance input. The original LOD selection algorithm, model pose,
-attachments, bounds and gameplay geometry remain intact. Terrain uses the
-original height/grid data; it receives no invented height samples. Flat and
-protected hard features are retained rather than indiscriminately tessellated.
-`QualityPreset=0` uses the literal per-feature settings described in INSTALL.md.
+The first ten extension medals have been redrawn in the approved classic style:
+rectangular cloth ribbons, compact pendants, restrained metal relief and a dark
+navy background. The ten new medals use the same style. There are twenty
+128×256 opaque RGBA production PNGs and forty native P7 texture variants.
+Packaging copies the PNGs and RGBA pixels without palette conversion,
+quantization, sharpening or further resizing. The original eight medal images
+continue to come from the player's installed native atlas.
 
-### Validation scope
+The dossier retains the native three visible medal slots and scrolling
+controls, extended to all 28 entries. Missing extension artwork has a text
+abbreviation fallback. Original award fields and native award conditions remain
+intact.
 
-All 40 native Windows test programs passed for the accepted build with no
-compiler warnings or errors. Selected graphics checks are recorded below;
-the six crowd/equipment regressions and previous game-system tests remain.
+### Ten new decorations
 
-| Graphics regression | Accepted Windows checks |
-| --- | ---: |
-| Front-end and mission target, viewport, input and rollback | 357,351 |
-| HUD detail and cell/UV invariants | 3,164 |
-| HUD icon surface and density paths | 1,430 |
-| Rank atlas and logical geometry | 19,277 |
-| Model geometry invariants | 15,183 |
-| World texture reconstruction and native source paths | 22,810 |
+The following are the shipped defaults. Percentages modify the named attribute;
+they are not direct percentages of weapon damage or hit probability. Existing
+custom entries in the preserved `FederationWar/medals.ini` take precedence.
 
-The texture test includes 18 original source-loading scenarios and 21 new
-quality scenarios. Additional local checks used original assets without
-including those assets in the release: 4,582 world texture files were exercised
-at 4×; the full eligible texture audit passed 829,246,549 invariant checks.
-Geometry checks covered 322 original models and passed 610,758 invariants.
-These are source/pixel/geometry checks, not a simultaneous GPU residency count
-or a frame-rate benchmark. Resident CPU texture reconstruction for the complete
-catalogue took about 114.7 seconds at the new quality versus 14.8 seconds for the
-previous 2× path on the audit host; this measures preprocessing only. Runtime
-loads and caches only requested resources within its budgets.
+| Medal | Requirement | Default effect |
+| --- | --- | --- |
+| Arachnid Reaper | **501 cumulative personal kills**, strictly more than 500 | **HP +15%, ACC +10%** |
+| Extermination Cross | **1,000 cumulative personal kills** | **ARM +20%, ACC +15%** |
+| Veteran Star | **20,000 total career XP** | **HP +20%, SPD +5%** |
+| Master of Arms | **30,000 total career XP** | **ARM +15%, RANGE +15%** |
+| Living Legend | **45,000 total career XP** | **HP +35%, PSI +20%** |
+| Iron Vanguard | **10 surviving campaign victories** | **HP +20%, ARM +15%** |
+| Campaign Laureate | **15 surviving campaign victories** | **RANGE +15%, SPD +5%** |
+| Stormbreaker | **50 personal kills in one successful mission**, and survive | **HP +15%, SPD +10%** |
+| Steel Guardian | **20 surviving campaign victories** | **HP +25%, ARM +25%** |
+| Federation Paragon | **1,500 kills, 30,000 XP and 15 surviving victories**, all required | **HP +25%, ARM +15%, SPD +5%** |
 
-The owner subsequently accepted this exact runtime as visually excellent and
-stable in their play session. Automated tests do not establish complete mission,
-driver or 4K performance coverage. The assistant has not performed an independent
-interactive Windows game test. Original game images, models, private inventories
-and diagnostic screenshots are excluded from both the runtime and source ZIPs.
+Awards are checked after a successful surviving campaign debrief commits the
+mission's kills, experience and completed-mission count. Training and failed
+missions do not award these decorations. Veterans who already meet cumulative
+thresholds receive the corresponding awards at their next qualifying debrief;
+opening a profile or loading a save alone does not grant them. Stormbreaker
+requires a newly completed qualifying sortie. XP thresholds are total career
+experience, independent of officer quotas that can delay promotion.
 
-## Crowded-scene stability
+Each decoration is awarded once. Higher kill or mission milestones retain the
+earlier medals instead of replacing them. Federation War percentages from
+grades, original-medal additions and extension medals are summed by attribute
+and applied once. Reopening the profile or reloading a campaign does not
+compound these modifiers.
 
-### Nest-spawn placement
+`RANGE` changes sight/perception; grade `FireRange` is the separate weapon
+engagement-distance setting. `ARM` scales the existing consumable armour pool
+and is not damage reduction; a percentage alone does not create armour from a
+zero pool. `PSI` increases an existing psychic reserve without unlocking a class
+or ability. `STR` is not a blanket weapon-damage multiplier. The normal native
+accuracy roll saturates at 60 effective ACC, while range, angle, obstruction and
+other firing checks remain separate. The new rewards consequently combine
+accuracy with health or armour and also reward mobility and perception.
 
-The placement of newly spawned bugs now copies only the vertical
-coordinate required by the native position calculation. This corrects
-an oversized local-vector transfer while retaining the same base
-selection, random draws, horizontal coordinates and collision query.
-Hive quotas, spawn timing and mission scripts keep their existing behavior.
+For non-armour attributes, the effective value is:
 
-### Render buffers and clipped geometry
+`(native soldier value + native equipment value) × (1 + summed FW bonuses / 100)`
 
-Cached render buffers are now selected by both vertex and index capacity.
-Terrain and models share the native free list but request different sizes;
-the old acquisition path could return a smaller terrain allocation for a
-larger model request. Smaller buffers remain owned and available for compatible
-requests. The existing lock, cleanup and delayed-publication protections remain.
+Armour includes an equipped Harness Mk II increment before this multiplier,
+then adds configured flat grade and original-medal armour points. Permanent
+native changes made by original medals already belong to the native soldier
+value; they must not be added arithmetically to later percentage modifiers.
+The complete shipped configuration is in
+[`overlay/config/medals.ini`](overlay/config/medals.ini), and the cumulative
+runtime's `README-CAREER.md` contains the complete 28-entry catalogue.
 
-Clipped polygons now reserve the number of indices their triangle fans actually
-emit: `3 * (vertex_count - 2)`. The previous guards reserved only `vertex_count`
-indices. Five clipped vertices require nine indices, so six free index slots
-are insufficient even when many vertex slots remain. Native vertex caching can
-produce that combination. The native clipped writer and the shared batch helper
-now check the full requirement before acquisition or flush/retry. Geometry,
-triangulation, formats and native batch sizes are unchanged.
+## Fleet Commlink
 
-### Path-search capacity
+Fleet Commlink uses one of the four device slots. It can be equipped only by
+the **current strike-team commander, Third Lieutenant or higher**. Another
+higher-ranking officer is not eligible merely because of rank. Changing the
+commander releases the previous commander's radio. The live checks also require
+the commander to be alive and present in the mission.
 
-The native path search could dereference a missing record when its finite pool
-was exhausted, both at initialization and during expansion. It now restores the
-open, closed and currently detached records through the existing list helpers,
-invalidates stale graph-node generation tags, clears the goal reference and
-returns the existing no-path result. The caller already accepts that result.
-This avoids the invalid access while preserving successful-path costs,
-heuristics and ordering. The normal 800-record search capacity is unchanged.
+The radio grants **two additional airstrikes and two additional Medevac
+recoveries**, gated independently by the mission's originally authored support
+allowances. An original airstrike allowance of zero remains ineligible for the
+airstrike bonus; an original Medevac allowance of zero remains ineligible for
+the radio's recovery bonus. A separate native medal or scripted recovery grant
+does not make an otherwise unsupported mission eligible. Existing scripted
+support locks and the final extraction command retain their native behavior.
 
-### Neighbour collection and hive pressure
+Spent uses remain spent when equipment or command eligibility changes. There
+is no periodic regeneration or extra grant from reopening the briefing. Native
+Silver Bolt recovery bonuses and later scripted grants remain separate. The
+mission equipment icon is passive and does not consume a device charge.
 
-The earlier neighbour-output bound is retained and now exercised directly by a
-native x86 regression. The test covers original distance/filter behavior, hit
-flags, full and zero capacities, packed lists in the 2,000 × 100 pointer arena,
-and the final allocation boundary.
+The radio uses the player's installed `common/textures/comm1.ppm`. Its original
+image is not redistributed. The implementation uses a reserved extension word
+for device-slot ownership; the native item type remains `-1`, and the UI-only
+radio token is intercepted before native catalog and stock lookups. The native
+catalog retains its 214 entries.
 
-This release does not reduce enemy numbers, hive pressure or campaign waves.
-The hive counter is not a total object limit: directly scripted actors, workers,
-projectiles, effects and search records have different accounting. Proximity
-reactivation can also fill a hive's available quota immediately. A visible
-count of about 70 enemies therefore does not identify a particular pool limit.
+## Combat Harness Mk II
 
-Diagnostics prefixed `FW CROWD:` remain in `stta-re.log` and `stta-d3d.log`.
-The new `path-search-pool-empty` marker reports the phase and search capacity.
-Counters log their first four events and later powers of two to bound traffic.
-The package's `CROWD-STABILITY.md` describes the source evidence and limitations.
+Combat Harness Mk II is a **70 Upgrade Point purchase once per platoon**, in the
+native post-mission upgrade screen. It upgrades standard harness equipment,
+including already assigned harnesses. A purchase can be undone for all 70
+points while still pending in the same upgrade screen; a previously committed
+upgrade cannot be sold repeatedly.
 
-## Equipment access after promotion
+For compatible weapons, Mk II provides **50% more ammunition than the final
+standard-harness capacity**, after the cumulative mod's existing ammunition
+adjustment. Half-magazine ties round upward: 13 magazines become 20, and 10
+become 15. The multiplier applies only where the original harness allowance
+exceeds the ordinary allowance. Native nuclear/sniper exclusions, weapon slots,
+weapon damage, fire rate, reload behavior and supply costs retain their rules.
+Deployment grants, reload/refill logic and HUD capacity use the same allowance.
+The Mk II deployment path activates native harness mode before the first weapon
+assignment so the initial ammunition grant uses the upgraded capacity.
 
-The extended career makes native officer families 7 and 8 (Major and Colonel)
-reachable. Their original armor-eligibility rows were unused and empty. A native
-promotion also clears the equipped suit, so these officers could lose access to
-Power Armor in the briefing.
+The added armour equals half the smallest positive suit armour increment in
+the loaded native catalog. With original game data, the Third Class Scout suit
+adds 25 ARM, so Mk II adds **12.5 ARM before grade and medal modifiers**. This is
+a flat equipment increment to the consumable native armour pool. It grants no
+extra health, speed, accuracy or suit-only weapon privilege, and cannot be
+combined with a suit.
 
-Only the armor-table lookup now aliases those two families to the highest native
-lieutenant family, 6, when the extended career is enabled. Saved rank, experience,
-title and promotion behavior remain unchanged. Other families and disabled-career
-behavior retain their original table rows. Campaign unlocks, specialization,
-sex-specific suits, weapon checks and combat-harness rules are preserved.
+Mk II retains native Combat Harness type 203 and its persisted
+`UPGRADES[203]` flag. It uses the installed `common/textures/harness2.ppm` image;
+that original asset is not included in this package.
 
-In C1M5, this restores the appropriate Command III suit; Command II and I still
-require their later campaign stages. An already promoted officer uses the fix
-when equipment selection is opened again, without restarting the campaign.
+## Save formats, migration and returning to older builds
 
-## Mission keyboard commands
+### Career awards
 
-The four-squad HUD relocated the per-soldier command masks. One equivalent
-address expression in the native keyboard-order path still read the old
-location, so an enabled order could be rejected before reaching its button.
-The correction makes that reader use the same relocated mask as the native
-writer and tooltip path. It preserves the original key bindings, button
-activation, selection rules and simulation commands.
+`[FWCareerV2]` persists twenty extension award bits while retaining the original
+eight medal fields and the native soldier record size. Existing V1 award words
+remain readable and retain the first ten awards and recorded theatre count.
+Unknown nonzero tail values are not interpreted as medals or overwritten.
 
-This path includes Stop and related mission-order shortcuts. Formation and
-quick-selection events use separate branches. A dedicated regression extracts
-the actual keyboard dispatch, HUD eligibility and Stop action branches and
-executes them on Windows x86; its controlled engine endpoints do not replace
-interactive playtesting.
+The save also writes a `[FWCareerV1]` projection for the first ten extension
+medals. A prior ten-medal build can retain those ten awards, but **saving again
+with that older build discards the ten new awards**. After returning to Veteran
+Honors, cumulative kill, XP and mission thresholds can award the corresponding
+medals again at the next successful surviving debrief. Stormbreaker requires
+another winning 50-kill sortie. Keep a copy of the newer save before playing
+and saving in an older runtime.
 
-## Briefing selection
+### Communications equipment
 
-Normal interface refreshes now retain the selected soldier. Previously, a
-button's state-clearing message could be interpreted as a fresh click on its
-portrait, returning selection to the lieutenant. The handler now responds to
-the native activation message. Explicit portrait clicks and equipment changes
-continue through their original native paths.
+`[FWCommV1]` stores communications equipment for the 64 roster positions.
+Campaigns without the section load with no radio equipped. Before first
+replacing an older campaign file, the mod retains a `.pre-comm-v1.bak` copy.
+Version, structure and occupied-slot conflicts are validated before extension
+state is applied, and the native campaign checksum includes the new section.
+The Harness Mk II ownership flag uses the existing native serializer.
 
-## More carried ammunition
+Fleet support consumption is mission runtime state initialized by normal
+mission startup. The campaign serializer is not an in-progress mission
+snapshot, and this release does not add in-mission snapshot saves.
 
-Finite Terran weapons receive **30% more carried magazine capacity**, starting
-from their native allowance. The result is rounded to the nearest whole
-magazine, with half-magazine ties rounded upward:
+The updater preserves current saves and takes campaign snapshots, but rollback
+or choosing an older release does not translate save formats. Use a compatible
+checkpoint when returning to a runtime predating COMM or the expanded platoon.
 
-| Native allowance | New allowance |
-| ---: | ---: |
-| 1 magazine | 1 magazine |
-| 2 magazines | 3 magazines |
-| 4 magazines | 5 magazines |
-| 5 magazines | 7 magazines |
-| 8 magazines | 10 magazines |
-| 10 magazines | 13 magazines |
+## Briefing precision and retained visual features
 
-The rounded result means the percentage change for an individual weapon can
-differ from exactly 30%. The original armor and combat-harness rules select the
-starting allowance; their existing benefits and restrictions remain. Twin-gun
-suits and weapons sharing an ammunition family keep their native accounting.
+This runtime includes the accepted additional treatment for **Strike Team** and
+**Trooper Equip** labels. It reconstructs supported BigItalic glyph coverage
+from authenticated installed bitmap cells while retaining the typeface,
+advances, baseline, tint and rotation. Unsupported or modified source glyphs
+retain the earlier treatment. Decorative lettering is not replaced with Arial,
+and no font file is supplied.
 
-Deployment, ammunition HUD denominators and supply deficits use the same
-capacity query. Rounds per magazine, damage, firing speed, reload behavior and
-the cost of each native supply grant are unchanged. The original distinction
-between loaded and reserve clips is retained, including the native ability to
-refill the reserve while a magazine is loaded.
+The precision pass also applies bounded contrast to recognized 32-pixel unit
+and equipment pictures and the installed gold Federation badge. Source colour,
+alpha and sprite-cell boundaries remain authoritative; this does not invent
+missing weapon or face details. `BriefingPrecision=0` restores the preceding
+source treatment without changing scene resolution, HUD size, ranks or world
+settings. The relevant configuration remains in preserved `ui.ini`.
 
-This change needs no new configuration file or updater. It does not replace
-original weapon attributes, increase device charges or modify enemy weapons.
-Reading an existing save does not refill or repeatedly multiply its current
-ammunition. A fresh deployment or normal resupply uses the enlarged allowance.
+The cumulative rendering features remain: an optional full-resolution mission
+target, higher-density front-end, compact 100% HUD default, source-aware UI
+filtering, rank-v6 density cells, 4× top-level world texture reconstruction,
+bounded curved-edge refinement, longer draw LOD and terrain detail. Supported
+HD targets are capped at 8,294,400 pixels and 450% density; optional world
+texture and HUD picture budgets remain bounded at 256 MiB and 128 MiB.
+Resource failures and unsupported paths retain lower-density or native fallbacks.
 
-## Retained cumulative features
+Camera and input coordinates, model poses and attachments, collision geometry,
+original terrain heights and native simulation remain unchanged by these
+visual controls. Classic settings remain available. Full technical history for
+the inherited graphics and crowd fixes is preserved in the
+[v0.1.6 technical notes](https://github.com/Dottorpelli/federation-war/blob/v0.1.6/TECHNICAL_NOTES.md);
+its historical build identities and counts describe that earlier release.
 
-- Four squads grow through the campaign to **24 ordinary troopers and four
-  specialists**. Each squad supports six ordinary members and one specialist.
-- **Four device slots** accompany the two native weapon slots. Briefing
-  assignment, normal and gold frames, mission targeting/consumption, and save
-  metadata cover the complete row.
-- Campaign supplies expand with native progression, including six designators
-  and field binoculars in campaign one and twelve from C2M1.
-- Squad labels **1–4**, the continuous side control, and the briefing
-  reserve/map/Xenograph layout retain the earlier corrections.
-- Careers, fifteen visible grades, extra medal rules, authored rank/medal art,
-  HUD scale/detail, optional visual enhancement, nest-pressure settings, and
-  crowd-path checks and diagnostics remain included.
+The cumulative package also retains the four-squad, 28-deployed-trooper layout,
+four device slots, extended grades, campaign balance, briefing selection and
+keyboard-order fixes, ammunition improvements, senior-officer equipment access
+and the bounded crowd/render/path-search corrections. These fixes retain native
+success-path behavior and do not imply unlimited actor or command capacity.
+The native 2,000-record unit pool and broader route/command-pool recovery
+contracts remain known limits.
 
-See [README.md](README.md) for the full overview and [INSTALL.md](INSTALL.md)
-for settings, installation and save compatibility.
+## Updater compatibility and preservation
 
-## Validation
+The ten additional medal families add **30 new installed artwork paths**. The
+public release therefore supplies **FW Updater 3.1.1**, whose explicit policy
+admits the current 139-file payload while retaining the older reviewed rank
+and medal paths. Public clients predating this compatible policy reject the
+new paths; replace the updater executable once before installing this public
+release. The updater is distributed separately and does not replace itself.
 
-Both DLLs built on Windows x86 under the existing `/W4 /WX` gate. All
-**40 native test programs passed** in the matching runtime workflow.
-The four crowd regressions execute extracted production code with controlled
-engine/resource endpoints:
+The public client offers named stable versions, local ZIP verification and the
+Federation header emblem. Public discovery remains anonymous and separate from
+the owner's private Actions updater. Selecting an older release does not
+silently substitute the latest version. Its rollback notices distinguish newer
+COMM and career metadata from older compatible checkpoints.
 
-| Added test area | Passed checks |
-| --- | ---: |
-| Native neighbour collection and packed output bounds | 413,041 |
-| Native render buffers, ownership and clipped index capacity | 4,888 |
-| Native path-search exhaustion, cleanup and retry | 8,606 |
-| Corrected native spawn position, random/collision contract and output bounds | 122,540 |
+Both runtime DLLs are installed together. `ranks.ini` and `progression.ini`
+replace the previous defaults after backup. `medals.ini`, `ui.ini`, `enemies.ini`
+and `visuals.ini` remain preserve-if-present, so existing custom values take
+precedence; missing defaults are installed. Saves, portraits and launcher
+settings are preserved. No program from the update archive is executed.
+See [INSTALL.md](INSTALL.md) and [the updater guide](updater/README.md).
 
-The spawn suite exercises only the corrected production function. It
-covers the three native placement modes, terrain-query and fallback
-paths, exact vertical-coordinate bits, random-draw counts and output
-bounds, including repeated placement. These controlled checks do not
-simulate a full mission.
+## Validation and acceptance
 
-The senior-officer suite passed **26,274 checks** on Windows x86.
-It executes the actual armor gate, native catalog collector and promotion
-reset. Its matrix covers all 15 visible grades, 18 suit variants, three
-campaign stages, specialization, sex-specific models and disabled-career
-behavior while checking that saved rank, XP and equipment remain unchanged.
+The accepted runtime run and job listed above built both DLLs for Windows x86
+under the existing compiler warning gate. **All 48 native test programs passed,
+with zero compiler warnings or errors.** The artifact inventory, every payload
+hash, both PE32/x86 DLL identities and their matching PDB signatures were
+verified. The test target list and recorded results are in `release.json`.
 
-Legacy neighbour/render comparisons use deliberately allocated guard storage;
-the old path search uses a checked accessor that stops before a null access.
-These demonstrate the specific old failure contracts without accessing memory
-outside the fixtures. The renderer and neighbour programs require MSVC Win32.
-Their engine and COM endpoints are controlled fixtures; the upstream suite
-skips its unavailable DirectDraw device-loss scenario in this CI environment.
-The path-search suite also has a separately reported portable pointer fixture;
-it is not used as a substitute for the native Windows gate.
+The added regression coverage includes commander/rank admission, occupied
+slots and radio replacement, campaign migration, support eligibility and
+consumption, upgrade purchase/refund, initial weapon grants and ammunition
+capacity, native damage consumption, twenty-bit medal persistence, old-format
+projection, threshold boundaries and the production medal-profile drawing and
+scrolling paths. Existing career, platoon, briefing, graphics, formation and
+crowd tests remain part of the same suite.
 
-Earlier native regressions continue to cover briefing selection (1,508 checks),
-ammunition rules (25), deployment/reload/HUD/supply (634), and mission keyboard
-orders and Stop (7,597). Equipment suites exercise hit testing, drag/drop,
-assignment, targeting, cancellation and consumption. Rendering tests include
-100%, 150% and 200% HUD scales, nonzero origins and odd viewport dimensions.
-The complete test target list is recorded in `release.json`.
+Public source preparation has separately applied all 175 exported inputs to
+the exact upstream pin. Regenerated artwork matched the accepted package:
+all 60 medal files and 30 native rank texture files matched byte for byte;
+the 30 rank PNGs matched decoded RGBA pixels, with compression differences
+between platforms. The public release retains the accepted artifact bytes.
 
-The package retains **109 manifest entries**; the source bundle has
-**139 cumulative runtime inputs**. English updater **3.0.1** recognises the exact
-new rank-v6 paths while retaining rank-v5 compatibility and all preservation
-rules. Its Windows suite has 17 tests; the publication workflow uses this real
-package for installation, preservation, rejection and rollback checks, and
-reproduces the independently built executable. Players must replace an older
-3.0.0 updater manually before installing this update.
+The manual public publication workflow verifies the staged hashes and source
+snapshot, rebuilds both DLLs, runs all 48 native programs, exercises the actual
+candidate package through the updater's installation/preservation/rollback
+checks, and reproduces the separate updater executable before promotion.
+A successful rebuild validates source correspondence; it does not replace or
+relabel the owner's accepted runtime package.
 
-### Limits of the evidence
+### What has and has not been playtested
 
-The initial logs were copied after the game had been restarted. A later
-Royalty I report on the preceding private candidate described a freeze followed
-by manual termination; those logs did not contain the stalled thread's stack.
-Neither set of logs identifies the spawn-coordinate defect as the cause of
-that particular freeze. Private diagnostic inputs are not distributed.
+After installing the current private update, the owner reported:
+**“Versione soddisfacente. Pubblica.”** This is user-reported acceptance of the
+runtime and explicit authorization for public release. The assistant has not
+independently played a mission on the owner's Windows installation;
+`interactive_gameplay_tested: false` records that distinction.
 
-The owner accepted runtime 5f3b625 as visually excellent and stable in their
-play session, and explicitly requested public release. `release.json` records this user-reported visual
-acceptance separately from the automated Windows results. The assistant did
-not independently play a mission or measure rendering performance on the
-owner's machine; `interactive_gameplay_tested: false` preserves that distinction.
-This acceptance does not establish coverage of every mission, configuration or
-graphics driver.
-The native **2,000-record unit pool remains a known limit** whose mandatory
-mission-actor callers need a broader recovery contract. The separate shared
-route-copy and command-pool boundaries are not certified as generally
-recoverable either. These local fixes do not promise unlimited hordes.
+Asset-free tests and the owner's acceptance do not establish coverage of every
+mission, graphics driver, display mode or 4K performance configuration. Native
+tests use controlled engine/COM endpoints where required; the upstream suite's
+unavailable DirectDraw device-loss scenario is not an interactive device test.
 
-Keep the three game logs immediately after a failure, before relaunching the
-game. For a freeze, capture the actual game process's memory dump while it is
-still unresponsive and before ending it. Record **INSTALLED BUILD** from the
-updater; the update ZIP also contains `fw-update.json` with the package identity.
-
-Field Endurance's medal rule remains reserved. Expanded saves require a
-compatible expanded runtime.
-
-## Release identities and source
-
-The release supplies the cumulative package, stable descriptor, matching debug
-symbols, public updater and corresponding source as separate assets.
-`release.json` and `release-audit.json` identify the runtime package, DLLs and
-symbols by exact SHA-256 and size. `SHA256SUMS.txt` covers the final asset set.
-The source bundle includes the compatible updater source and public build tools.
-
-The game ZIP and matching symbols retain the exact tested private-build
-bytes. Its embedded technical documents preserve the candidate's build-time
-investigation notes, including then-pending playtest or publication status. The release acceptance recorded above and
-the public installation guide describe the subsequent stable publication.
-
-This release retains the v0.1.2 briefing-selection/ammunition changes and the
-v0.1.3 mission-shortcut correction. Each release has its own immutable source
-tag and binary identities.
+If a later failure needs diagnosis, retain the game logs before restarting. For
+a freeze, capture the actual game process's dump while it is unresponsive and
+before terminating it, and record the installed build shown by the updater.
+Private diagnostic inputs are not public release assets.
 
 ## Attribution
 
-re-stta is developed by Michael Malura: [malura.de](https://malura.de),
+re-stta is developed by Michael Malura: [malura.de](https://malura.de) and the
 [upstream project](https://github.com/maluramichael/re-stta).
-Retain the Apache-2.0 license and NOTICE accompanying the release.
-Federation War is an independent modification; original game data and
-third-party trademarks remain with their respective owners.
-
-## HD interface in v0.1.5
-
-The accepted runtime is `edf556983ed42da58f70648ebc5b58ec6528d6d3`, built by
-Windows run 48333195946, job 148407000833. The public runtime and matching
-symbols ZIPs retain those exact artifact bytes. The cumulative source export
-contains 134 runtime inputs, and the Windows validation runs all 40 native
-programs. A successful asset-free run is separate from original-game playtesting.
-
-The front-end keeps its 640x480 logical layout and input mapping, with an optional
-independent render target capped at 450% density. At a 3840x2160 output, native
-windowed/borderless integer fit uses 2560x1920; the native fullscreen letterbox
-path can use 2880x2160. Exclusive flip-chain modes retain the native fallback.
-Rank v6 adds larger atlas cells from the same fifteen accepted masters; the
-585 legacy cells and the masters remain unchanged. Supported native font frames
-use higher-density glyphs, while bitmap icons retain their source colours, alpha
-and sprite boundaries. The native target and viewport remain available for
-recovery. No original-game images or fonts are distributed.
-
-FW Updater 3.0.1 adds only the exact fifteen grades and four suffixes of rank v6
-to its existing v5 allowlist. It does not broaden access to other game paths.
-The cumulative runtime still contains 109 manifest entries; settings designated
-`preserve` keep that mode. The public publisher uses the same reviewed path
-policy. The updater is a separate download and does not replace itself.
+Retain the Apache-2.0 license and NOTICE accompanying the release. Federation
+War is an independent modification; original game data and third-party
+trademarks remain with their respective owners. Artwork has the separate scope
+described in [ARTWORK.md](ARTWORK.md).

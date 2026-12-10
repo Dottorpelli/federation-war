@@ -54,7 +54,7 @@ NativeDebriefRules& runtime() { static NativeDebriefRules value; value.rules.ena
 bool enabled() { return true; }
 void settle_soldier(void* soldier,const char* mission,int personal,bool section) {
     auto& word=at<std::uint32_t>(soldier,0xb8);
-    word=settle(runtime().rules,word,{mission,at<int>(soldier,0x78),at<int>(soldier,0x80),personal,section});
+    word=settle(runtime().rules,word,{mission,at<int>(soldier,0x78),at<int>(soldier,0x80),personal,section,at<int>(soldier,0x7c)});
 }
 }
 
@@ -83,8 +83,10 @@ int main() {
             at<void*>(old_platoon.data(),active_offset+4*i)=old_units[static_cast<std::size_t>(i)].data();
             at<void*>(new_platoon.data(),active_offset+4*i)=new_units[static_cast<std::size_t>(i)].data();
             auto* const unit=new_units[static_cast<std::size_t>(i)].data();
-            at<int>(unit,0x7c)=100;
-            at<int>(unit,0x78)=10;
+            // First survivor crosses both the 500-kill and 20,000-XP gates
+            // during the real settlement body, before awards are evaluated.
+            at<int>(unit,0x7c)=i==0?19900:100;
+            at<int>(unit,0x78)=i==0?500:10;
             at<int>(unit,0x80)=2;
             at<float>(unit,0x68)=50.f;
             at<int>(unit,0x90)=147;
@@ -113,12 +115,16 @@ int main() {
         for (int i=0;i<deployed_count;++i) {
             auto* const unit=new_units[static_cast<std::size_t>(i)].data();
             const bool dead=(at<int>(unit,0x44)&2)!=0;
-            CHECK(at<int>(unit,0x7c)==(dead?100:1100+(i+1)*7));
-            CHECK(at<int>(unit,0x78)==(dead?10:11+i));
+            const int initial_xp=i==0?19900:100,initial_kills=i==0?500:10;
+            CHECK(at<int>(unit,0x7c)==initial_xp+(dead?0:1000+(i+1)*7));
+            CHECK(at<int>(unit,0x78)==initial_kills+(dead?0:i+1));
             CHECK(at<int>(unit,0x80)==(dead?2:3));
             CHECK(at<int>(unit,0x90)==147 && at<int>(unit,0x94)==153);
             if (!dead) ++alive;
             if (fw031::awards(at<std::uint32_t>(unit,0xb8))&512u) ++leaders;
+            const unsigned medals=fw031::awards(at<std::uint32_t>(unit,0xb8));
+            CHECK(((medals&(1u<<10))!=0)==(i==0));
+            CHECK(((medals&(1u<<12))!=0)==(i==0));
         }
         CHECK(alive==(casualty_case?25:28));
         CHECK(leaders==(casualty_case?2:4));

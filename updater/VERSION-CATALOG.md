@@ -1,0 +1,51 @@
+# Federation War version names
+
+FW Updater 3.1.1 displays these names alongside the original release tag or
+runtime commit. Existing tags and download filenames remain unchanged.
+
+| Version | Name | Main changes | Installation source |
+|---|---|---|---|
+| v0.1.1 | Mobilization | Four squads, four equipment slots and expanded careers | Public release |
+| v0.1.2 | Supply Lines | Increased ammunition and reliable briefing selection | Public release |
+| v0.1.3 | Field Orders | Restored Stop command and mission keyboard orders | Public release |
+| v0.1.5 / HD4K | Eagle Eye | Sharper menus, icons and rank badges for 4K | Public release or its exact local ZIP |
+| 049d0bc / All Textures | Planetfall | Sharper world, unit, effect and briefing textures | Local ZIP |
+| v0.1.6 / Sharp1440 | Clear Horizon | Full-resolution missions, sharper world textures and compact HUD | Public release or its exact local ZIP |
+| 27c783f / Fine Detail | Federation Detail | Sharper briefing lettering, Federation badge and equipment miniatures | Local ZIP |
+| a91eb2b / COMM-Harness | Fleet Command | Commander Fleet Commlink and 70-point Combat Harness Mk II | Local ZIP |
+| v0.1.7 / 3845047 | Veteran Honors | Classic medal art, ten veteran awards, Fleet Commlink and Harness Mk II | Public release or its exact local ZIP |
+
+Public releases are discovered from the project's published GitHub Releases.
+Drafts, prereleases and non-version tags are excluded. Future published versions
+can appear without rebuilding the updater; their release title supplies the
+display name when a name is not already in this catalog.
+
+Planetfall, Federation Detail and Fleet Command are development candidates.
+Their reviewed ZIP sizes, package hashes and manifest hashes are pinned in the
+updater. Select the corresponding entry and open the cumulative ZIP already
+downloaded to your computer. The updater does not require or read private
+GitHub credentials, and does not publish these candidates.
+
+The original HD4K and Sharp1440 ZIPs have the same identities as the public
+Eagle Eye and Clear Horizon releases. They are aliases, not separate builds.
+
+## Earlier versions and campaign saves
+
+Selecting an older version replaces only the reviewed game-update payload.
+The updater preserves current saves and takes a pre-installation save snapshot;
+it does not translate campaign formats. Fleet Command adds `[FWCommV1]` and uses
+the native Harness upgrade flag. Retain a compatible checkpoint from before
+Fleet Command when returning to a build that does not implement these features.
+
+Veteran Honors adds `[FWCareerV2]` for twenty expansion awards while retaining
+a legacy projection of the first ten. Saving in an older runtime discards the
+ten newer awards. Cumulative awards may be earned again after returning;
+Stormbreaker requires another winning 50-kill sortie. Keep a Veteran Honors
+campaign checkpoint before playing an older version. The updater recognizes
+both save markers independently of the recorded installation version and
+warns about the features an older selected runtime cannot preserve.
+
+Unknown compatible local ZIPs are explicitly labeled as local packages. Their
+manifest, paths, hashes and native DLL format are checked, but this does not
+authenticate the publisher. A ZIP claiming a known catalog build must match the
+reviewed archive exactly.

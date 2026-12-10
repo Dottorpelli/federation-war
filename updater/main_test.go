@@ -219,8 +219,10 @@ func TestActualStablePackageInstallAndRollback(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(ps) != 109 {
-		t.Fatalf("Expected the audited 109-file seed package; got %d", len(ps))
+	reviewed, known := knownBuild(m.Commit)
+	if !known || reviewed.PayloadFiles != len(ps) || reviewed.PackageSHA != hash(data) ||
+		reviewed.ManifestSHA != a.ManifestSHA || reviewed.Size != int64(len(data)) {
+		t.Fatalf("Actual stable package differs from its reviewed catalog identity: commit=%s files=%d", m.Commit, len(ps))
 	}
 	noGameRunning(t)
 	root := makeExistingInstallation(t, false)

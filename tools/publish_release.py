@@ -154,7 +154,9 @@ def payload_modes() -> dict[str, str]:
         "readme-career.md", "sha256.txt", "visual-upgrade.md",
     }
     medals = ["00_SealOfReturn", "01_FlintNeedle", "02_WatchOrbit", "03_CopperBreach", "04_BlackMeridian",
-              "05_BughouseI", "06_KlendathuService", "07_AssaultQualified", "08_FieldEndurance", "09_SectionLeader"]
+              "05_BughouseI", "06_KlendathuService", "07_AssaultQualified", "08_FieldEndurance", "09_SectionLeader",
+              "10_ArachnidReaper", "11_ExterminationCross", "12_VeteranStar", "13_MasterOfArms", "14_LivingLegend",
+              "15_IronVanguard", "16_CampaignLaureate", "17_Stormbreaker", "18_SteelGuardian", "19_FederationParagon"]
     for medal in medals:
         replace.update("federationwar/medals/" + medal.lower() + suffix for suffix in ("_hd.png", "_hd.ppm", "_hd_l.ppm"))
     for version in (5, 6):
@@ -240,6 +242,10 @@ def source_inventory(manifest: dict, files: dict[str, bytes], label: str, git_bl
 def reviewed_source_path(path: str, runtime_input: bool) -> bool:
     parts = path.split("/")
     if runtime_input:
+        # This authored native-editor fixture is included by the cumulative
+        # equipment adapter. Do not admit unrelated .inc or original data files.
+        if path == "overlay/test_equipment_extensions_native_editor.inc":
+            return True
         if len(parts) == 2 and parts[0] == "overlay" and Path(parts[1]).suffix in {".h", ".cpp", ".py"}:
             return True
         if len(parts) == 3 and parts[:2] == ["overlay", "config"]:
@@ -254,7 +260,7 @@ def reviewed_source_path(path: str, runtime_input: bool) -> bool:
     if len(parts) == 3 and parts[:2] == [".github", "workflows"]:
         return Path(parts[2]).suffix in {".yml", ".yaml"}
     if len(parts) == 2 and parts[0] == "updater":
-        return parts[1].endswith(".go") or parts[1] in {"go.mod", "go.sum"} or parts[1].startswith(("README", "PROVENANCE", "LICENSE", "NOTICE")) and Path(parts[1]).suffix in {"", ".md", ".txt"}
+        return parts[1].endswith(".go") or parts[1] in {"go.mod", "go.sum", "VERSION-CATALOG.md"} or parts[1].startswith(("README", "PROVENANCE", "LICENSE", "NOTICE")) and Path(parts[1]).suffix in {"", ".md", ".txt"}
     return False
 
 
@@ -310,7 +316,7 @@ def verify_source(data: bytes, descriptor: dict, audit: dict, source_root: Path 
     check(not source_paths & distribution_paths and source_paths | distribution_paths | SOURCE_METADATA == set(files), "Source ZIP has missing or unlisted content")
     check(all(reviewed_source_path(path, True) for path in source_paths) and
           all(reviewed_source_path(path, False) for path in distribution_paths), "Source inventory contains unreviewed content or original game-data paths")
-    for key in ("schema", "version", "channel", "runtime_commit", "package", "manifest_sha256", "source_inputs_sha256", "distribution_inputs_sha256"):
+    for key in ("schema", "version", "channel", "runtime_commit", "package", "symbols", "manifest_sha256", "source_inputs_sha256", "distribution_inputs_sha256"):
         check(release.get(key) == audit.get(key), f"Embedded source release identity differs: {key}")
     check(audit.get("source_files") == len(source_paths) and audit.get("distribution_files") == len(distribution_paths), "Source entry counts differ from release audit")
     if source_root is not None:
@@ -374,6 +380,10 @@ def verify_directory(directory: Path, check_checksums: bool = True, source_root:
     for name in ("stta-re.dll", "D3D.dll"):
         metadata = audit.get("dlls", {}).get(name)
         check(metadata == {"sha256": digest(files[name]), "size": len(files[name])}, f"Release audit DLL identity differs: {name}")
+    symbols_name = f"Federation-War-{tag}-symbols.zip"
+    if symbols_name in assets or "symbols" in audit:
+        check(symbols_name in assets and audit.get("symbols") == {"name": symbols_name, **assets[symbols_name]},
+              "Release audit symbols identity differs from the matching symbols asset")
     verify_source(read_file(directory / f"Federation-War-{tag}-source.zip"), descriptor, audit, source_root)
     for name in names:
         if SHAREABLE.fullmatch(name):

@@ -13,7 +13,9 @@ dst.mkdir(parents=True,exist_ok=True)
 W,H=128,256
 names=("00_SealOfReturn","01_FlintNeedle","02_WatchOrbit","03_CopperBreach",
        "04_BlackMeridian","05_BughouseI","06_KlendathuService","07_AssaultQualified",
-       "08_FieldEndurance","09_SectionLeader")
+       "08_FieldEndurance","09_SectionLeader","10_ArachnidReaper","11_ExterminationCross",
+       "12_VeteranStar","13_MasterOfArms","14_LivingLegend","15_IronVanguard",
+       "16_CampaignLaureate","17_Stormbreaker","18_SteelGuardian","19_FederationParagon")
 expected=json.loads((src/"sha256.json").read_text(encoding="utf-8"))
 if set(expected)!={name+"_hd.png" for name in names}:
     raise ValueError("Unexpected hash manifest entries")
@@ -45,4 +47,4 @@ for name in names:
         (dst/(stem+suffix+".ppm")).write_bytes(image)
     shutil.copyfile(p,dst/p.name)
     print(f"{name}: verified SHA256, 128x256 RGBA, {colours} distinct colours, bounds y={min(ys)}..{max(ys)}")
-print("FW medals: 10 lossless HD PNGs and 20 native P7 textures")
+print(f"FW medals: {len(names)} lossless HD PNGs and {2*len(names)} native P7 textures")

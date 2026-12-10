@@ -12,8 +12,16 @@ import sys
 
 UPSTREAM_URL = "https://github.com/maluramichael/re-stta.git"
 UPSTREAM_COMMIT = "86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
-RUNTIME_COMMIT = "5f3b6256ac42742d7a07b189e405d20ddae2c95a"
+RUNTIME_COMMIT = "384504793c45826e14791a06531e8275a18766d8"
 TESTS = (
+    'fw_medal_profile_tests',
+    'fw_equipment_extensions_ui_tests',
+    'fw_equipment_extensions_tests',
+    'fw_equipment_extensions_save_tests',
+    'fw_comm_support_tests',
+    'fw_comm_support_native_tests',
+    'fw_harness_upgrade_tests',
+    'fw_harness_upgrade_native_tests',
     're_tests',
     'fw_career_tests',
     'fw_hud_scale_tests',

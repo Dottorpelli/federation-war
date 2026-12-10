@@ -29,6 +29,11 @@ from apply_career_equipment import apply_career_equipment
 from apply_crowd_spawn import apply_crowd_spawn
 from apply_target_transfer import apply_target_transfer
 from apply_ui_density import apply_ui_density
+from apply_equipment_extensions import apply_equipment_extensions
+from apply_harness_upgrade import apply_harness_upgrade
+from apply_comm_support import apply_comm_support
+from apply_equipment_extensions_ui import apply_equipment_extensions_ui
+from apply_medal_profile_tests import apply_medal_profile_tests
 root=Path(sys.argv[1]).resolve()
 here=Path(__file__).resolve().parent
 pin="86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
@@ -140,8 +145,19 @@ change(a,"    crt_fprintf(f, str_at(0x56d948));",
         if(!u || !u[0] || (at<uint8_t>(u,0x44)&4)) continue;
         const uint32_t w=fw031::word(u);
         if(!fw031::valid_word(w)) continue;
+        if(!fw_section) { crt_fprintf(f,"[FWCareerV2]\\n"); fw_section=true; }
+        crt_fprintf(f,"Unit%d=%08X\\n",i,static_cast<unsigned>(fw031::canonical_word(w)));
+    }
+    // Keep an explicit legacy projection so version selection can safely
+    // restore the first ten awards and theatre history in earlier builds.
+    fw_section=false;
+    for(int i=0;i<fw031::platoon::total_count;++i) {
+        auto* u=at<uint8_t*>(pl,0x164+4*i);
+        if(!u || !u[0] || (at<uint8_t>(u,0x44)&4)) continue;
+        const uint32_t w=fw031::word(u);
+        if(!fw031::valid_word(w)) continue;
         if(!fw_section) { crt_fprintf(f,"[FWCareerV1]\\n"); fw_section=true; }
-        crt_fprintf(f,"Unit%d=%08X\\n",i,static_cast<unsigned>(w));
+        crt_fprintf(f,"Unit%d=%08X\\n",i,static_cast<unsigned>(fw031::legacy_word(w)));
     }
     crt_fprintf(f, str_at(0x56d948));""")
 # Wrap the existing exact naked loader; do not rewrite its assembly or its checksum.
@@ -211,7 +227,7 @@ change(d,"    quad_submit_rect_53aeb0(p1, e, static_cast<float>(x), static_cast<
     }
     quad_submit_rect_53aeb0(p1, e, static_cast<float>(x), static_cast<float>(y), 0x3fc00000, 0xffffffff);""")
 change(d,"    if (at<int>(p1, 0x20) >= 8) at<int>(p1, 0x20) = 7;",
-"""    const int fw_count=fw031::enabled()?18:8;
+"""    const int fw_count=fw031::enabled()?8+static_cast<int>(fw031::medal_defaults.size()):8;
     if (at<int>(p1, 0x20) >= fw_count) at<int>(p1, 0x20) = fw_count-1;""")
 change(d,"""        if (i < 8) {
             int cnt = 0;
@@ -234,7 +250,7 @@ change(d,"""        if (i < 8) {
             r = fw_count;""")
 change(d,"        if (v != -1) quad(row, table_entry_4aeb90(at<void*>(at<uint8_t*>(p, 4), 0x1c), v));",
 """        if (v>=0 && v<8) quad(row, table_entry_4aeb90(at<void*>(at<uint8_t*>(p, 4), 0x1c), v));
-        else if(v>=8 && v<18 && fw031::enabled()) {
+        else if(v>=8 && v<8+static_cast<int>(fw031::medal_defaults.size()) && fw031::enabled()) {
             const float x=static_cast<float>(at<int>(row,0xc));
             const float y=static_cast<float>(at<int>(row,0x10));
             void* native=table_entry_4aeb90(at<void*>(at<uint8_t*>(p,4),0x1c),0);
@@ -258,6 +274,7 @@ change(d,"    head(0x58b514, locale_text_1b1(at<int>(u, 0x54)), 0xffcfe1ff);",
         }
     }""")
 copy("test_career.cpp","fw_career_tests.cpp")
+copy("test_medal_progression.h","test_medal_progression.h")
 p=root/"CMakeLists.txt"
 with p.open("a",encoding="utf-8") as f:
     f.write("\nadd_executable(fw_career_tests fw_career_tests.cpp)\ntarget_include_directories(fw_career_tests PRIVATE src/re/game)\n")
@@ -281,6 +298,11 @@ apply_ammo_capacity(root,change)
 apply_mission_shortcuts(root,change)
 apply_career_equipment(root,change)
 apply_ui_density(root,change)
+apply_equipment_extensions(root,change)
+apply_harness_upgrade(root,change)
+apply_comm_support(root,change)
+apply_equipment_extensions_ui(root,change)
+apply_medal_profile_tests(root)
 subprocess.run(["git","-C",str(root),"diff","--check"],check=True)
-print("0.3.1 cumulative career, HD HUD, four-squad platoon, crowd stability, four-device equipment, briefing selection, ammunition and senior-officer equipment extension applied")
+print("0.3.1 cumulative overlay with Fleet Commlink, Combat Harness Mk II and Veteran Honors (28 medals) applied")
 

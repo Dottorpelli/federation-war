@@ -57,6 +57,7 @@ struct Runtime {
             m.sorties=number(medals,m.key,"Sorties",m.sorties,ok);
             m.personal=number(medals,m.key,"PersonalKills",m.personal,ok);
             m.planet=number(medals,m.key,"TheatreWins",m.planet,ok);
+            m.xp=number(medals,m.key,"XP",m.xp,ok);
             for(std::size_t k=0;k<7;++k) m.bonus[k]=number(medals,m.key,keys[k],m.bonus[k],ok);
         }
         for(std::size_t i=0;i<rules.vanilla_bonus.size();++i) {
@@ -74,7 +75,7 @@ struct Runtime {
         table=levels(rules,old);
         if(!monotonic(table)) { re::log("FW career disabled: non-monotonic level thresholds"); return; }
         rules.enabled=true;
-        re::log("FW career 0.3.1 enabled: native 9 families / 15 grade titles");
+        re::log("FW career 0.3.1 enabled: native 9 families / 15 grade titles / 20 extension medals");
     }
 };
 inline Runtime& runtime() { static Runtime instance; return instance; }
@@ -97,15 +98,17 @@ inline const char* title(void* u,bool short_name) {
     return short_name?grade_defaults[g].short_name:grade_defaults[g].title;
 }
 inline bool award_at(void* u,int i) {
-    if(i<0) return false;
+    if(!u||i<0) return false;
     if(i<8) return field<int>(u,0x98+i*4)==1;
-    return i<18 && (awards(word(u))&(1u<<static_cast<unsigned>(i-8)))!=0;
+    return static_cast<std::size_t>(i-8)<medal_defaults.size() &&
+        (awards(word(u))&(1u<<static_cast<unsigned>(i-8)))!=0;
 }
 inline void settle_soldier(void* u,const char* level,int personal,bool section) {
     if(!enabled()||!u||!level) return;
     auto& w=field<uint32_t>(u,0xb8);
     if(w!=0&&!valid_word(w)) { re::log("FW career: unrecognized soldier tail; awards skipped"); return; }
-    const uint32_t next=settle(runtime().rules,w,{level,field<int>(u,0x78),field<int>(u,0x80),personal,section});
+    const uint32_t next=settle(runtime().rules,w,{level,field<int>(u,0x78),field<int>(u,0x80),personal,section,
+                                              field<int>(u,0x7c)});
     const std::string names=newly_earned(w,next);
     w=next;
     if(!names.empty()) re::log("FW award: %s: %s",static_cast<const char*>(u),names.c_str());
@@ -132,11 +135,16 @@ inline void read_metadata(void* native_platoon,const char* path) {
         if(!u) continue;
         char key[24]{},buf[24]{};
         std::snprintf(key,sizeof(key),"Unit%d",i);
-        const DWORD n=GetPrivateProfileStringA("FWCareerV1",key,"",buf,static_cast<DWORD>(sizeof(buf)),absolute.c_str());
-        if(n==0) continue;
-        char* end=nullptr;
-        const auto v=static_cast<uint32_t>(std::strtoul(buf,&end,16));
-        if(n==8&&end!=buf&&*end=='\0'&&valid_word(v)&&word(u)==0) field<uint32_t>(u,0xb8)=v;
+        DWORD n=GetPrivateProfileStringA("FWCareerV2",key,"\x01",buf,static_cast<DWORD>(sizeof(buf)),absolute.c_str());
+        unsigned version=2;
+        if(n==1&&buf[0]=='\x01') {
+            version=1;
+            n=GetPrivateProfileStringA("FWCareerV1",key,"",buf,static_cast<DWORD>(sizeof(buf)),absolute.c_str());
+            if(n==0) continue;
+        }
+        uint32_t restored=0;
+        if(n==8 && restore_metadata_word(word(u),std::string_view(buf,n),version,restored))
+            field<uint32_t>(u,0xb8)=restored;
         else re::log("FW career: ignored invalid or conflicting save extension slot %d",i);
     }
 }
