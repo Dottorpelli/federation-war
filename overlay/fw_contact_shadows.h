@@ -759,9 +759,10 @@ public:
                     built=mesh_map::raster_prepared(job.work,job.caster.triangles,mesh_budget_,scratch);
                 }
                 if(built) {
-                    if(auto* cache=patch_cache()) cache->store(job.caster,job.contact,job.centre,
-                        job.radius,grid_,false,scratch);
-                    submitted=submit_mesh(scratch,transform);
+                    auto* cache=patch_cache();
+                    const auto& patch=cache?cache->store_completed(job.caster,job.contact,
+                        job.centre,job.radius,grid_,scratch):scratch;
+                    submitted=submit_mesh(patch,transform);
                 }
             } catch(...) {submitted=false;}
             if(!submitted&&emit(job.fallback,transform,draw)) {
@@ -932,7 +933,7 @@ private:
         return mesh_map::emit_clipped(patch,mesh_budget_,transform,
             [&](std::array<DrawVertex,3>& tri,std::uint32_t planes) {
                 layer_(display_,11,tri.data(),3,1,texture_,0,planes);
-            },available?&clip:nullptr);
+            },available?&clip:nullptr,&mesh_view_);
     }
     mesh_map::PatchCache* patch_cache() noexcept {
         if(!cache_) return nullptr;
@@ -953,6 +954,7 @@ private:
     LayerFn layer_=nullptr;
     Budget budget_{};
     mesh_map::Budget mesh_budget_{};
+    std::vector<DrawVertex> mesh_view_;
     std::uint32_t texture_=0;
     int strength_=0;
     unsigned directed_=0,posed_count_=0,pose_attempts_=0;

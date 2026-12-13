@@ -1,6 +1,6 @@
 """Federation War diagnostics and batch reuse on top of re-stta 0.3.2 (#3989).
 
-Keep native capacities, geometry, admission rules, call conventions and hooks.
+Keep each batch layout and grow only its shared rendering heap.
 Unit-record exhaustion is diagnosed, not made recoverable: its callers do not
 all accept a failed creation. No original faulty path is executed by this tool.
 """
@@ -63,6 +63,66 @@ void __cdecl fw_crowd_unit_pool_empty(const void* manager) {
         add esp, 0x4
         mov dword ptr [esp + 0x10], 0x0''')
 
+    driver = "src/d3d/game/d3d_04.cpp"
+    budget = "fw_crowd_budget.h"
+    (root / "src/d3d/game" / budget).write_bytes((Path(__file__).parent / budget).read_bytes())
+    change(driver, '#include "../hook.h"', '#include "../hook.h"\n#include "fw_crowd_budget.h"')
+    change(driver, r"""    const uint32_t driver_size = static_cast<uint32_t>(unit * 3 + overhead * 4 + 0x387520);
+    const uint32_t driver_mem = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(mem_alloc_10016440()(driver_size)));
+    at<uint32_t>(ctx, 0x108) =
+        heap_create_10016460()(driver_mem, driver_size, str(0x10028270));  // "SPPDD3D_DriverBlock"
+    const uint32_t blocks[3][3] = {{0x927c0, 0x10028258, 0x10c},           // "SPPDD3D_GeneralBlock"
+                                   {0x186a0, 0x1002823c, 0x110},           // "SPPDD3D_TextureNamesBlock"
+                                   {0x2dc6c0, 0x10028224, 0x114}};         // "SPPDD3D_TextureBlock"
+    for (const auto& b : blocks) {
+        const uint32_t size = static_cast<uint32_t>(heap_overhead_10016830()()) + b[0];
+        const uint32_t alloc_size = static_cast<uint32_t>(heap_overhead_10016830()()) + b[0];
+        const uint32_t mem = heap_alloc_10016510()(at<uint32_t>(ctx, 0x108), alloc_size);
+        at<uint32_t>(ctx, static_cast<int>(b[2])) = heap_create_10016460()(mem, size, str(b[1]));
+    }
+    g_driver_heap_10038304() = at<uint32_t>(ctx, 0x108);
+    if (at<uint32_t>(ctx, 0x108) == 0) {
+        driver_log_error_10002ac0()(str(0x100281b8), 0x1e8480);  // "Failed to allocate the %d bytes o..."
+        return -1;
+    }
+""", r"""    const auto fw_pool=fw031::crowd_budget::reserve(
+        static_cast<uint32_t>(unit * 3 + overhead * 4 + 0x387520),mem_alloc_10016440());
+    g_driver_heap_10038304()=0;
+    if(!fw_pool.memory) {
+        driver_log_error_10002ac0()(str(0x100281b8),fw_pool.bytes);
+        return -1;
+    }
+    const auto fw_base=static_cast<uint32_t>(reinterpret_cast<uintptr_t>(fw_pool.memory));
+    const auto fw_root=heap_create_10016460()(fw_base,fw_pool.bytes,str(0x10028270));
+    // Build privately. The display-create caller also calls release after
+    // failed initialization, so publish no partial heap or list on failure.
+    const auto fw_abort=[&]() {
+        mem_free_10016450()(fw_pool.memory);
+        d3d::log("FW CROWD: driver heap setup failed bytes=%u\n",fw_pool.bytes);
+        return -1;
+    };
+    if(!fw_root) return fw_abort();
+    const uint32_t blocks[3][2]={{0x927c0,0x10028258},{0x186a0,0x1002823c},
+                                 {fw_pool.shared,0x10028224}};
+    uint32_t fw_children[3]{};
+    for(int i=0;i<3;++i) {
+        const auto size=static_cast<uint32_t>(overhead)+blocks[i][0];
+        const auto mem=heap_alloc_10016510()(fw_root,size);
+        if(!mem) return fw_abort();
+        fw_children[i]=heap_create_10016460()(mem,size,str(blocks[i][1]));
+        if(!fw_children[i]) return fw_abort();
+    }
+    at<uint32_t>(ctx,0x108)=fw_root;
+    at<uint32_t>(ctx,0x10c)=fw_children[0];
+    at<uint32_t>(ctx,0x110)=fw_children[1];
+    at<uint32_t>(ctx,0x114)=fw_children[2];
+    g_driver_heap_10038304()=fw_root;
+    d3d::log("FW CROWD: shared batch heap=%u driver=%u\n",fw_pool.shared,fw_pool.bytes);
+""")
+    # A failed driver allocation precedes the first list initialization.
+    release = "    purge_textures_100032d0()(obj);"
+    change(driver, release, "    if (!at<uint32_t>(ctx,0x108) && !at<uint32_t>(ctx,0x128)) return 1;\n" + release)
+
     path = "src/d3d/game/d3d_08.cpp"
     change(path, '#include "../hook.h"', '''#include "../hook.h"
 
@@ -77,6 +137,23 @@ void fw_crowd_batch_event(const char* event, unsigned& hits, uint32_t vertices,
 }
 }  // namespace
 ''')
+    # Separate driver errors from index and header allocation failures.
+    change(path, '''    if (hr < 0) return 0;
+    ++g_vertex_buffer_count();''', r'''    if (hr < 0 || !out) {
+        static unsigned failures=0;
+        if(failures!=0xffffffffu && (++failures<=4 || (failures & (failures-1))==0))
+            d3d::log("FW CROWD: vertex-create-failed hits=%u hr=0x%08x vertices=%u live-vb=%d\n",
+                     failures,static_cast<unsigned>(hr),count,g_vertex_buffer_count());
+        return 0;
+    }
+    ++g_vertex_buffer_count();''')
+    for test, event in (("if (!idx) {\n        vertex_buffer_release_10009160(p32(vb));","batch-indices-full"),
+                        ("if (!b) {\n        heap_free_10016620()(idx);","batch-header-full")):
+        condition, cleanup = test.split("\n")
+        change(path, test, condition + '''
+        static unsigned failed=0;
+        fw_crowd_batch_event("''' + event + '''",failed,count,n,g_vertex_buffer_count());
+''' + cleanup)
     change(path, '''    if (hr < 0) {
         *data = 0;
         return 0;

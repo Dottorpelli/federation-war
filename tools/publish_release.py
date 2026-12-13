@@ -194,6 +194,17 @@ G814_MEDALS = {
 }
 
 
+G816_COMMIT = "d295b9d114abe1832a5a3ba4f666b14dffd342c1"
+G816_PACKAGE = "ba799b54a3b04afec8f2ed9fbb9d627b264b0cebcdf97039e9fa8e20046ee702"
+G816_RENDERER = {
+    "FederationWar/Renderer/FW-Renderer.exe": "a63a4642f9623b2c90fc6c2956e88fa4348183aa1c19b214d95eb959cd837845",
+    "FederationWar/Renderer/NOTICE.txt": "23f2a0208d9a50d17b4e37d8126e9d787e09653cb2e49a756d3603516ed8a014",
+    "FederationWar/Renderer/NVIDIA-DLSS-LICENSE.txt": "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0",
+    "FederationWar/Renderer/nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e"
+}
+G816_MEDALS = G814_MEDALS
+
+
 def payload_modes() -> dict[str, str]:
     replace = {
         "stta-re.dll", "d3d.dll", "federationwar/progression.ini", "federationwar/ranks.ini",
@@ -266,6 +277,11 @@ def verify_runtime(data: bytes, descriptor: dict) -> tuple[dict, dict[str, bytes
         check(package["sha256"] == G814_PACKAGE and len(manifest["files"]) == 192, "Incomplete G8.14 release")
         for path, pin in (G814_RENDERER | G814_MEDALS).items():
             check(path in files and digest(files[path]) == pin, "Incorrect G8.14 renderer or medal")
+            policy[path.casefold()] = "replace"
+    if descriptor["commit"] == G816_COMMIT:
+        check(package["sha256"] == G816_PACKAGE and len(manifest["files"]) == 192, "Incomplete G8.16 release")
+        for path, pin in (G816_RENDERER | G816_MEDALS).items():
+            check(path in files and digest(files[path]) == pin, "Incorrect G8.16 renderer or medal")
             policy[path.casefold()] = "replace"
     for entry in manifest["files"]:
         check(isinstance(entry, dict) and set(entry) == {"path", "sha256", "mode"}, "Invalid runtime manifest entry")
@@ -428,6 +444,13 @@ def verify_source(data: bytes, descriptor: dict, audit: dict, source_root: Path 
         catalog = release.get("updater_catalog", {})
         check(catalog.get("schema") == 1 and catalog.get("save_family") == 5 and
               catalog.get("medals") == G814_MEDALS and release.get("renderer_pins") == G814_RENDERER,
+              "Incomplete compatibility catalog")
+    if descriptor["commit"] == G816_COMMIT:
+        for key in ("public_repository", "upstream_version", "name", "dlls", "renderer_pins", "updater_catalog", "manifest_entries"):
+            check(release.get(key) == audit.get(key), f"Catalog and audit disagree on {key}")
+        catalog = release.get("updater_catalog", {})
+        check(catalog.get("schema") == 1 and catalog.get("save_family") == 5 and
+              catalog.get("medals") == G816_MEDALS and release.get("renderer_pins") == G816_RENDERER,
               "Incomplete compatibility catalog")
     check(audit.get("source_files") == len(source_paths) and audit.get("distribution_files") == len(distribution_paths), "Source entry counts differ from release audit")
     if source_root is not None:

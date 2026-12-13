@@ -549,19 +549,25 @@ int main() {
         set_plane(4,0.f,0.f,1.f,1.f);
         set_plane(5,0.f,0.f,-1.f,-10.f);
         const auto identity=[](shadow::Point p,shadow::Point& v){v=p;return true;};
+        std::vector<shadow::DrawVertex> view(mask.samples.size());
+        const auto* allocation=view.data();
         const auto verify_clip=[&](std::uint32_t expected) {
             mesh::Budget checked;
             std::size_t count=0;
+            view.front().u=9.f;
+            view.front().zero=123u;
             CHECK(mesh::emit_clipped(mask,checked,identity,
                 [&](const auto& tri,std::uint32_t planes) {
                     CHECK(planes==expected&&count<mask.faces.size());
                     for(unsigned i=0;i<3u;++i) {
                         const auto& sample=mask.samples[mask.faces[count][i]];
                         CHECK(tri[i].x==sample.p.x&&tri[i].y==sample.p.y&&tri[i].z==sample.p.z&&
-                              tri[i].color==(sample.alpha<<24u));
+                              tri[i].color==(sample.alpha<<24u)&&tri[i].zero==0u&&
+                              tri[i].u==.5f&&tri[i].v==.5f);
                     }
                     ++count;
-                },&clip));
+                },&clip,&view));
+            CHECK(view.data()==allocation&&view.front().u==.5f&&view.front().zero==0u);
             CHECK(count==mask.faces.size()&&checked.draws==count&&
                   checked.interior_draws==(expected?0u:count));
         };
@@ -667,6 +673,37 @@ int main() {
     for(std::size_t i=0;i<fresh.samples.size();++i)
         CHECK(hit->samples[i].alpha==fresh.samples[i].alpha&&
               mesh::same_point(hit->samples[i].p,fresh.samples[i].p));
+    {
+        // A finished terrain job can donate all three vectors. Reuse
+        // still checks the exact posed mesh and current terrain heights.
+        mesh::PatchCache deferred_cache;
+        mesh::Budget reuse;
+        auto job=caster;
+        auto patch=fresh;
+        const auto* samples=patch.samples.data();
+        const auto* faces=patch.faces.data();
+        const auto& transferred=deferred_cache.store_completed(job,first,{20,20,6},2.f,grid,patch);
+        CHECK(transferred.samples.data()==samples&&transferred.faces.data()==faces);
+        CHECK(transferred.faces==fresh.faces&&transferred.peak==fresh.peak);
+        CHECK(deferred_cache.find(caster,first,{20,20,6},2.f,grid,reuse,plane)==&transferred);
+        CHECK(!deferred_cache.find(caster,first,{20,20,6},2.f,grid,reuse,
+            [&](float x,float y,float& z){plane(x,y,z);z+=.01f;return true;}));
+        job=caster;patch=fresh;
+        job.triangles[0][0].x+=.001;
+        CHECK(!deferred_cache.find(job,first,{20,20,6},2.f,grid,reuse,plane));
+        for(unsigned i=1;i<8u;++i) {
+            const auto& skipped=deferred_cache.store_completed(job,first,{20,20,6},2.f,grid,patch);
+            CHECK(&skipped==&patch&&patch.faces==fresh.faces&&!job.triangles.empty());
+        }
+        // Oversized capacity, small payload: populate a compact entry.
+        job.triangles.reserve(mesh::root_face_cap);
+        const auto& compact=deferred_cache.store_completed(job,first,{20,20,6},2.f,grid,patch);
+        CHECK(&compact!=&patch&&compact.faces==fresh.faces&&!job.triangles.empty());
+        CHECK(deferred_cache.payload_bytes()<=mesh::cache_entry_bytes);
+        job.triangles.resize(mesh::root_face_cap,caster.triangles[0]);
+        CHECK(&deferred_cache.store_completed(job,first,{20,20,6},2.f,grid,patch)==&patch);
+        CHECK(patch.faces==fresh.faces);
+    }
     auto changed_mesh=caster;
     changed_mesh.triangles[0][0].x+=.01;
     mesh::Budget cache_rejected;

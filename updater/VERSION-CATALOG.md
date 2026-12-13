@@ -16,6 +16,7 @@ runtime commit. Existing tags and download filenames remain unchanged.
 | v0.1.7 / 3845047 | Veteran Honors | Classic medal art, ten veteran awards, Fleet Commlink and Harness Mk II | Public release or its exact local ZIP |
 | v0.1.8 / 303a646 | Arsenal & Doctrine | Research, modules, new medals | Reviewed local ZIP |
 | v0.1.9 / 4ed5b65 | Operation Clear Sight | Profile tabs, medal tooltips and fullscreen pointer | Public release or its exact local ZIP |
+| v0.1.14 / d295b9d | Operation Swarm Control | Smaller waves in Hell Razor and improved rendering for large battles | Public release, verify online before opening a local ZIP |
 | v0.1.13 / 121cc63 | Operation Hive Surge | Independent equipment slots, faster physical nests | Public release or its exact local ZIP |
 | v0.1.12 / 5bdf09f | Operation Service Record | re-stta 0.3.2, ribbons, Sky Marshal, larger swarms | Public release or its exact local ZIP |
 | v0.1.11 / d77eefc | Operation Clear Horizon | Integrated D3D11 renderer, DLAA at QHD and engineer changes | Public release or its exact local ZIP |

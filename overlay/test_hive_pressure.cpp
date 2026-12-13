@@ -102,7 +102,7 @@ bool scenario_admission() {
     };
     // Include all species, workers, and records outside the original pool.
     // No nest counters are supplied. Initial placements already cost slots.
-    for(int i=0;i<999;++i) type(i*4,13+i%16);
+    for(int i=0;i<799;++i) type(i*4,13+i%16);
     type(1,12);type(2,29);type(3,hive_type);
     int free_units=200,free_models=200,remaining=0;
     auto first=[&](void* list)->void* {
@@ -115,22 +115,35 @@ bool scenario_admission() {
         return spawn_allowed(mgr,limit,scripted,first,next,&observed);
     };
     Census progress{};
-    if(!admit(1000)||observed!=999||progress.milestone(observed)!=900||
-        progress.milestone(98)!=0||progress.milestone(999)!=0) return false;
+    if(!admit(800)||observed!=799||progress.milestone(observed)!=700||
+        progress.milestone(98)!=0||progress.milestone(799)!=0) return false;
     for(int kind:{0x12,0x17}) {
         if(counter_allows(false,false,kind)||!counter_allows(true,false,kind)||
-           !admit(867,true)||observed!=999) return false;
+           !admit(480,true)||observed!=799) return false;
     }
     if(counter_allows(true,false,0)||counter_allows(true,false,29)||
        !counter_allows(false,true,0)) return false;
-    if(!admit(1000)||admit(999)||admit(160)||!admit(160,true)) return false;
+    if(!admit(800)||admit(799)||admit(160)||!admit(160,true)) return false;
     for(int species=13;species<=28;++species) {
         type(3999,species);
-        if(admit(1000)||admit(1200)||admit(1000,true)||admit(867,true)||observed!=1000) return false;
-        if(progress.milestone(observed)!=(species==13?1000:0)) return false;
+        if(admit(800)||admit(1000)||admit(1200)||observed!=800) return false;
+        if(!admit(480,true)||observed!=800 ||
+           progress.milestone(observed)!=(species==13?800:0)) return false;
         type(3999,0xd6);
-        if(!admit(1000)) return false;
+        if(!admit(800)) return false;
     }
+    // Mission requests have their own reserve. Do not lose a scripted
+    // placement or stop counting workers and preplaced insects.
+    for(int i=799;i<999;++i) type(i*4,13+i%16);
+    if(admit(800)||!admit(480,true)||observed!=999) return false;
+    type(3999,27);
+    if(admit(480,true)||observed!=1000) return false;
+    type(3999,0xd6);
+    for(int i=479;i<999;++i) type(i*4,0xd6);
+    if(!admit(480)||observed!=479) return false;
+    type(3999,28);
+    if(admit(480)||observed!=480||!admit(480,true)) return false;
+    type(3999,0xd6);
     free_units=128;
     if(admit(1000)||!admit(1000,true)) return false;
     free_units=129;free_models=128;
@@ -143,6 +156,102 @@ bool scenario_admission() {
            !world_has_room(slots.data(),0,1000)&&classic_pools.extra_bytes()==0&&
            expanded_pools.extra_bytes()==45*mib &&
            expanded_pools.animation_events==8*mib && classic_pools.animation_events==0;
+}
+
+namespace fw_spawn_fixture {
+using std::uint32_t;
+template<class T> T& at(void* p,int offset) {return fw_enemy::native_field<T>(p,offset);}
+int probes=0,draws=0;
+int weighted_pick_439bd0(void*) {++draws;return 13;}
+int choose(void* p,int kind_arg,bool available) {
+    const auto fw_room=[&] {++probes;return available;};
+#include "fw_spawn_choice.inc"
+    return kind;
+}
+int refill(bool smooth) {
+    void* p=nullptr;
+    int made=0;
+    const auto fn_4395c0=[&](void*,int) {
+        if(made==64) return 0;
+        ++made;
+        return 1;
+    };
+#include "fw_spawn_refill.inc"
+    return made;
+}
+bool check() {
+    alignas(void*) std::array<std::uint8_t,fw_enemy::hive_bytes> buf{};
+    auto* p=buf.data();
+    at<int>(p,0x140)=2;
+    for(int i=0;i<1000;++i) if(choose(p,0,true)) return false;
+    if(probes||draws||at<int>(p,0x140)!=2) return false;
+    at<int>(p,0x12c)=1;
+    if(choose(p,0,false)||probes!=1||draws||at<int>(p,0x140)!=2) return false;
+    if(choose(p,0,true)!=13||probes!=2||draws!=1||at<int>(p,0x140)!=1) return false;
+    at<int>(p,0x128)=1;
+    at<int>(p,0x124)=1;
+    if(choose(p,0,true)!=0x1b||choose(p,0,false)||probes!=4) return false;
+    if(choose(p,18,true)!=18||choose(p,18,false)||probes!=6||draws!=1||
+       at<int>(p,0x140)!=1) return false;
+    return refill(true)==24 && refill(false)==64;
+}
+} // namespace fw_spawn_fixture
+
+bool swarm_targets() {
+    using namespace fw_enemy;
+    constexpr int stage=pressure_stage("c2m5",true);
+    static_assert(stage==10 && pressure_stage("FW4K01",true)==stage);
+    const auto custom=pressure(stage,"FW4K01");
+    const auto razor=pressure(stage,"c2M5");
+    if(custom.alert!=68||custom.live_limit!=497||custom.passive!=23||
+       razor.passive!=22||razor.alert!=64||razor.special!=64||razor.live_limit!=480||
+       razor.finite_budget!=888 || razor.combat_ms!=467 || razor.passive_ms!=1842||
+       radius_floor(0,stage)!=407.f||radius_floor(1,stage)!=272.f) return false;
+    for(const int original:{-1,160,480,602,1000,1200})
+        if(tune_live_limit(original,true,stage,"c2m5")!=480||
+           tune_live_limit(original,false,stage,"C2M5")!=original) return false;
+    if(tune_live_limit(602,true,-1,"C2M5")!=602 ||
+       tune_live_limit(900,true,stage,"FW4K01")!=800) return false;
+    alignas(void*) std::array<std::uint8_t,hive_bytes> buf{};
+    auto* p=buf.data();
+    native_field<int>(p,0xc)=2;
+    native_field<int>(p,0x140)=-1;
+    native_field<int>(p,0x20)=1;
+    for(const int kind:{0,1,2}) {
+        auto nest=HiveParameters{kind,0,40,112,112,1600,500,250,250,900.f};
+        const auto cap=tune(nest,true,stage,"C2M5");
+        const auto high=tune(nest,true,19,"C3M7");
+        native_field<int>(p,0x10)=kind;
+        if(kind<2) {
+            if(cap.passive_quota!=22||cap.alert_quota!=64||cap.special_quota!=64||
+               high.passive_quota!=34||high.alert_quota!=96||high.special_quota!=96||
+               cap.influence_radius!=900.f||cap.alert_ms!=250||cap.total_bugs!=1600||
+               tune(cap,true,stage,"C2M5")!=cap) return false;
+        } else if(cap!=tune(nest,true,stage,"FW4K01")) return false;
+        nest.special_quota=0;
+        if(tune(nest,true,stage,"C2M5").special_quota!=0) return false;
+        if(limit_refill(p,true,"C2M5")!=(kind<2)||limit_refill(p,false,"C2M5")||
+           limit_refill(p,true,"FW4K01")) return false;
+        for(int count=0;count<=child_limit;++count) {
+            native_field<int>(p,0x144)=count;
+            if(automatic_room(p,true)!=(kind==2||count<80)||
+               automatic_room(p,false)!=(kind==2||count<112)) return false;
+        }
+    }
+    native_field<int>(p,0x10)=0;
+    for(const unsigned flag:{1u,0x02000000u,0x04000000u,0x08000000u,0x10000000u}) {
+        native_field<unsigned>(p,0x18)=flag;
+        if(limit_refill(p,true,"C2M5")) return false;
+    }
+    native_field<unsigned>(p,0x18)=0;
+    for(int offset:{0x20,0xc,0x140}) {
+        auto& current=native_field<int>(p,offset);
+        const int before=current;
+        current=0;
+        if(limit_refill(p,true,"C2M5")) return false;
+        current=before;
+    }
+    return true;
 }
 
 bool runtime_owned_subspace_unchanged() {
@@ -347,7 +456,7 @@ int main() {
         if(campaign_stage(missions[static_cast<std::size_t>(stage)])!=stage) return 16;
         const auto p=pressure(stage);
         if(p.passive<10||p.alert<36||p.alert>child_limit||p.special>child_limit||
-           p.live_limit<160||p.live_limit>1000||p.combat_ms<325||p.passive_ms<1250) return 17;
+           p.live_limit<160||p.live_limit>800||p.combat_ms<325||p.passive_ms<1250) return 17;
         const auto old=previous_pressure(stage);
         if(pressure_stage(missions[static_cast<std::size_t>(stage)],true)!=stage ||
            pressure_stage(missions[static_cast<std::size_t>(stage)],false)!=-1 ||
@@ -394,7 +503,7 @@ int main() {
     if(campaign_stage("c3m7")!=19||campaign_stage("ENDGAME")!=19||
        campaign_stage("C1M1C")!=0||campaign_stage("C3M7-extra")!=0||
        campaign_stage("FW7K01")!=19||campaign_stage("FW1K01")!=0||
-       tune_live_limit(900,true,19)!=1000||tune_live_limit(1100,true,19)!=1000||
+       tune_live_limit(900,true,19)!=800||tune_live_limit(1100,true,19)!=800||
        tune_live_limit(1100,false,19)!=1100) return 24;
     const auto legacy=tune(weak,true,-1);
     if(legacy.passive_quota!=6 || legacy.alert_quota!=24 || legacy.alert_ms!=1000 ||
@@ -403,8 +512,8 @@ int main() {
        pressure_stage("UNKNOWN",true)!=-1 || pressure_stage("C1M1C",true)!=-1 ||
        radius_floor(0,19)!=450.f || radius_floor(1,19)!=300.f) return 39;
     const auto final=pressure(19);
-    if(final.passive!=40||final.alert!=112||final.special!=112||final.finite_budget!=1600||
-       final.passive_ms!=1250||final.combat_ms!=325||final.live_limit!=1000) return 25;
+    if(final.passive!=34||final.alert!=96||final.special!=96||final.finite_budget!=1400||
+       final.passive_ms!=1250||final.combat_ms!=325||final.live_limit!=800) return 25;
 
     // Real state-field adapter for the native 0x21a damage-query hook.
     alignas(void*) std::array<std::uint8_t,0x200> state{};
@@ -449,8 +558,8 @@ int main() {
     native_field<int>(state.data(),0x1e8)=15000;native_field<int>(state.data(),0x1ec)=10000;
     native_field<int>(state.data(),0x1f0)=20000;native_field<float>(unit.data(),0x88)=60.f;
     apply_loaded_hive(state.data(),true,19);
-    if(native_field<int>(state.data(),0x134)!=40||native_field<int>(state.data(),0x138)!=112||
-       native_field<int>(state.data(),0x13c)!=112||native_field<int>(state.data(),0x140)!=1600||
+    if(native_field<int>(state.data(),0x134)!=34||native_field<int>(state.data(),0x138)!=96||
+       native_field<int>(state.data(),0x13c)!=96||native_field<int>(state.data(),0x140)!=1400||
        native_field<int>(state.data(),0x1ec)!=325||native_field<std::uint32_t>(state.data(),0x18)!=flags||
        native_field<int>(state.data(),0xc)!=2) return 32;
     // A ten-second window of timer ticks with free global and local slots.
@@ -462,6 +571,8 @@ int main() {
     }
     if(!child_storage_lifecycle()) return 33;
     if(!scenario_admission()) return 34;
-    std::puts("Hive pressure passed: 20 missions, 128 child IDs, 1000 insects across the world, pool reserves and Hopper guards.");
+    if(!swarm_targets()) return 42;
+    if(!fw_spawn_fixture::check()) return 43;
+    std::puts("Hive pressure passed: 20 missions, 128 child IDs, 800 automatic, 480 in C2M5, 1000 scripted, pool reserves and Hopper guards.");
     return 0;
 }

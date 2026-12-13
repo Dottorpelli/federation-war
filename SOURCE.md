@@ -4,7 +4,7 @@
 | --- | --- |
 | Public baseline | [re-stta 0.3.2](https://github.com/maluramichael/re-stta/tree/4de6dc5cdf23a97ae2becd38c508d2681d1135b1) by Michael Malura |
 | Fullscreen pointer adaptation | [re-stta upstream change](https://github.com/maluramichael/re-stta/commit/c1192257c1a46a6ca3a60e8fe2dec9a15a73c3a5) |
-| Cumulative revision | `121cc639c6e86b8dd4872db5b13e7fc5198d8333` · build 162 |
+| Cumulative revision | `d295b9d114abe1832a5a3ba4f666b14dffd342c1` · build 164 |
 | Default renderer | `overlay/modern/` includes the host, Win32 interface, CMake files and component credits |
 | Updater | English 3.4.0, anonymous public Releases and their matching source tags |
 

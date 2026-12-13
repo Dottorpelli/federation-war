@@ -126,7 +126,7 @@ jobs:
           require(re.search(r"(?im)\b(?:warning|error) (?:C|LNK)\d+|fatal error|##\[error\]", native) is None, "Native compiler warnings or errors were reported")
           require("FW stable display tests passed:" in native, "Stable display regression did not run")
           publisher = Path("publisher-windows-tests.log").read_text(encoding="utf-8-sig")
-          require(re.search(r"(?m)^test_actual_g814_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
+          require(re.search(r"(?m)^test_actual_g816_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
           updater = Path("updater-windows-tests.log").read_text(encoding="utf-8-sig")
           passed = re.findall(r"(?m)^--- PASS: (\w+) \(", updater)
           required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock", "TestG73PublicCoreCompatibility", "TestG76PublicCoreCompatibility", "TestG82PublicCoreCompatibility", "TestG810PublicCoreCompatibility", "TestFutureStableCatalog", "TestActualStableUpgradeFrom158", "TestInstalledDisplayLauncher", "TestDisplayLauncherProcess"}

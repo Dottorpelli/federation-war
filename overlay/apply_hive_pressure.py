@@ -32,6 +32,13 @@ def apply_hive_pressure(root: Path, change: Callable[[str, str, str], None]) -> 
     admission = "    if (at<int>(p, 0x144) >= 0x28) return 0;"
     bounded = "    if (!fw_enemy::can_register(p)) return 0;"
     change(holes, admission, bounded)
+    change(holes, """    while (fn_4395c0(p, 0) != 0) {
+    }""", """    const bool smooth=fw_enemy::limit_refill(p,fw_enemy::expanded(),
+        fw_enemy::mission_name(re::global<const char*>(0x5b7f2c)));
+    int remaining=fw_enemy::razor_wave_limit;
+    while (fn_4395c0(p, 0) != 0) {
+        if(smooth && --remaining==0) break;
+    }""")
     change(holes, "at<int>(p, 0x148 + at<int>(p, 0x144) * 4) = at<int>(q, 0x10);",
            "fw_enemy::child_id(p, at<int>(p, 0x144)) = at<int>(q, 0x10);")
     change(holes, """    for (int i = 0; i < at<int>(obj, 0x144); ++i) {
@@ -52,7 +59,8 @@ void __cdecl send_300_mission_text_43cf10(int state, void* obj, int target) {
     fw_native_load_hive_text_43cf10(state,obj,target);
     const char* mission=re::global<const char*>(0x5b7f2c); // current Level+4
     fw_enemy::apply_loaded_hive(reinterpret_cast<void*>(static_cast<std::uintptr_t>(state)),
-                               fw_enemy::enabled(),fw_enemy::stage_for(mission));
+                               fw_enemy::enabled(),fw_enemy::stage_for(mission),
+                               fw_enemy::mission_name(mission));
 }
 """ + hook)
 
@@ -63,13 +71,14 @@ void __cdecl send_300_mission_text_43cf10(int state, void* obj, int target) {
     change(mission, entry, entry + """
     fw_enemy::census={};
     // fn_4edb00 has just reset the live counter and copied Level+0xc4 into
-    // this limit. Raise the native admission budget once, before creating
+    // this limit. Tune the native admission budget once, before creating
     // any nest. The native child counter remains a separate admission check.
+    const auto* fw_id=re::global<const char*>(0x5b7f2c);
+    const auto fw_mission=fw_enemy::mission_name(fw_id);
+    const int fw_stage=fw_enemy::stage_for(fw_id);
     re::global<int>(0x5b8520)=fw_enemy::tune_live_limit(
-        re::global<int>(0x5b8520),fw_enemy::enabled(),
-        fw_enemy::stage_for(re::global<const char*>(0x5b7f2c)));
-    const int fw_stage=fw_enemy::stage_for(re::global<const char*>(0x5b7f2c));
-    const auto fw_profile=fw_enemy::pressure(fw_stage);
+        re::global<int>(0x5b8520),fw_enemy::enabled(),fw_stage,fw_mission);
+    const auto fw_profile=fw_enemy::pressure(fw_stage,fw_mission);
     if(fw_enemy::enabled()) re::log("FW hive pressure: stage %d, passive %d/%dms, alert %d/%dms, budget %d, feature %d, dynamic %d, global %d",
         fw_stage+1,fw_profile.passive,fw_profile.passive_ms,fw_profile.alert,
         fw_profile.combat_ms,fw_profile.finite_budget,
@@ -143,7 +152,7 @@ void __cdecl fw_initial_wave(void* p,void* self) {
     # Native destruction already deletes both timers and closes the hole.
     # Guard explicit spawn messages too, without changing ordinary hives.
     spawn = "src/re/game/text_43_w152.cpp"
-    change(spawn, '#include "re.h"', '#include "re.h"\n#include "fw_hive_pressure.h"')
+    change(spawn, '#include "re.h"', '#include "re.h"\n#include "fw_hive_pressure.h"\n#include "list.h"')
     change(spawn, "    at<int>(p, 0x144) = 0;",
            "    fw_enemy::reset_children(p,vp(target));")
     # Run before spending a finite production allowance or consuming an RNG
@@ -151,21 +160,46 @@ void __cdecl fw_initial_wave(void* p,void* self) {
     change(spawn, "    if (!global_5b851c_below_limit()) return 0;",
            """    if (!fw_enemy::counter_allows(fw_enemy::expanded(),
             global_5b851c_below_limit()!=0,kind_arg)) return 0;""")
+    # Each successful branch calls the expensive checks exactly once. A
+    # locally full nest now exits without visiting either list or the world.
     change(spawn, admission, bounded + """
-    if (fw_enemy::expanded()) {
+    const auto fw_room=[&]() {
+        if(!fw_enemy::expanded()) return true;
         const bool scripted=kind_arg!=0 ||
             (at<uint32_t>(p,0x18)&fw_enemy::protected_designators)!=0;
+        const bool razor=fw_enemy::hell_razor(fw_enemy::mission_name(re::global<const char*>(0x5b7f2c)));
+        if(!scripted && !fw_enemy::automatic_room(p,razor)) return false;
+        int limit=re::global<int>(0x5b8520);
+        if(razor && limit>fw_enemy::razor_live_limit) limit=fw_enemy::razor_live_limit;
+        using Link=re::list::Node;
+        const auto first=[](void* l) {return re::list::first(static_cast<Link*>(l));};
+        const auto next=[](void* l,void* n) {return re::list::next(static_cast<Link*>(l),static_cast<Link*>(n));};
         int observed=0;
-        const bool room=fw_enemy::spawn_allowed(send_122_49ab00(),re::global<int>(0x5b8520),
-                                               scripted,list_first,list_next,&observed);
+        const bool room=fw_enemy::spawn_allowed(send_122_49ab00(),limit,scripted,first,next,&observed);
         if(const int mark=fw_enemy::census.milestone(observed))
             re::log("FW SWARM: scenario occupied insect slots >= %d",mark);
-        if(!room) return 0;
-    }""")
+        return room;
+    };""")
+    for spaces, statement in ((8,"kind = kind_arg;"), (12,"kind = 0x1b;")):
+        anchor = " " * spaces + statement
+        change(spawn, anchor, " " * spaces + "if (!fw_room()) return 0;\n" + anchor)
+    normal = "        if (room && at<int>(p, 0x140) != 0 && !(at<uint32_t>(p, 0x18) & 0x1000000)) {"
+    change(spawn, normal, normal + "\n            if (!fw_room()) return 0;")
     change(spawn,"int __cdecl fn_4395c0(void* p, int kind_arg) {",
            """int __cdecl fn_4395c0(void* p, int kind_arg) {
     if(fw_enemy::stop_destroyed_hopper(p,
         fw_enemy::mission_name(re::global<const char*>(0x5b7f2c)),fw_enemy::settings().hopper)) return 0;""")
+
+    # Compile the exact production choice and refill loop in the native test.
+    # Its substitutes count permission checks and random draws before placement.
+    source = (root / spawn).read_text(encoding="utf-8")
+    begin = source.index("    int kind;\n", source.index("const auto fw_room="))
+    choice = source[begin:source.index("    void* o = at<void*>(p, 0);",begin)]
+    source = (root / holes).read_text(encoding="utf-8")
+    begin = source.index("    int remaining=fw_enemy::razor_wave_limit;")
+    refill = source[begin:source.index("    const uint32_t f =",begin)]
+    (root / "fw_spawn_choice.inc").write_text(choice,encoding="utf-8")
+    (root / "fw_spawn_refill.inc").write_text(refill,encoding="utf-8")
 
     # 0x4981cf consumes a five-word descriptor. Leave the unrelated auxiliary
     # entries, team count and heap pointer as supplied by the mission loader.

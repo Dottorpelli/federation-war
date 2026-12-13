@@ -350,24 +350,15 @@ public:
     // an occupied dynamic slot for the same root only every eighth miss.
     bool store(const Caster& caster,const Footprint& contact,Point centre,float radius,
                const Grid& grid,bool static_phase,const Patch& patch) noexcept {
-        if(!caster.cache_tag||!caster.complete||caster.triangles.empty()||
-           caster.triangles.size()>root_face_cap||patch.faces.empty()||
-           patch.faces.size()>(static_phase?static_draw_cap:root_draw_cap)||
-           patch.samples.empty()||patch.samples.size()>(patch_axis_cap+1u)*(patch_axis_cap+1u)) return false;
-        const auto bytes=caster.triangles.size()*sizeof(lab::Triangle)+
-            patch.samples.size()*sizeof(Sample)+patch.faces.size()*sizeof(std::array<unsigned,3>);
-        if(bytes>cache_entry_bytes) return false;
-        auto& e=slot(caster.cache_tag,static_phase);
-        if(!static_phase&&e.tag==caster.cache_tag&&++e.misses_since_store<8u) return false;
-        try {
-            Entry next;
-            next.tag=caster.cache_tag;next.centre=centre;next.radius=radius;
-            next.ground=contact.vertices[0].z;next.alpha=contact.alpha;next.grid=grid;
-            next.triangles=caster.triangles;next.patch=patch;
-            if(next.bytes()>cache_entry_bytes) return false;
-            if(static_phase) next.last_used=++clock_;
-            e=std::move(next);return true;
-        } catch(...) {return false;}
+        return store_impl<false>(caster,contact,centre,radius,grid,static_phase,patch)!=nullptr;
+    }
+    // A completed deferred job owns its last copy of the geometry and
+    // mask. A rejected cache write leaves the caller's mask ready to draw.
+    // As with find(), submit the returned patch before the next cache write.
+    const Patch& store_completed(Caster& caster,const Footprint& contact,Point centre,float radius,
+                                 const Grid& grid,Patch& patch) noexcept {
+        const auto* stored=store_impl<true>(caster,contact,centre,radius,grid,false,patch);
+        return stored?*stored:patch;
     }
     std::size_t payload_bytes() const noexcept {
         std::size_t result=0;
@@ -375,6 +366,41 @@ public:
         return result;
     }
 private:
+    template<bool consume,class Geometry,class Mask>
+    const Patch* store_impl(Geometry& caster,const Footprint& contact,Point centre,float radius,
+                            const Grid& grid,bool static_phase,Mask& patch) noexcept {
+        if(!caster.cache_tag||!caster.complete||caster.triangles.empty()||
+           caster.triangles.size()>root_face_cap||patch.faces.empty()||
+           patch.faces.size()>(static_phase?static_draw_cap:root_draw_cap)||
+           patch.samples.empty()||patch.samples.size()>(patch_axis_cap+1u)*(patch_axis_cap+1u)) return nullptr;
+        const auto bytes=caster.triangles.size()*sizeof(lab::Triangle)+
+            patch.samples.size()*sizeof(Sample)+patch.faces.size()*sizeof(std::array<unsigned,3>);
+        if(bytes>cache_entry_bytes) return nullptr;
+        auto& e=slot(caster.cache_tag,static_phase);
+        if(!static_phase&&e.tag==caster.cache_tag&&++e.misses_since_store<8u) return nullptr;
+        try {
+            Entry next;
+            next.tag=caster.cache_tag;next.centre=centre;next.radius=radius;
+            next.ground=contact.vertices[0].z;next.alpha=contact.alpha;next.grid=grid;
+            if constexpr(consume) {
+                // Vector capacity can exceed the logical payload. Compact via
+                // the existing copy path when keeping that storage costs too much.
+                const auto allocated=caster.triangles.capacity()*sizeof(lab::Triangle)+
+                    patch.samples.capacity()*sizeof(Sample)+patch.faces.capacity()*sizeof(std::array<unsigned,3>);
+                if(allocated<=cache_entry_bytes) {
+                    next.triangles=std::move(caster.triangles);
+                    next.patch=std::move(patch);
+                } else {
+                    next.triangles=caster.triangles;next.patch=patch;
+                }
+            } else {
+                next.triangles=caster.triangles;next.patch=patch;
+            }
+            if(next.bytes()>cache_entry_bytes) return nullptr;
+            if(static_phase) next.last_used=++clock_;
+            e=std::move(next);return &e.patch;
+        } catch(...) {return nullptr;}
+    }
     Entry& slot(std::uintptr_t tag,bool static_phase) noexcept {
         const auto hash=(tag>>4u)^(tag>>10u)^(tag>>17u);
         if(!static_phase) return entries_[hash%cache_slots_per_group];
@@ -441,15 +467,19 @@ struct ClipVolume {
 };
 template<class Transform,class Submit>
 bool emit_clipped(const Patch& patch,Budget& budget,Transform&& transform,Submit&& submit,
-                  const ClipVolume* clip) {
+                  const ClipVolume* clip,std::vector<DrawVertex>* workspace=nullptr) {
     if(patch.samples.empty()||patch.samples.size()>(patch_axis_cap+1u)*(patch_axis_cap+1u)||
        patch.faces.empty()||patch.faces.size()>budget.draw_limit()||patch.faces.size()>budget.draw_room()) return false;
-    std::vector<DrawVertex> view(patch.samples.size());
+    // Owned by this visibility pass only. Every transformed vertex is
+    // overwritten, and the native layer receives independent triangle copies.
+    std::vector<DrawVertex> local;
+    auto& view=workspace?*workspace:local;
+    view.resize(patch.samples.size());
     Point lo{},hi{};
     for(std::size_t i=0;i<view.size();++i) {
         Point p{};const auto& s=patch.samples[i];
         if(s.alpha>255u||!transform(s.p,p)||!finite(p)) return false;
-        view[i].x=p.x;view[i].y=p.y;view[i].z=p.z;view[i].color=s.alpha<<24u;
+        view[i]=DrawVertex{0u,s.alpha<<24u,p.x,p.y,p.z,.5f,.5f};
         if(clip) {
             if(!i) lo=hi=p;
             else {

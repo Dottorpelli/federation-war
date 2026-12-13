@@ -151,7 +151,7 @@ user-supplied feed can redirect the updater to another repository.
 
 The Windows workflow uses Go 1.27.5, GOOS=windows, GOARCH=386 and CGO_ENABLED=0.
 It runs `go vet` and the complete test suite, including the actual reviewed
-G8.14 archive, native UI selection and generated visual evidence.
+G8.16 archive, native UI selection and generated visual evidence.
 
 Build from this directory:
 

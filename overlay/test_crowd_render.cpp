@@ -3,6 +3,7 @@
 // This test requires the Win32 layouts; there is no portable pass substitute.
 #include <algorithm>
 #include <array>
+#include "src/d3d/game/fw_crowd_budget.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -77,6 +78,7 @@ std::map<std::uint32_t, std::vector<std::uint32_t*>> crowd_lists;
 std::vector<std::string> crowd_events;
 int crowd_live_buffers = 0, crowd_create_calls = 0, crowd_heap_calls = 0, crowd_free_calls = 0;
 int crowd_fail_heap_call = 0, crowd_create_result = 0, crowd_fresh_lock_result = 0;
+std::size_t crowd_heap_budget = 0, crowd_heap_used = 0;
 int crowd_bind_calls = 0, crowd_release_callbacks = 0;
 std::uint16_t crowd_serial = 23;
 std::uint8_t* crowd_expected_old = nullptr;
@@ -158,13 +160,18 @@ std::uint32_t __cdecl fixture_heap_allocate(std::uint32_t heap, std::uint32_t si
     CHECK(heap == crowd_heap_id);
     ++crowd_heap_calls;
     if (crowd_heap_calls == crowd_fail_heap_call) return 0;
+    const std::size_t cost = size + 16u;
+    if (crowd_heap_budget && cost > crowd_heap_budget - crowd_heap_used) return 0;
     crowd_blocks.push_back(std::make_unique<HeapBlock>(size));
+    crowd_heap_used += cost;
     return u32(crowd_blocks.back()->data());
 }
 int __cdecl fixture_heap_free(std::uint32_t address) {
     for (auto& block : crowd_blocks) {
         if (u32(block->data()) == address) {
             CHECK(!block->freed);
+            CHECK(crowd_heap_used >= block->size + 16u);
+            crowd_heap_used -= block->size + 16u;
             block->verify_guards();
             block->freed = true;
             ++crowd_free_calls;
@@ -339,6 +346,7 @@ void reset() {
     at<std::uint8_t*>(crowd_node.data(), 0x14) = crowd_feature.data();
     crowd_live_buffers = crowd_create_calls = crowd_heap_calls = crowd_free_calls = 0;
     crowd_fail_heap_call = crowd_create_result = crowd_fresh_lock_result = 0;
+    crowd_heap_budget = crowd_heap_used = 0;
     crowd_bind_calls = crowd_release_callbacks = 0;
     crowd_serial = 23;
     crowd_expected_old = nullptr;
@@ -592,6 +600,75 @@ void fresh_failure_cleanup() {
     CHECK(vertex_buffer_unlock_100092e0(nullptr) == 0);
 }
 
+void shared_heap_pressure() {
+    // Controlled contention, not a reconstruction of actual driver occupancy.
+    // A model batch takes 6000 bytes of indices and 48 bytes of metadata.
+    // COM vertex storage is separate from the shared device heap.
+    using namespace fw031::crowd_budget;
+    for (int success : {1,2,0}) {
+        int calls=0;
+        int storage=0;
+        const auto block=reserve(3700000u,[&](std::uint32_t requested)->void* {
+            ++calls;
+            CHECK(requested==(calls==1?6700000u:3700000u));
+            return calls==success?&storage:nullptr;
+        });
+        CHECK(calls==(success==1?1:2));
+        CHECK(block.memory==(success?&storage:nullptr));
+        CHECK(block.bytes==700000u+block.shared);
+        CHECK(block.shared==(success==1?6000000u:3000000u));
+    }
+    for (bool expanded : {false, true}) {
+        reset();
+        crowd_heap_budget = stock_bytes + (expanded ? extra_bytes : 0u);
+        // Thirteen native feature tables, 1024 buckets apiece. Model
+        // their 26 headers plus the two headers of every individual batch.
+        constexpr std::uint32_t tables = 13u * (0x48u + 0x400u * 0x20u + 32u);
+        const auto competing = fixture_heap_allocate(crowd_heap_id, tables - 16u);
+        CHECK(competing != 0);
+        std::vector<std::uint8_t*> batches;
+        const int seed = expanded ? 899 : 459;
+        for (int i = 0; i < seed; ++i) {
+            // The mix is synthetic. The original log only records the total.
+            auto* batch = i<49 ? make_batch(256,768,false) : make_batch(1000,3000,false);
+            if (!batch) return;  // make_batch already reports unexpected exhaustion.
+            batches.push_back(batch);
+        }
+        CHECK(crowd_live_buffers == seed);
+        const auto saved_node = crowd_node;
+        const auto used = crowd_heap_used;
+        clear_observations();
+        auto* result = node_acquire_vertex_batch_10009950(crowd_node.data(), 1000, 3000);
+        CHECK(crowd_create_calls == 1);
+        if (expanded) {
+            CHECK(enough(result, 1000, 3000));
+            if (!result) return;
+            CHECK(crowd_live_buffers == 900 && crowd_heap_used == used + 6080u);
+            check_published(result, 23, false);
+            CHECK(vertex_buffer_unlock_100092e0(result) == 0);
+            fixture_list_unlink(reinterpret_cast<std::uint32_t*>(result));
+            fixture_list_unlink(reinterpret_cast<std::uint32_t*>(crowd_node.data()));
+            at<std::uint8_t*>(crowd_node.data(), 0x10) = nullptr;
+            batches.push_back(result);
+        } else {
+            CHECK(result == nullptr && crowd_heap_calls == 1 && crowd_heap_used == used);
+            CHECK(crowd_buffers.back()->release_calls == 1);
+            CHECK(std::find(crowd_events.begin(), crowd_events.end(), "batch-create-failed") != crowd_events.end());
+            CHECK(std::find(crowd_events.begin(), crowd_events.end(), "batch-indices-full") != crowd_events.end());
+            check_failed(saved_node, 459);
+        }
+        for (auto* batch : batches) {
+            vertex_buffer_release_10009160(buffer_of(batch));
+            object_free_with_buffer2c_100088f0(0, batch);
+        }
+        fixture_heap_free(competing);
+        CHECK(crowd_heap_used == 0 && crowd_live_buffers == 0);
+        for (const auto& buffer : crowd_buffers) CHECK(buffer->release_calls == 1);
+        for (const auto& block : crowd_blocks) CHECK(block->freed);
+        verify_guards();
+    }
+}
+
 std::uint8_t* geometry_batch(std::uint32_t vertices, std::uint32_t indices) {
     auto* batch = make_current();
     at<std::uint32_t>(batch, 0x10) = vertices;
@@ -726,6 +803,8 @@ int main(int argc, char** argv) {
     retained_failed_cache();
     retry_compatible_cache();
     fresh_failure_cleanup();
+    shared_heap_pressure();
+    if (!crowd_failures) std::puts("FW crowd heap: mixed 459-buffer saturation, 900 with reserve, fallback and cleanup passed.");
     previous_index_contract(false);
     clipped_index_capacity();
     polygon_room_and_fan();

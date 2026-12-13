@@ -24,7 +24,14 @@ inline constexpr int passive_interval_ms = 4000;
 inline constexpr int combat_interval_ms = 1000;
 inline constexpr int finite_budget_floor = 200;
 inline constexpr int live_bug_limit_floor = 160;
-inline constexpr int live_bug_limit_ceiling = 1000;
+inline constexpr int live_bug_limit_ceiling = 800;
+// Keep the old emergency allowance for explicit mission requests. Neither
+// the saved ID layout nor the animation pool depends on the new targets.
+inline constexpr int scripted_ceiling = 1000;
+inline constexpr int automatic_child_limit = 112;
+inline constexpr int razor_child_limit = 80;
+inline constexpr int razor_live_limit = 480;
+inline constexpr int razor_wave_limit = 24;
 inline constexpr int final_stage = 19; // C1M2 through C3M7, ENDGAME retains final stage
 inline constexpr float feature_radius_floor = 225.0f;
 inline constexpr float dynamic_radius_floor = 150.0f;
@@ -85,14 +92,17 @@ constexpr int pressure_stage(std::string_view mission,bool progressive) noexcept
     return -1;
 }
 
-// Physical nests get a larger reinforcement pool, with 16 registered places
-// left above the final combat target for workers and centre/patrol members.
-constexpr Pressure pressure(int stage) noexcept {
+// The stage number alone is ambiguous: FW4 custom levels share stage 10.
+constexpr bool hell_razor(std::string_view mission) noexcept {
+    return same_mission(mission,"C2M5");
+}
+constexpr Pressure pressure(int stage,std::string_view mission={}) noexcept {
     if(stage<0) return previous_pressure(0);
-    const int combat=interpolate(36,112,stage);
-    return {interpolate(10,40,stage),combat,combat,
+    const bool razor=hell_razor(mission);
+    const int combat=razor?64:interpolate(36,96,stage);
+    return {razor?22:interpolate(10,34,stage),combat,combat,
             interpolate(2500,1250,stage),interpolate(625,325,stage),
-            interpolate(320,1600,stage),previous_pressure(stage).live_limit};
+            interpolate(320,1400,stage),razor?razor_live_limit:previous_pressure(stage).live_limit};
 }
 
 // The physical marker uses this value for the group proximity test.
@@ -151,10 +161,11 @@ constexpr int quota_floor(int original, int floor) {
     return original >= 0 && original < floor ? floor : original;
 }
 
-constexpr HiveParameters tune(HiveParameters p, bool enabled = true,int stage=0) {
+constexpr HiveParameters tune(HiveParameters p, bool enabled = true,int stage=0,
+                              std::string_view mission={}) {
     if (!enabled || !eligible(p)) return p;
     const bool boost=stage>=0 && p.kind!=2;
-    const auto target=boost?pressure(stage):previous_pressure(stage);
+    const auto target=boost?pressure(stage,mission):previous_pressure(stage);
     p.passive_quota = quota_floor(p.passive_quota, target.passive);
     p.alert_quota = quota_floor(p.alert_quota, target.alert);
     if (p.passive_ms >= 0 &&
@@ -169,6 +180,12 @@ constexpr HiveParameters tune(HiveParameters p, bool enabled = true,int stage=0)
         p.special_quota = quota_floor(p.special_quota, target.special);
         p.special_ms = boost?cap_clock(p.special_ms,target.combat_ms):target.combat_ms;
     }
+    if(boost) {
+        const auto cap=hell_razor(mission)?target:pressure(final_stage);
+        if(p.passive_quota>cap.passive) p.passive_quota=cap.passive;
+        if(p.alert_quota>cap.alert) p.alert_quota=cap.alert;
+        if(p.special_quota>cap.special) p.special_quota=cap.special;
+    }
     if (p.total_bugs > 0 && p.total_bugs < target.finite_budget)
         p.total_bugs = target.finite_budget;
 
@@ -179,22 +196,26 @@ constexpr HiveParameters tune(HiveParameters p, bool enabled = true,int stage=0)
     return p;
 }
 
-constexpr int tune_live_limit(int original, bool enabled = true,int stage=0) {
+constexpr int tune_live_limit(int original, bool enabled = true,int stage=0,
+                              std::string_view mission={}) {
     if(!enabled) return original;
-    const int floor=pressure(stage).live_limit;
+    const int floor=pressure(stage,mission).live_limit;
+    const int ceiling=stage<0?scripted_ceiling:
+        hell_razor(mission)?razor_live_limit:live_bug_limit_ceiling;
     // Apply the same allowance to the original counter and the world scan.
-    return original>live_bug_limit_ceiling?live_bug_limit_ceiling:
+    return original>ceiling?ceiling:
            original<floor?floor:original;
 }
 
 static_assert(passive_quota_floor <= native_child_limit);
 static_assert(alert_quota_floor <= native_child_limit);
 static_assert(special_quota_floor <= native_child_limit);
-static_assert(pressure(final_stage).alert+16<=child_limit);
+static_assert(pressure(final_stage).alert+16<=automatic_child_limit && automatic_child_limit<=child_limit);
+static_assert(pressure(10,"C2M5").alert+16<=razor_child_limit);
 static_assert(pressure(0).alert<=native_child_limit);
 static_assert(pressure_stage("C1M1",true)==-1 && pressure_stage("C1M2",true)==0);
 static_assert(pressure(final_stage).special<=child_limit);
-static_assert(pressure(0).live_limit==160&&pressure(final_stage).live_limit==1000);
+static_assert(pressure(0).live_limit==160&&pressure(final_stage).live_limit==800);
 static_assert(pressure(final_stage).passive_ms==1250&&pressure(final_stage).combat_ms==325);
 static_assert(campaign_stage("C1M2")==0&&campaign_stage("C1M5")==3);
 static_assert(campaign_stage("C2M1")==6&&campaign_stage("C3M7")==19);
@@ -252,6 +273,24 @@ inline bool can_register(void* p) {
     return (native_field<std::uint32_t>(p,0x18)&protected_designators)==0 &&
            count<storage_capacity(p);
 }
+// Restrict only automatic production. Keep every existing child registered,
+// including any beyond the new target when an older save is resumed.
+inline bool physical_producer(void* p) {
+    const int kind=native_field<int>(p,0x10);
+    return (kind==0||kind==1) &&
+        !(native_field<std::uint32_t>(p,0x18)&protected_designators);
+}
+inline bool automatic_room(void* p,bool razor) {
+    return !physical_producer(p) ||
+        native_field<int>(p,0x144)<(razor?razor_child_limit:automatic_child_limit);
+}
+// Only smooth the synchronous proximity refill if a normal timer can
+// continue production. Preserve dormant, scripted and one-shot sources.
+inline bool limit_refill(void* p,bool expanded,std::string_view mission) {
+    return expanded && hell_razor(mission) && physical_producer(p) &&
+        native_field<int>(p,0x20)!=0 && native_field<int>(p,0xc)==2 &&
+        !(native_field<std::uint32_t>(p,0x18)&1u) && native_field<int>(p,0x140)!=0;
+}
 constexpr int child_offset(int i) {
     return i<native_child_limit?0x148+4*i:native_hive_bytes+4*(i-native_child_limit);
 }
@@ -305,7 +344,7 @@ static_assert(expanded_pools.objects>
 inline bool world_has_room(const void* slots,int capacity,int limit,int* observed=nullptr) {
     if(observed) *observed=0;
     if(!slots||capacity<=0||capacity>expanded_pools.units||limit<=0) return false;
-    if(limit>live_bug_limit_ceiling) limit=live_bug_limit_ceiling;
+    if(limit>scripted_ceiling) limit=scripted_ceiling;
     const int ceiling=limit;
     auto* data=static_cast<const std::uint8_t*>(slots);
     for(int i=0;i<capacity;++i) {
@@ -350,8 +389,9 @@ inline bool spawn_allowed(void* manager,int limit,bool scripted,First first,Next
         return node!=nullptr;
     };
     if(!enough(4,scripted?4:128)||!enough(0x14,scripted?4:128)) return false;
+    const int automatic=limit>live_bug_limit_ceiling?live_bug_limit_ceiling:limit;
     return world_has_room(read_ptr(manager,0xa4),native_field<int>(manager,0x90),
-                          scripted?live_bug_limit_ceiling:limit,observed);
+                          scripted?scripted_ceiling:automatic,observed);
 }
 
 // The explicit switch keeps the memory adapter testable without a Windows
@@ -370,7 +410,7 @@ inline bool stop_destroyed_hopper(void* p,std::string_view mission,bool on) {
         block_destroyed_spawn(mission,native_field<int>(p,0x10),native_field<int>(p,0xc),
                               native_field<std::uint32_t>(p,0x18),on);
 }
-inline void apply_loaded_hive(void* p, bool on,int stage=0) {
+inline void apply_loaded_hive(void* p, bool on,int stage=0,std::string_view mission={}) {
     if (!p || !on) return;
     void* const unit = native_field<void*>(p, 0);
     if (!unit) return;
@@ -385,7 +425,7 @@ inline void apply_loaded_hive(void* p, bool on,int stage=0) {
     before.alert_ms = native_field<int>(p, 0x1ec);
     before.special_ms = native_field<int>(p, 0x1f0);
     before.influence_radius = native_field<float>(unit, 0x88);
-    const HiveParameters after = tune(before,on,stage);
+    const HiveParameters after = tune(before,on,stage,mission);
     if (!eligible(before)) return;
 
     native_field<int>(p, 0x134) = after.passive_quota;

@@ -1,8 +1,10 @@
 # Install Federation War
 
-Use **FW Updater 3.4.0** for G8.14. Replace version 3.3.0 or earlier once. Future compatible releases use the same executable.
-Choose **OPEN LOCAL ZIP** to verify a downloaded `Federation-War-v0.1.13.zip`
-before installation. The public release list only displays published versions.
+Use **FW Updater 3.4.0** for G8.16. Replace version 3.3.0 or earlier once. Future compatible releases use the same executable.
+For v0.1.14, choose **VERIFY SELECTED** online first. To use a downloaded
+ZIP, keep the same updater session open and choose **OPEN LOCAL ZIP**.
+For offline setup, follow [Manual installation](#manual-installation).
+Start the mission from the briefing to apply the new nest limits.
 The game package includes the x64 D3D11 renderer and NVIDIA DLSS / NGX components for compatible NVIDIA systems. Review the [NVIDIA RTX SDKs license](https://github.com/NVIDIA/DLSS/blob/9981c6350dc58c0ce21f024fd65e31e851c31689/LICENSE.txt) before installing. The enclosed NVIDIA components are subject to those terms and may only be used with this application. See `FederationWar/Renderer/NOTICE.txt` for credits.
 
 The renderer starts with the game on x64 Windows. At 2560×1440 the default
@@ -42,13 +44,13 @@ established by this release. The mod does not supply the retail executable,
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest),
    replacing your older public updater executable.
 2. Use **BROWSE** to select your existing re-stta game installation.
-3. The list refreshes on startup. Choose **v0.1.13 — Operation Hive Surge**. Its runtime
-   revision is **121cc63**.
+3. The list refreshes on startup. Choose **v0.1.14 — Operation Swarm Control**. Its runtime
+   revision is **d295b9d**.
 4. Use **VERIFY SELECTED** to download and validate that exact package.
 5. Close the game and launcher, review the changes and use **INSTALL SELECTED**.
    The updater backs up changed files and snapshots current campaign saves.
 6. Choose **START RE-STTA**, select your resolution and UI scale, then press
-   **Play**. Look for **Federation War G8.14 #162** in the main menu.
+   **Play**. Look for **Federation War G8.16 #164** in the main menu.
 
 On a standard installation this opens the installed re-stta settings window.
 If the button still reads **LAUNCH STTA**, replace the old updater and check
@@ -114,12 +116,12 @@ Useful settings, applied after restarting the game:
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.13.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.14.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.13.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.14.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and

@@ -1,71 +1,71 @@
 {
-  "accepted_windows_build": 162,
-  "accepted_windows_job": 151207350641,
-  "accepted_windows_run": 49154057812,
+  "accepted_windows_build": 164,
+  "accepted_windows_job": 151227394473,
+  "accepted_windows_run": 49160309882,
   "artwork_files": 168,
   "channel": "stable",
-  "core_archive_sha256": "fd92a300cd68e06ad71f6c80ac0f8b84a27474a92c2fb4d397baa27bdfc5a35d",
+  "core_archive_sha256": "2e780a795ca09c23bd2746f5f16ea096add67c89f0ba09f9ebaa91ab935647a4",
   "core_files_unchanged": 188,
   "debug_identifiers": {
     "D3D.dll": {
       "age": 1,
-      "guid": "ab4e9693-00f5-47d2-be28-7e1234db5d61",
-      "pdb_sha256": "37153460ccc20ff1f3796cb56614cfeb30c9126f37c16dfe28922d6b8a59a540"
+      "guid": "ae896f1e-c7c1-4854-8b3a-e3a32fc72340",
+      "pdb_sha256": "05b49dfc0976c0ec89ec2fbae3c04d0f3aa3ea1c576380e6b16d461116af2b42"
     },
     "stta-re.dll": {
       "age": 1,
-      "guid": "691f49f7-26c2-41a7-a4e5-0c05eede42d4",
-      "pdb_sha256": "93acf09b6285fd6b05bbcd9e485d11e1354362c287f7cfdf7605aa3fb0dbc9cc"
+      "guid": "a2dbe60f-9c46-482a-b315-a4c56e65d8f3",
+      "pdb_sha256": "0b1a937807a1e3fa673b7db3dbab72621207de7ab0b6ae14117cdc5f1f493316"
     }
   },
-  "distribution_inputs_sha256": "238e05e3267981175a8a3bab6eeb99da89eaac49b9e6115a8ae2b6308391c717",
+  "distribution_inputs_sha256": "7f473eaa18c82a7ea7f6d8dbb72c81141a301a67c49ceff35c8a795b68cc4e26",
   "dlls": {
     "D3D.dll": {
-      "sha256": "ed7b1a82f71cc505222582832f2001e3f6fdc27e45bacefb7b3a370e6d58d891",
-      "size": 914944
+      "sha256": "989e88f983e48f1fdd6d3eca1397c94f2cbdda06e811ff6c25b1b2dc6b5698d8",
+      "size": 915456
     },
     "stta-re.dll": {
-      "sha256": "cc7e00e09886b44d4854514c0f462e0dfded75c6658869fcb07d266c276a189b",
-      "size": 3149312
+      "sha256": "aee4e4eace2a2baf429a38ff2d6d8454614327df9b884136d46b63e8a51e0ff0",
+      "size": 3152384
     }
   },
-  "game_artifact": 16692664796,
-  "game_artifact_sha256": "56ef089d46c3543bcc20ffaf6e02d5f7bc7e3adee7fcc6e354029109705fb997",
-  "gameplay_evidence": "Automated inventory, hive, profile, AI, animation event delivery and Win32 animation track regression tests. No interactive validation for this build.",
-  "interactive_gameplay_tested": false,
+  "game_artifact": 16695319989,
+  "game_artifact_sha256": "ad48377dbcb4c3c6f4a328c6df0b51ec2be9728883d838004631338f772479e0",
+  "gameplay_evidence": "Automated inventory, hive, profile, AI, animation event delivery and Win32 animation track regression tests. Maintainer reported build 164 stable after playtesting and approved it for release.",
+  "interactive_gameplay_tested": true,
   "manifest_entries": 192,
-  "manifest_sha256": "67113a969551b80a28bf6be22d3b7a74ee054e12f0318a62a577a7953635068c",
-  "name": "Operation Hive Surge",
+  "manifest_sha256": "e71156e84d02e55317548c0fed1c1d2a632fcffb5cba5d3d23b2c10eb7df12af",
+  "name": "Operation Swarm Control",
   "package": {
-    "name": "Federation-War-v0.1.13.zip",
-    "sha256": "9c4e1f1e215f3f4a7208dc349e866c9f7275c0cd3ddba9ad9d9059e9c4a04984",
-    "size": 39675137
+    "name": "Federation-War-v0.1.14.zip",
+    "sha256": "ba799b54a3b04afec8f2ed9fbb9d627b264b0cebcdf97039e9fa8e20046ee702",
+    "size": 39678597
   },
   "package_entries": 193,
-  "previous_public_version": "v0.1.12",
+  "previous_public_version": "v0.1.13",
   "public_archive_repacked": true,
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
-  "renderer_artifact": 16692509660,
-  "renderer_artifact_sha256": "1146e4d869d865404f3291a2ec25df83e4ffd3e73162a52c72665155b54e0a2e",
+  "renderer_artifact": 16695890879,
+  "renderer_artifact_sha256": "8d9021c39899bba256a145c2374c941fe4f0452f52d898187fb9c2679e0574e8",
   "renderer_default": true,
-  "renderer_job": 151207350855,
+  "renderer_job": 151227393920,
   "renderer_pins": {
-    "FederationWar/Renderer/FW-Renderer.exe": "474b42feff36348a4a467bbd76e8e72c058dcc7922e93efed606eb5341736254",
-    "FederationWar/Renderer/NOTICE.txt": "38534ee95076777ad1db8b211caed3a8cd6c95db6b8c4661e3ed11e289af3960",
+    "FederationWar/Renderer/FW-Renderer.exe": "a63a4642f9623b2c90fc6c2956e88fa4348183aa1c19b214d95eb959cd837845",
+    "FederationWar/Renderer/NOTICE.txt": "23f2a0208d9a50d17b4e37d8126e9d787e09653cb2e49a756d3603516ed8a014",
     "FederationWar/Renderer/NVIDIA-DLSS-LICENSE.txt": "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0",
     "FederationWar/Renderer/nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e"
   },
   "runtime_changed_since_previous_release": true,
-  "runtime_commit": "121cc639c6e86b8dd4872db5b13e7fc5198d8333",
+  "runtime_commit": "d295b9d114abe1832a5a3ba4f666b14dffd342c1",
   "schema": 1,
-  "source_inputs_sha256": "206e648d217d633428e5d697ef73361df8283fc65a059b60ac0fff148e1310e8",
+  "source_inputs_sha256": "d56d36640f9c98c0285f77d78747e45ba3075fc5fabd7b2090eba9a5ce1c0b52",
   "symbols": {
-    "name": "Federation-War-v0.1.13-symbols.zip",
-    "sha256": "3b2b28713327e2527262203d26cb905a1d0c9e62f1c32a75f3a1c4ef1271b17e",
-    "size": 9784551
+    "name": "Federation-War-v0.1.14-symbols.zip",
+    "sha256": "0d4daedee2f11b6624b6af565e98a6ee6bf7a5a9e54ea4cdc6e1bf3498ab8914",
+    "size": 9799964
   },
-  "symbols_artifact": 16693521105,
+  "symbols_artifact": 16695687550,
   "test_programs": [
     "fw_contact_shadow_tests",
     "fw_visual_lighting_tests",
@@ -140,7 +140,7 @@
     },
     "save_family": 5,
     "schema": 1,
-    "summary": "Faster swarms, wider hive alerts and independent selection and resupply for duplicate equipment."
+    "summary": "Smaller automatic waves in Operation Hell Razor, lower campaign reinforcement limits and improved rendering for large swarms."
   },
   "updater_validation": {
     "binary": {
@@ -153,7 +153,7 @@
     "live_public_channel_tested": false,
     "platform": "Windows x86 GUI",
     "preflight_run": 49156171506,
-    "real_package_gate": "Required before promotion. See stable-release-validation-v0.1.13.",
+    "real_package_gate": "Required before promotion. See stable-release-validation-v0.1.14.",
     "real_package_install_and_rollback_tested": false,
     "source_files": 28,
     "version": "3.4.0",
@@ -202,6 +202,6 @@
   },
   "upstream_commit": "4de6dc5cdf23a97ae2becd38c508d2681d1135b1",
   "upstream_version": "0.3.2",
-  "version": "v0.1.13",
+  "version": "v0.1.14",
   "windows_runtime_test_programs": 63
 }
