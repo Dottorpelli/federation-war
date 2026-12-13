@@ -1,14 +1,17 @@
-# Federation War Updater 3.3.0
+# Federation War Updater 3.4.0
 
 A native English Windows updater with a named version selector, local package
 import and the Federation eagle in its header and window icon. It requires an
 existing working re-stta 0.3.2 installation and the owner's original game data.
 It uses only Go's standard library and native Windows controls.
 
-Version 3.3.0 installs the matching G8.10 game DLLs and x64 D3D11 renderer
-together. The 192 files include the runtime, notice and license. Use this
-updater for v0.1.12 and its Sky Marshal artwork.
-For offline installation use **OPEN LOCAL ZIP** with the whole game ZIP.
+Replace 3.3.0 or earlier once. Version 3.4.0 loads the version list on
+startup. When you select **VERIFY SELECTED**, it reads the matching public
+source tag and checks the package against that record. For compatible releases
+you can keep this updater. Installation still requires your confirmation.
+If startup is offline, use **REFRESH LIST** to retry or **OPEN LOCAL ZIP** to
+install a built-in release through v0.1.13. Subsequent versions require an
+online verification in the current session to obtain the new record.
 
 The game requests DLAA automatically at 2560×1440 on compatible RTX PCs.
 Existing graphics preferences take priority. Review the [NVIDIA RTX SDKs
@@ -19,9 +22,9 @@ installation or rollback.
 
 ## Choose a version
 
-1. Replace your old updater with the new `FW-Updater.exe`, then open it.
+1. Open `FW-Updater.exe` 3.4.0 or later.
 2. Select your existing game folder with **BROWSE**.
-3. Use **REFRESH LIST** to retrieve published versions from
+3. The list refreshes automatically. Use **REFRESH LIST** to retry from
    [Dottorpelli/federation-war](https://github.com/Dottorpelli/federation-war).
 4. Choose a named version in the dropdown and read its summary.
 5. Use **VERIFY SELECTED** to download and validate that exact version.
@@ -87,8 +90,7 @@ convert another re-stta engine version.
 The reviewed v5 and v6 artwork paths remain supported, alongside the exact
 31 reviewed expansion medal filenames and their existing native/PNG suffixes. Both game DLLs are
 installed together. The updater does not execute programs or scripts from an
-update archive and cannot overwrite its own executable. Replace the updater
-manually when a newer updater is supplied.
+update archive and cannot overwrite its own executable. A new executable is needed only for changes to the updater itself, such as support for a different package format.
 
 ## Earlier versions, backup and recovery
 
@@ -149,7 +151,7 @@ user-supplied feed can redirect the updater to another repository.
 
 The Windows workflow uses Go 1.27.5, GOOS=windows, GOARCH=386 and CGO_ENABLED=0.
 It runs `go vet` and the complete test suite, including the actual reviewed
-G8.10 archive, native UI selection and generated visual evidence.
+G8.12 archive, native UI selection and generated visual evidence.
 
 Build from this directory:
 

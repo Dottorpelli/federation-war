@@ -68,10 +68,13 @@ void __cdecl send_300_mission_text_43cf10(int state, void* obj, int target) {
     re::global<int>(0x5b8520)=fw_enemy::tune_live_limit(
         re::global<int>(0x5b8520),fw_enemy::enabled(),
         fw_enemy::stage_for(re::global<const char*>(0x5b7f2c)));
-    const auto fw_profile=fw_enemy::pressure(fw_enemy::stage_for(re::global<const char*>(0x5b7f2c)));
-    if(fw_enemy::enabled()) re::log("FW hive pressure: stage %d, passive %d, alert %d, global %d",
-        fw_enemy::stage_for(re::global<const char*>(0x5b7f2c))+1,
-        fw_profile.passive,fw_profile.alert,re::global<int>(0x5b8520));""")
+    const int fw_stage=fw_enemy::stage_for(re::global<const char*>(0x5b7f2c));
+    const auto fw_profile=fw_enemy::pressure(fw_stage);
+    if(fw_enemy::enabled()) re::log("FW hive pressure: stage %d, passive %d/%dms, alert %d/%dms, budget %d, feature %d, dynamic %d, global %d",
+        fw_stage+1,fw_profile.passive,fw_profile.passive_ms,fw_profile.alert,
+        fw_profile.combat_ms,fw_profile.finite_budget,
+        static_cast<int>(fw_enemy::radius_floor(0,fw_stage)),
+        static_cast<int>(fw_enemy::radius_floor(1,fw_stage)),re::global<int>(0x5b8520));""")
 
     # Original 0x21a query returns 1 for the scripted immunity bit at
     # state+0x18, 0x400000. Return the native vulnerable result only for

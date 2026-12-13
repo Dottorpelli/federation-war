@@ -1,4 +1,4 @@
-Federation War | G8.10 D3D11 renderer credits
+Federation War | G8.12 D3D11 renderer credits
 This software contains source code provided by NVIDIA Corporation.
 NVIDIA DLSS Super Resolution uses NVIDIA NGX and the NVIDIA DLSS SDK.
 NVIDIA, NVIDIA GeForce RTX and DLSS are trademarks of NVIDIA Corporation.

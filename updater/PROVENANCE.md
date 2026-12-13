@@ -66,3 +66,8 @@ Renderer files participate in the existing backup and rollback transaction.
 The NVIDIA runtime and license remain separate from the Go updater.
 
 Version 3.3.0 recognizes the 192 files in Operation Service Record. The catalog pairs each renderer with its own DLLs and checks the new medal art. It warns before a downgrade that could lose the FWServiceV1 and FWSkyMarshalV1 records.
+
+Version 3.4.0 adds Operation Hive Surge, refreshes the public list on startup
+and checks compatible future builds against the selected tag's release.json.
+Only the public project supplies this data. No executable replacement or
+background installation is performed.

@@ -1,5 +1,5 @@
 {
-  "build_number": 158,
+  "build_number": 160,
   "files": [
     {
       "git_blob": "b4618d27fe163342dbe353a4b89ffc43978163d5",
@@ -8,10 +8,10 @@
       "size": 26931
     },
     {
-      "git_blob": "dd1837187b57099c2cbf2454ed278c1f96544c61",
+      "git_blob": "15af9b7527a6b11d78b2a60095169bc534b16fe4",
       "path": "overlay/apply_ammo_capacity.py",
-      "sha256": "fbbe9a002b7d738ea1f6e61ccbc739ebc4fe143b7938c9c00ecb35db8768833f",
-      "size": 15028
+      "sha256": "62de7da347a10ef97d399ccaa46c8386217617c6e2f6a826aa80f6c5b43b097d",
+      "size": 20878
     },
     {
       "git_blob": "41069e0858f71f0f1a30251ad8c86ddb306fad4f",
@@ -146,10 +146,10 @@
       "size": 11956
     },
     {
-      "git_blob": "86eaaa93091095d9a2e2a469a023e34136a7d1fd",
+      "git_blob": "0dd4235cb5d99bbc4817327e36feebf017a2efc0",
       "path": "overlay/apply_hive_pressure.py",
-      "sha256": "92443f5c1eb04b831eb0b44ed9b871d53ecc336a80cf9fc3dbafdc789bb28b96",
-      "size": 10580
+      "sha256": "b748c46d184f46dce1f2b06d0ebd0a09664565d578600cec917693be73514624",
+      "size": 10804
     },
     {
       "git_blob": "7581024bf35247945b72b21d9cee96e18400effb",
@@ -476,10 +476,10 @@
       "size": 3596
     },
     {
-      "git_blob": "70687b9f8a9a662de415719856cdcf688dc9615c",
+      "git_blob": "de9f3b8c29019575d77a97c1123ad720daf21727",
       "path": "overlay/config/enemies.ini",
-      "sha256": "a8878341457663c7131cdd7d457b5d04bef063dc3b6bbedfbd5f94b6c31c9da8",
-      "size": 730
+      "sha256": "c1b3566f8219a626b0b4579c08064ef0ea4e0e2c8bf9d24853c3af10d7fd33f7",
+      "size": 878
     },
     {
       "git_blob": "65b4f9f0e24e65792338d2f2598e7e4a2d043556",
@@ -776,10 +776,10 @@
       "size": 4934
     },
     {
-      "git_blob": "0a3e71c45b73d23b97b2832a77d64820b5722500",
+      "git_blob": "9f0b3618b50ee8015c5719faf85f45640b36c2cb",
       "path": "overlay/fw_hive_pressure.h",
-      "sha256": "d8c4bfb9f6fa28cf135270ad2246af68b7bd64205730e6b93f17bfc5be6715d8",
-      "size": 17760
+      "sha256": "d0a1b807ebe5327240f260d29dee8c803e4924988878c6b1ec5a21f09af3d0b9",
+      "size": 20005
     },
     {
       "git_blob": "a098889ae76a746db4f6e5878f868c8ed6f6bb92",
@@ -878,9 +878,9 @@
       "size": 1355
     },
     {
-      "git_blob": "d2154d7c632701e82202baee7b1b086000db1ecb",
+      "git_blob": "6d47ce5fa270ed6935ce7e7185de5d13b5826cc2",
       "path": "overlay/fw_menu_version.h",
-      "sha256": "f485285865dca88362c4598900f2146eb57699a019a5a9613cba2e88a205ee75",
+      "sha256": "df3bcd971862464895fd7b0231be0178539b3fa6ea69e52759fc9f99d6d0336f",
       "size": 1025
     },
     {
@@ -1202,9 +1202,9 @@
       "size": 3207
     },
     {
-      "git_blob": "e34a09ac49512a1769a66c280ea1c270b13c87bc",
+      "git_blob": "610f41c8721f1a30cfb48b0afac0f0de9cbc39ad",
       "path": "overlay/modern/NOTICE.txt",
-      "sha256": "6d1bf817dbf31280abe9e3f4e647d4ac9b063ccdbc5352a74965abc144df1050",
+      "sha256": "e53931a26ca4a4ddb44629f2fb3f362646808f74d61aa708dc11389c38ce0a77",
       "size": 771
     },
     {
@@ -1274,9 +1274,9 @@
       "size": 7585
     },
     {
-      "git_blob": "796aa9433852ff2c92ee125799b2c8d9d2f442ec",
+      "git_blob": "bee2bbe572db6625e2c7403bd3f04d1831963fe4",
       "path": "overlay/modern/renderer.cpp",
-      "sha256": "c708f3a268f38328ddbfdad660d745f0d28ec59c5f778391d62c159653abf3a7",
+      "sha256": "a7b1a07a52b1fb3b9ae8d1b12aabd84dcff1ef2b8ef6ac1ac479ad76e0ee95e3",
       "size": 33146
     },
     {
@@ -1370,10 +1370,10 @@
       "size": 4472
     },
     {
-      "git_blob": "be27a0796a609e98de52a8a79611d16528cd58aa",
+      "git_blob": "78e113c18e5fe901795c77fec0766d7b31837410",
       "path": "overlay/test_ammo_capacity_native.cpp",
-      "sha256": "262f4376d888badd5857185a3e592aecfad26081ba75b09140a8c93008aa52a4",
-      "size": 22074
+      "sha256": "d70d26edb640003545d17a32586f8f94c2e2a2a05b40e2e22f8f803b886043e1",
+      "size": 28506
     },
     {
       "git_blob": "99672a7aa8651b7b308799c8182aff1f71ca7593",
@@ -1604,10 +1604,10 @@
       "size": 17605
     },
     {
-      "git_blob": "d46311ae2b594e9b32a781948659caad17786b37",
+      "git_blob": "d7d10ce30206d8c325da0e52eddd02adfbf835cf",
       "path": "overlay/test_hive_pressure.cpp",
-      "sha256": "bcfe85cb52cd6ca2e3331690c16a36d8e2c01d5e153e714b5b1b13092b0b6290",
-      "size": 17725
+      "sha256": "336a66942b2e04128c3b21761dc99be986a3fc1bea9df758c51f3de24a0e205a",
+      "size": 20539
     },
     {
       "git_blob": "85c39530a56f902416e7547e73c64d6bdc337fc7",
@@ -1848,7 +1848,7 @@
     "overlay/modern/world_gpu.h",
     "overlay/modern/world_packet.h"
   ],
-  "runtime_commit": "5bdf09fef0fd12d75a53331079487fc848835a06",
+  "runtime_commit": "33321e58651fd3ce84c321604749ab12a9ab29de",
   "schema": 1,
   "upstream_commit": "4de6dc5cdf23a97ae2becd38c508d2681d1135b1",
   "upstream_notices": {
@@ -1856,5 +1856,5 @@
     "NOTICE": "a832a66ca5172d23c3a8a72bb6a2f767a1fe120b06912cf9c0d50d062d51b164"
   },
   "upstream_repository": "https://github.com/maluramichael/re-stta",
-  "version": "v0.1.12"
+  "version": "v0.1.13"
 }

@@ -235,7 +235,7 @@ public:
         world_.initialize(device_.Get(),context_.Get(),input_width_,input_height_);
         if(!warp) {
             const auto used=std::strlen(f.detail);
-            std::snprintf(f.detail+used,sizeof(f.detail)-used," | world=G8.10 AF16 detail=dual clarity=%u",clarity_?1u:0u);
+            std::snprintf(f.detail+used,sizeof(f.detail)-used," | world=G8.12 AF16 detail=dual clarity=%u",clarity_?1u:0u);
         }
         read_=make(f.width,f.height,DXGI_FORMAT_R8G8B8A8_UNORM,0);
         require(temporal_.initialize(device_.Get(),context_.Get(),f.width,f.height,f.source_width,f.source_height),

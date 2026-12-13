@@ -1,4 +1,4 @@
-# Build Federation War v0.1.12
+# Build Federation War v0.1.13
 
 Use Windows x64, Visual Studio 2022 with the C++ desktop workload (Win32
 and x64), Windows SDK, Git, CMake 3.24 or newer, Python 3.12 and Go 1.27.5.
@@ -13,7 +13,7 @@ python tools/build_runtime.py --work ../fw-runtime
 
 This verifies the recorded inputs and both upstream notices, clones re-stta
 at the pinned revision, applies the Win32 overlay with its original build
-number 158, marks edited sources and compiles both DLLs and the
+number 160, marks edited sources and compiles both DLLs and the
 63 listed tests. It writes `build-validation.json` after success.
 Use `--prepare-only` to check source preparation without Visual Studio.
 Use `--upstream-base PATH` with a local Git clone for offline preparation.
@@ -23,7 +23,7 @@ differ in timestamps, debug paths and PDB identifiers.
 ## Public English updater
 
 ```powershell
-$env:FW_PUBLIC_PACKAGE = (Resolve-Path ../candidate-assets/Federation-War-v0.1.12.zip).Path
+$env:FW_PUBLIC_PACKAGE = (Resolve-Path ../candidate-assets/Federation-War-v0.1.13.zip).Path
 $env:FW_LOCAL_PACKAGE = $env:FW_PUBLIC_PACKAGE
 python -m unittest discover -s tools -p test_publish_release.py -v
 Set-Location updater

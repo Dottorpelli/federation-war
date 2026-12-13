@@ -5,6 +5,22 @@ commit are recorded separately. The stable channel publishes reviewed builds
 from this repository. A draft release and a source tag must identify the same
 prepared public source snapshot before publication.
 
+## Keep existing clients compatible
+
+For clients running 3.4.0, leave the Go sources and updater version unchanged
+for ordinary game releases. Reproduce the same executable and include it for
+first-time players. Update the publisher checks and release-specific tests.
+Use the release tag for the reviewed source commit and keep the tagged
+`release.json` available. Never move an existing tag.
+
+Keep schema 1, the upstream 0.3.2 identifier, the same 192-file layout and
+save family 5. Generate `updater_catalog` with integer `schema` 1, integer
+`save_family` 5, a short single-line `summary` and the three medal SHA-256
+values keyed by their case-sensitive paths under `medals`. The top-level
+`dlls` and `renderer_pins` supply the two DLL and four renderer digests.
+The real-package Windows tests read this record from the checkout. The
+released client only accepts new records from this project's published tags.
+
 ## Prepare a candidate
 
 1. Update the cumulative source and its regression coverage. Keep the public
@@ -25,7 +41,7 @@ prepared public source snapshot before publication.
    `GO-PATENTS.txt` in the source and updater distribution materials. Retain
    component attribution and the separate artwork scope in `ARTWORK.md`.
 
-The G8.10 update retains every one of the 188 accepted Win32 files,
+The G8.12 update retains every one of the 188 accepted Win32 files,
 including four preserve-mode settings. Add the renderer executable and
 the matching runtime, license and credits from the same run. Only the
 four pinned paths under FederationWar/Renderer are allowed. The versioned
@@ -87,7 +103,7 @@ repository write authorization. Never put tokens or credentials in source,
 release metadata, logs or packages.
 
 After publication, verify anonymous discovery through both `/releases/latest`
-and `/releases/tags/v0.1.12`, then verify the public updater can list and select
+and `/releases/tags/v0.1.13`, then verify the public updater can list and select
 the release and download its expected package. Check the returned tag, runtime
 commit and asset hashes. A successful build or an accessible release page alone
 does not prove that the updater's release feed has been refreshed.

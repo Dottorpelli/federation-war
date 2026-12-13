@@ -1,7 +1,7 @@
 # Install Federation War
 
-Use **FW Updater 3.3.0** for G8.10. Replace an older updater manually.
-Choose **OPEN LOCAL ZIP** to verify a downloaded `Federation-War-v0.1.12.zip`
+Use **FW Updater 3.4.0** for G8.12. Replace version 3.3.0 or earlier once. Future compatible releases use the same executable.
+Choose **OPEN LOCAL ZIP** to verify a downloaded `Federation-War-v0.1.13.zip`
 before installation. The public release list only displays published versions.
 The game package includes the x64 D3D11 renderer and NVIDIA DLSS / NGX components for compatible NVIDIA systems. Review the [NVIDIA RTX SDKs license](https://github.com/NVIDIA/DLSS/blob/9981c6350dc58c0ce21f024fd65e31e851c31689/LICENSE.txt) before installing. The enclosed NVIDIA components are subject to those terms and may only be used with this application. See `FederationWar/Renderer/NOTICE.txt` for credits.
 
@@ -38,17 +38,17 @@ established by this release. The mod does not supply the retail executable,
 
 ## Recommended: public updater
 
-1. Download `FW-Updater.exe` 3.3.0 from the
+1. Download `FW-Updater.exe` 3.4.0 from the
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest),
    replacing your older public updater executable.
 2. Use **BROWSE** to select your existing re-stta game installation.
-3. Use **REFRESH LIST** and choose **v0.1.12 — Operation Service Record**. Its runtime
-   revision is **5bdf09f**.
+3. The list refreshes on startup. Choose **v0.1.13 — Operation Hive Surge**. Its runtime
+   revision is **33321e5**.
 4. Use **VERIFY SELECTED** to download and validate that exact package.
 5. Close the game and launcher, review the changes and use **INSTALL SELECTED**.
    The updater backs up changed files and snapshots current campaign saves.
 6. Choose **START RE-STTA**, select your resolution and UI scale, then press
-   **Play**. Look for **Federation War G8.10 #158** in the main menu.
+   **Play**. Look for **Federation War G8.12 #160** in the main menu.
 
 On a standard installation this opens the installed re-stta settings window.
 If the button still reads **LAUNCH STTA**, replace the old updater and check
@@ -110,16 +110,16 @@ Useful settings, applied after restarting the game:
   `TerrainDetailPercent=150` reproduce the earlier quality choices.
 - `FederationWar/enemies.ini`: `[Enemies] HivePressure=0` restores native/current
   nest parameters on the next fresh mission load. Re-enter the mission from its
-  briefing when comparing this setting.
+  briefing when comparing this setting. Set both HivePressure and ProgressivePressure to 1 for the new campaign scaling.
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.12.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.13.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.12.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.13.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and
