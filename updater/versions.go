@@ -46,6 +46,8 @@ var knownBuilds = []versionRecord{
 		PackageSHA: "ee14119b5a465fa86fbf2e6d0c31ac5ca46d35b0b6ef500014156992682d84b7", ManifestSHA: "35dd313789b78d1bf1e40d76600670074ce4c683a4c1ce7ddae90267d2a6111d", Size: 39284895, Order: 130, SaveFamily: 4, PayloadFiles: 189},
 	{Tag: "v0.1.12", Commit: serviceCommit, Name: "Operation Service Record", Summary: "Re-stta 0.3.2, service ribbons, Sky Marshal Commendation, larger swarms and longer pursuit.",
 		PackageSHA: "9a82139131c3a179ab68952194ce4c2e7fb864a616c9516361e010e346943d0e", ManifestSHA: "e8eb7454677e3343e7dce6b968dd57803e7213624a1b0fdc54cc8beb1a4bc8a0", Size: 39669564, Order: 140, SaveFamily: 5, PayloadFiles: 192},
+	{Tag: "v0.1.13", Commit: hiveCommit, Name: "Operation Hive Surge", Summary: "Faster swarms, wider hive alerts and independent selection and resupply for duplicate equipment.",
+		PackageSHA: "9c4e1f1e215f3f4a7208dc349e866c9f7275c0cd3ddba9ad9d9059e9c4a04984", ManifestSHA: "67113a969551b80a28bf6be22d3b7a74ee054e12f0318a62a577a7953635068c", Size: 39675137, Order: 150, SaveFamily: 5, PayloadFiles: 192},
 }
 
 type VersionChoice struct {
@@ -59,7 +61,8 @@ func knownBuild(commit string) (versionRecord, bool) {
 			return v, true
 		}
 	}
-	return versionRecord{}, false
+	entry, ok := onlineBuild(commit)
+	return entry.build, ok
 }
 
 func versionIdentity(tag, commit, fallback string) (string, string) {
@@ -78,6 +81,9 @@ func versionIdentity(tag, commit, fallback string) (string, string) {
 		}
 		if name == "" || name == tag {
 			name = "Federation War"
+		}
+		if usesCatalog(tag) {
+			return name, "Public release. Verify to load the compatibility record for this version."
 		}
 		return name, "Published legacy re-stta 0.3.1 release."
 	}

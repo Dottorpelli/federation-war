@@ -32,14 +32,31 @@ var servicePins = map[string]string{
 	"stta-re.dll": "6dd5abd4b242289a1b2700a404c719d9f6edc63a9c023e9b130edbc95423edc1",
 }
 
+const hiveCommit = "121cc639c6e86b8dd4872db5b13e7fc5198d8333"
+
+var hivePins = map[string]string{
+	"D3D.dll": "ed7b1a82f71cc505222582832f2001e3f6fdc27e45bacefb7b3a370e6d58d891",
+	"FederationWar/Renderer/FW-Renderer.exe": "474b42feff36348a4a467bbd76e8e72c058dcc7922e93efed606eb5341736254",
+	"FederationWar/Renderer/NOTICE.txt": "38534ee95076777ad1db8b211caed3a8cd6c95db6b8c4661e3ed11e289af3960",
+	"FederationWar/Renderer/NVIDIA-DLSS-LICENSE.txt": "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0",
+	"FederationWar/Renderer/nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e",
+	"FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd.png": "ad3093c16ab296c139c847b004d0bbb6dc5221bea475d2501d8a34367616f759",
+	"FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd.ppm": "191d77583309dfc217e81435d9e398b307e706ce5c03bab013301622ce7f57b9",
+	"FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd_l.ppm": "191d77583309dfc217e81435d9e398b307e706ce5c03bab013301622ce7f57b9",
+	"stta-re.dll": "cc7e00e09886b44d4854514c0f462e0dfded75c6658869fcb07d266c276a189b",
+}
+
 func reviewedPins(commit string) map[string]string {
 	switch commit {
+	case hiveCommit:
+		return hivePins
 	case serviceCommit:
 		return servicePins
 	case rendererCommit:
 		return rendererPins
 	}
-	return nil
+	entry, _ := onlineBuild(commit)
+	return entry.pins
 }
 
 func validateRenderer(files []Payload, commit string, a Artifact) error {
@@ -49,7 +66,7 @@ func validateRenderer(files []Payload, commit string, a Artifact) error {
 	seen := map[string]bool{}
 	for _, p := range files {
 		inDir := strings.HasPrefix(strings.ToLower(p.Path), "federationwar/renderer/")
-		if strings.HasPrefix(strings.ToLower(p.Path), "federationwar/medals/classic-v3/31_") && commit != serviceCommit {
+		if strings.HasPrefix(strings.ToLower(p.Path), "federationwar/medals/classic-v3/31_") && pins[p.Path] == "" {
 			return fmt.Errorf("Sky Marshal artwork requires the matching release")
 		}
 		if !required && !inDir {
