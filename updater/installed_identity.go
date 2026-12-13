@@ -18,6 +18,8 @@ import (
 type runtimePair struct{ Commit, RuntimeSHA, RendererSHA string }
 
 var knownRuntimePairs = []runtimePair{
+	{"4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb", "533aea5ca85772fa257c9eed67dfe2ea619ba8de7a46c73ee50f711fbed3149d", "c48a7b659ca18c8c89dcc61b2f81ed9f5f70cf1c54014f5e993b3b828df3c3c5"},
+	{"303a64648942070b43743c985192c382b0d4743c", "dfe788b9fc8ff8664da12444343d4c612c3e6cd1228605c3d59f13e8154296ae", "656cc7beeb5b8cbe6fd7f475d923b011cb1019d14d50a5895a3397c6ce9fe450"},
 	{"5f3b6256ac42742d7a07b189e405d20ddae2c95a", "f6521ae77104d1fb1da19a4c214fbcfdb4a004a7a94433187d7f2a48eb55ea4f", "6788e543435771110bcfbc1ba55c647b992547fb0f5001d0c7c4844cdbb5116a"},
 	{"27c783f1b4df5d655ec455648c0943296efd61b4", "6195a4e129a6d10dbca8c5ad8ddba863bfa575cf82e96f41c21fbef59209a68d", "c4e58b0e6622c3c80b42c583a4d0383381f0de7fceeea2c1f632406a221165e9"},
 	{"a91eb2b4b6ba1d2628df791339e9b5380235dfef", "ed89999d63cbe34063dea7c66bcdbd8c7dbfb359166800ad54886cce94c82dbe", "3e9bb3eb351816f3b757bee01cfba4dcba30467eda5a6e852ba5997b56aced35"},
@@ -85,7 +87,7 @@ func observedInstalledState(root string, st State) (State, error) {
 	return st, nil
 }
 
-type campaignFeatures struct{ Comm, Veteran bool }
+type campaignFeatures struct{ Comm, Veteran, Arsenal bool }
 
 // Scan only campaign .plt files in the existing save roots. Limits bound both
 // traversal and read work, and linked paths are rejected just as in snapshots.
@@ -157,7 +159,12 @@ func campaignSaveFeatures(root string) (campaignFeatures, error) {
 				if bytes.EqualFold(bytes.TrimSpace(line), []byte("[FWCareerV2]")) {
 					found.Veteran = true
 				}
-				if found.Comm && found.Veteran {
+				for _, marker := range []string{"[FWCareerV3]", "[FWDoctrineV1]", "[FWArsenalV1]", "[FWModulesV1]"} {
+					if bytes.EqualFold(bytes.TrimSpace(line), []byte(marker)) {
+						found.Arsenal = true
+					}
+				}
+				if found.Comm && found.Veteran && found.Arsenal {
 					return foundMarkers
 				}
 			}
@@ -185,20 +192,24 @@ func installationCompatibility(root string, st State, run Run) (string, error) {
 	}
 	note := selectionCompatibility(observed, run)
 	target, known := knownBuild(run.HeadSHA)
-	if known && target.SaveFamily >= 3 {
+	if known && target.SaveFamily >= 4 {
 		return note, nil
 	}
 	features, e := campaignSaveFeatures(root)
 	if e != nil {
 		return "", e
 	}
-	if features.Comm || features.Veteran {
+	if features.Comm || features.Veteran || features.Arsenal {
 		if known {
 			if observedBuild, ok := knownBuild(observed.Commit); ok {
 				features.Comm = features.Comm || observedBuild.SaveFamily >= 2
 				features.Veteran = features.Veteran || observedBuild.SaveFamily >= 3
+				features.Arsenal = features.Arsenal || observedBuild.SaveFamily >= 4
 			}
 			var warnings []string
+			if features.Arsenal && target.SaveFamily < 4 {
+				warnings = append(warnings, arsenalLegacyWarning)
+			}
 			if features.Veteran && target.SaveFamily < 3 {
 				warnings = append(warnings, veteranLegacyWarning)
 			}
@@ -211,6 +222,9 @@ func installationCompatibility(root string, st State, run Run) (string, error) {
 			return note, nil
 		}
 		var markers []string
+		if features.Arsenal {
+			markers = append(markers, "Arsenal & Doctrine")
+		}
 		if features.Comm {
 			markers = append(markers, "[FWCommV1]")
 		}

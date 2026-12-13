@@ -1,6 +1,6 @@
 # Federation War version names
 
-FW Updater 3.1.1 displays these names alongside the original release tag or
+FW Updater 3.1.3 displays these names alongside the original release tag or
 runtime commit. Existing tags and download filenames remain unchanged.
 
 | Version | Name | Main changes | Installation source |
@@ -14,6 +14,8 @@ runtime commit. Existing tags and download filenames remain unchanged.
 | 27c783f / Fine Detail | Federation Detail | Sharper briefing lettering, Federation badge and equipment miniatures | Local ZIP |
 | a91eb2b / COMM-Harness | Fleet Command | Commander Fleet Commlink and 70-point Combat Harness Mk II | Local ZIP |
 | v0.1.7 / 3845047 | Veteran Honors | Classic medal art, ten veteran awards, Fleet Commlink and Harness Mk II | Public release or its exact local ZIP |
+| v0.1.8 / 303a646 | Arsenal & Doctrine | Research, modules, new medals | Reviewed local ZIP |
+| v0.1.9 / 4ed5b65 | Operation Clear Sight | Profile tabs, medal tooltips and fullscreen pointer | Public release when published or its exact local ZIP |
 
 Public releases are discovered from the project's published GitHub Releases.
 Drafts, prereleases and non-version tags are excluded. Future published versions
@@ -49,3 +51,7 @@ Unknown compatible local ZIPs are explicitly labeled as local packages. Their
 manifest, paths, hashes and native DLL format are checked, but this does not
 authenticate the publisher. A ZIP claiming a known catalog build must match the
 reviewed archive exactly.
+
+## Arsenal & Doctrine
+
+v0.1.8 / 303a646 is pinned to the reviewed 185-file package. [FWCareerV3], [FWDoctrineV1], [FWArsenalV1] and [FWModulesV1] may not survive older runtimes. Updater 3.1.2 recognizes these markers and keeps the previous compatibility catalog.

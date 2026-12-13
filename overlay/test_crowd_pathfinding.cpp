@@ -138,6 +138,10 @@ void fw_crowd_path_pool_empty(const void* context, int expanding) {
     pf_diagnostic_phases.push_back(expanding);
 }
 
+// Identity casts on Win32. Portable tests already provide the same mapping
+// for the 32-bit link fields used by the stock queue functions.
+inline re::list::Node* fw_path_link(void* p) { return link(p); }
+inline void* fw_path_token(re::list::Node* n) { return token(n); }
 #include "fw_crowd_pathfinding_extract.h"
 
 using Search = int (__cdecl*)(int, void*, void*, void*, void*, uint32_t, const float*, const float*, float);
@@ -274,6 +278,32 @@ void ordinary_routes(Search search) {
     CHECK(pf_diagnostic_phases.empty());
 }
 
+void queue_equivalence() {
+    // Include equal costs at both ends, equal interior keys, and moves to
+    // the front. The previous comparator's tie order must survive unchanged.
+    Fixture fixture(96);
+    auto* head = field(fixture.ctx, 0x18);
+    const auto run = [&](auto insert, auto reposition) {
+        std::vector<std::vector<void*>> states;
+        unsigned i = 0;
+        for (void* n : fixture.search_nodes) {
+            list_remove(n);
+            at<float>(n, 0x20) = static_cast<float>((i++ * 67u) % 13u);
+            CHECK(insert(fixture.ctx, n) == 1);
+            states.push_back(members(head));
+        }
+        for (void* n : fixture.search_nodes) {
+            at<float>(n, 0x20) -= static_cast<float>((i++ * 11u) % 7u);
+            CHECK(reposition(fixture.ctx, n) == 1);
+            states.push_back(members(head));
+        }
+        list_append_all(field(fixture.ctx, 0x28), head);
+        return states;
+    };
+    const auto previous = run(legacy_sorted_insert_f20_48b250, legacy_list_reinsert_by_f20_48b1e0);
+    CHECK(previous == run(sorted_insert_f20_48b250, list_reinsert_by_f20_48b1e0));
+}
+
 void unavailable_start(bool legacy) {
     Fixture fixture(0);
     void* start = fixture.vertex(0);
@@ -382,6 +412,7 @@ void native_capacity_boundary() {
 
 int main() {
     try {
+        queue_equivalence();
         ordinary_routes(legacy_path_search);
         ordinary_routes(native_path_search);
         unavailable_start(true);

@@ -12,8 +12,19 @@ import sys
 
 UPSTREAM_URL = "https://github.com/maluramichael/re-stta.git"
 UPSTREAM_COMMIT = "86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
-RUNTIME_COMMIT = "384504793c45826e14791a06531e8275a18766d8"
+RUNTIME_COMMIT = "4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb"
+RUNTIME_BUILD = 134
 TESTS = (
+    'fw_contact_shadow_tests',
+    'fw_visual_lighting_tests',
+    'fw_frame_telemetry_tests',
+    'fw_operation_registry_tests',
+    'fw_final_arsenal_tests',
+    'fw_command_tests',
+    'fw_modules_tests',
+    'fw_arsenal_upgrade_tests',
+    'fw_doctrine_tests',
+    'fw_extra_medals_tests',
     'fw_medal_profile_tests',
     'fw_equipment_extensions_ui_tests',
     'fw_equipment_extensions_tests',
@@ -154,7 +165,9 @@ def main() -> None:
     for name in ("LICENSE", "NOTICE"):
         if sha256((upstream / name).read_bytes()) != manifest["upstream_notices"][name]:
             raise ValueError(f"Pinned upstream {name} has unexpected bytes")
-    run(sys.executable, str(root / "overlay" / "apply.py"), str(upstream), cwd=root)
+    # The menu label must match the captured build, even on a different CI run.
+    subprocess.run([sys.executable, str(root / "overlay" / "apply.py"), str(upstream)],
+                   env={**os.environ, "GITHUB_RUN_NUMBER": str(RUNTIME_BUILD)}, cwd=root, check=True)
     changed = mark_upstream_changes(upstream)
     report = {
         "runtime_commit": RUNTIME_COMMIT, "upstream_commit": UPSTREAM_COMMIT,
@@ -163,7 +176,7 @@ def main() -> None:
         "windows_build_completed": False, "interactive_gameplay_tested": False,
     }
     if not args.prepare_only:
-        for script in ("build-medal-art.py", "build-rank-art.py"):
+        for script in ("build-medal-art.py", "build-rank-art.py", "build-module-art.py"):
             run(sys.executable, str(root / "overlay" / script), str(work / "artwork"), cwd=root)
         run("cmake", "-S", str(upstream), "-B", str(work / "build"),
             "-G", "Visual Studio 17 2022", "-A", "Win32")

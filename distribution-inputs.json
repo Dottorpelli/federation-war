@@ -7,18 +7,18 @@
     },
     {
       "path": ".github/workflows/stable-release.yml",
-      "sha256": "2543d45a5935b8be2e0b35c76171a12b879aa9eb933cebc82c26e231bd878c92",
-      "size": 7945
+      "sha256": "1a98834f50be5eb44e500d444eb6044865c36664309e4d6bb0f31a8e327f4775",
+      "size": 8555
     },
     {
       "path": "ARTWORK.md",
-      "sha256": "107f864573ae95bd0aa5715203c9455af003b0c961c12d54ead81156d7b5d38e",
-      "size": 3770
+      "sha256": "4a4652840688801ca092d7a2699daa0293770b2634e391b846a14516d8ed512d",
+      "size": 4064
     },
     {
       "path": "BUILDING.md",
-      "sha256": "cf6ff3c3f9d1d0545bfd26e286bc780e96b8cd04b1035b49e649e226c2ce0147",
-      "size": 6102
+      "sha256": "0a3dbeae798b71ec9881018799aec6a4df65cfa4be6ff5f9bb0c032782ab59be",
+      "size": 3300
     },
     {
       "path": "GO-LICENSE.txt",
@@ -32,8 +32,8 @@
     },
     {
       "path": "INSTALL.md",
-      "sha256": "0e0b345d72aadebafde856f3c7c8ef09d6b10170eeed8e2391e4c2f789b374ce",
-      "size": 9079
+      "sha256": "c3c1d6b6d18747f24f93ec1c19981d1c828fff439c1dad519078689d9ffb275c",
+      "size": 9155
     },
     {
       "path": "LICENSE",
@@ -42,63 +42,63 @@
     },
     {
       "path": "MAINTAINING.md",
-      "sha256": "6073f4852b3152c44db047157e00b49fc36f51889d2637489af7be399e5df72f",
-      "size": 7525
+      "sha256": "07bcba41bb1b2286c94076af95d7580af4b99b5a318e330119a25905113ec4db",
+      "size": 6253
     },
     {
       "path": "NOTICE",
-      "sha256": "39b0b01959df9d30aaff343996c70413838a6cb45fa850a7386f47aaf70740f0",
-      "size": 1778
+      "sha256": "db4620755230d385c8f6f1462b2c452da4ad07cd253424e81425b6e6fae2e0eb",
+      "size": 2118
     },
     {
       "path": "README.md",
-      "sha256": "a3973ec4be0cf2913aed0736a058780991036a1962460500067864b834627fa6",
-      "size": 4335
+      "sha256": "3e9c52b8182a867a811e1cfe6dbb10a9f6a3fe98877f6a56167d1ab33489edb1",
+      "size": 1776
     },
     {
       "path": "RELEASE_NOTES.md",
-      "sha256": "3d39c0f9cd5d4a0d97b5d8468de2272a3ebd7a6bc85a37aecf15121fa6d1e0c6",
-      "size": 3586
+      "sha256": "e09b0c6a19f43018452b2e61bab9413b817b1bdb738c5cb77c19bf3bd36fdd11",
+      "size": 2472
     },
     {
       "path": "SOURCE.md",
-      "sha256": "92a0c90f61bc3d72dbc13e0653d62356fc80ac49f8185a7f1c32037217f8c67b",
-      "size": 5362
+      "sha256": "41053d6ddf04cd36bf6afaa6bce5502be81c98242b8443907de105cf8713f8a0",
+      "size": 1184
     },
     {
       "path": "TECHNICAL_NOTES.md",
-      "sha256": "54149ae8a9a6fffc004e882cebf3899579bf792602d2f34a40ede5cee83c7e60",
-      "size": 18686
+      "sha256": "46955b5c73b3947388f23d39940aa5ae4dc3a41806cf1107f53958046d2d0e0a",
+      "size": 1493
     },
     {
       "path": "tools/build_runtime.py",
-      "sha256": "93d3354172e36a5928fb32ddb1c42c35f9bf80c8945c438cca1bd47b964d35c3",
-      "size": 8350
+      "sha256": "1df211865d774ac2cab7b82dd0b2db30ad5e96a86fc1f39e32a45e6b42c3c608",
+      "size": 8872
     },
     {
       "path": "tools/publish_release.py",
-      "sha256": "3764b50093669bc2cf1060aacbca86deae71b8dd53f4c9365f9b3a43d4167756",
-      "size": 41849
+      "sha256": "f98a9c87b30e70f71d19ca22331f44c2186e44bb2d394122adefa4b64dc3d0b9",
+      "size": 50571
     },
     {
       "path": "tools/test_publish_release.py",
-      "sha256": "45d9f1e8a00af7636d0c16911d21d2d0ccaa3fc4bc7a1dcd9511f3fb5ef82811",
-      "size": 36974
+      "sha256": "ed42b8fc3b6b5010f4b733817faa73d4b75d0da0d5aa6cb83cf651e949e4b950",
+      "size": 38147
     },
     {
       "path": "updater/PROVENANCE.md",
-      "sha256": "c1cb15d0c311522ba9c2306113bc21f341bf4b68121cc8ee44d903bbd6f11d6f",
-      "size": 3022
+      "sha256": "6d31c879c1bf3f2aa9c624983b4fccf6a5cdfa24abdacf6688ea039dc2b97400",
+      "size": 3321
     },
     {
       "path": "updater/README.md",
-      "sha256": "b1f7dbc7d7b0926681b5ebe2bb94af98f06c1ad78d618112d313be255d8952f5",
-      "size": 8375
+      "sha256": "a1bf53e2988ad0ce2d3a58d1e4d9af887fd1b84e6effad11166406790beabad2",
+      "size": 8302
     },
     {
       "path": "updater/VERSION-CATALOG.md",
-      "sha256": "ca528c4649fd8eea19c7febe56d54e5824c7f6af088c366399e74ea61a6694c4",
-      "size": 3341
+      "sha256": "d5ec0a7786c003de980b4cf705c4cf840c6ea18a69147d5bfe8bd9ef9dad206e",
+      "size": 3854
     },
     {
       "path": "updater/emblem.go",
@@ -127,8 +127,8 @@
     },
     {
       "path": "updater/installed_identity.go",
-      "sha256": "7e50dfed295014aabbbc9a919fdb5ac4f090c9aa4a83827f153f7aa540851fa4",
-      "size": 6954
+      "sha256": "6f8bcc297a8f2171df8c10f8e70da7037b30e8e53d2738cf4ee88acde0b6a87d",
+      "size": 7838
     },
     {
       "path": "updater/installed_identity_test.go",
@@ -182,17 +182,17 @@
     },
     {
       "path": "updater/policy.go",
-      "sha256": "02834eedb8fede326987f171fb9c22e4c09693eaea13ccc3b77dfed3e727a3ea",
-      "size": 5155
+      "sha256": "d2904cb3cce59103a2e22265ea9e04826085a71184ca0b6a266e8667698ea1df",
+      "size": 11919
     },
     {
       "path": "updater/policy_test.go",
-      "sha256": "08cdeb5d2f9b7ee36e6711a7e7e4e0b7d852c439cbcae745a49c772c715573d1",
-      "size": 6597
+      "sha256": "4c89b4e17fbbef25c37ed6129640fc4e5a02907fb57c4da00a2f66ab19ae5aa8",
+      "size": 14757
     },
     {
       "path": "updater/releases.go",
-      "sha256": "3faae037a196dd27de27f4e66997c1008ef2387edfaa5745056cff77a4214825",
+      "sha256": "0aa40263f2518f7b3fc451056ebdd953c9968a5f5017dde3c69fcb29497e74eb",
       "size": 10186
     },
     {
@@ -202,16 +202,16 @@
     },
     {
       "path": "updater/versions.go",
-      "sha256": "604c3468e0aa5e9f9aa67bb2584e9cfeb49ab03ff102348bc98f1c774d37f1a3",
-      "size": 11243
+      "sha256": "a18d1705e473faf9be714ee2da95b614f53aaa6fb92aaae26249d3b194cadd63",
+      "size": 12456
     },
     {
       "path": "updater/versions_test.go",
-      "sha256": "ef3b689a66c554f04fea59039d79819922dc3511f665e46a0382f778b1e6e5d5",
-      "size": 8543
+      "sha256": "13408845040943b7c36b3b6ce0b4d5036de3251ecea441d0ab33815d293b4ba5",
+      "size": 10024
     }
   ],
   "schema": 1,
-  "scope": "Public updater, documentation and build/release tooling; separate from runtime inputs",
-  "version": "v0.1.7"
+  "scope": "Public updater, documentation, build tools and manual release workflow",
+  "version": "v0.1.9"
 }

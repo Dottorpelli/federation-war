@@ -45,6 +45,7 @@ struct SurfaceLock {
 struct State {
     bool configured=false,enabled=false;
     bool alpha=true,source_files=true,source_masters=true,effects=true;
+    bool smooth_smoke=true,independent_effect_frames=true;
     bool quality=true;
     std::uint32_t scale=2;
     std::uint32_t max_source=1024;
@@ -91,6 +92,8 @@ inline bool enabled() {
             s.source_files=GetPrivateProfileIntA("Textures","SourceFiles",1,path)!=0;
             s.source_masters=GetPrivateProfileIntA("Textures","SourceMasters",1,path)!=0;
             s.effects=GetPrivateProfileIntA("Textures","Effects",1,path)!=0;
+            s.smooth_smoke=GetPrivateProfileIntA("Textures","SmoothSmokeAlpha",1,path)!=0;
+            s.independent_effect_frames=GetPrivateProfileIntA("Textures","IndependentEffectFrames",1,path)!=0;
             s.max_source=std::clamp(static_cast<std::uint32_t>(GetPrivateProfileIntA(
                 "Textures","MaxSourceSize",1024,path)),64u,1024u);
             const auto mib=std::clamp(static_cast<std::uint32_t>(GetPrivateProfileIntA(
@@ -274,19 +277,22 @@ inline bool promote(void* owner,void* entry,
     if(!policy.filter) requested=2u;
     const auto* original_pixels=original_source.pixels.empty()?nullptr:&original_source;
     const auto* master_pixels=master_source.pixels.empty()?nullptr:&master_source;
+    std::vector<Image> enhanced;
+    DetailSource selected=DetailSource::Native;
     for(unsigned attempt=requested;attempt>=2u;attempt/=2u) {
         const auto extra=extra_texture_bytes(w,h,format(native),mipped,attempt);
         if(!state().budget.available(extra,state().limit)) {
             if(attempt==4u) { ++state().quality_fallbacks; continue; }
             ++state().budget_skipped; return false;
         }
-        std::vector<Image> enhanced;
-        DetailSource selected=DetailSource::Native;
-        const bool built=quality?
+        // A failed 4x mipmapped upload can leave an already prepared 2x
+        // chain. The driver transfer never mutates its source image bytes.
+        const bool built=!enhanced.empty()||(quality?
             upgrade_quality_chain(source,mipped,enhanced,policy,state().alpha,
-                                  original_pixels,master_pixels,&selected,attempt):
+                                  original_pixels,master_pixels,&selected,attempt,state().smooth_smoke,
+                                  state().independent_effect_frames):
             upgrade_chain_from_sources(source,mipped,enhanced,policy,state().alpha,
-                                       original_pixels,master_pixels,&selected);
+                                       original_pixels,master_pixels,&selected));
         if(!built) {
             if(!policy.filter) ++state().atlas_skipped;
             return false;
@@ -294,7 +300,13 @@ inline bool promote(void* owner,void* entry,
         const auto actual=enhanced[0].width/w;
         const auto allocated=extra_texture_bytes(w,h,format(native),mipped,actual);
         if(!upload_enhanced(owner,entry,original,native,enhanced,mipped,allocated)) {
-            if(attempt==4u) { ++state().quality_fallbacks; continue; }
+            if(attempt==4u) {
+                ++state().quality_fallbacks;
+                if(quality&&mipped&&actual==4u&&enhanced.size()==source.size()+2u)
+                    enhanced.erase(enhanced.begin());
+                else enhanced.clear();
+                continue;
+            }
             return false;
         }
         ++state().upgraded;

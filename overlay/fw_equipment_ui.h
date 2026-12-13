@@ -144,7 +144,8 @@ inline void draw_consumed_devices(int surface, void* panel, const void* soldier)
     auto* const draw = re::orig<void __cdecl(int, void*, void*, int, void*, int)>(0x4accf0);
     for (int i = 0; i < equipment::device_count; ++i) {
         void* button = mission_device_button(panel, i);
-        if (button && equipment::read_device(soldier, i) >= 0 && equipment::device_used(soldier, i))
+        if(button&&((equipment::read_device(soldier,i)>=0&&equipment::device_used(soldier,i))||
+                    (equipment::module_at(soldier,i)==3u&&equipment::trauma_used(soldier))))
             draw(surface, button, ui_field<void*>(panel, 0x24), -1, panel, 0x3f99999a);
     }
 }

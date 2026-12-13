@@ -7,13 +7,13 @@ If you use or redistribute this code, keep this notice and credit Michael Malura
 Starship Troopers: Terran Ascendancy, its game data and its trademarks belong to their
 respective owners and are not covered by this license.
 
-Federation War v0.1.6
+Federation War v0.1.9
 
 Federation War is an independent modification maintained by Dottorpelli.
 The distributed stta-re.dll and D3D.dll contain cumulative Federation War
 modifications to re-stta 0.3.1, upstream commit
 86b09fb9666b5cdabc0cf05d503260a80d25c5e6.
-The modified runtime revision is 5f3b6256ac42742d7a07b189e405d20ddae2c95a.
+The modified runtime revision is 4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb.
 
 Federation War's owner-authored mod source, standalone updater source and
 project documentation are distributed under the Apache License, Version 2.0.
@@ -35,3 +35,9 @@ Copyright 2009 The Go Authors.
 Those components retain their BSD-style terms in GO-LICENSE.txt, with the
 Go project's additional patent grant retained in GO-PATENTS.txt. The project
 Apache-2.0 license does not replace those component terms.
+
+The fullscreen pointer changes adapt Michael Malura's re-stta contribution
+c1192257c1a46a6ca3a60e8fe2dec9a15a73c3a5 under Apache-2.0.
+The optional renderer sources can build against a separately acquired NVIDIA
+SDK. No NVIDIA binaries or SDK headers are distributed here. NVIDIA, GeForce
+RTX and DLSS are trademarks of NVIDIA Corporation.

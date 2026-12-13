@@ -209,9 +209,9 @@ inline Cell cell(std::uint8_t code,const Mask& mask,int atlas_size) {
     if(!valid(mask)||mask.width>cell_size-gutter*2||mask.height>cell_size-gutter*2) return {};
     return {(code%16)*cell_size+gutter,(code/16)*cell_size+gutter,mask.width,mask.height,true};
 }
-inline void patch(FontTable& copy,const FontTable& native,const std::array<Cell,256>& cells,
-                  std::uint32_t texture,int atlas_size) {
-    copy=native;
+inline void patch_source(FontTable& copy,const void* native,const std::array<Cell,256>& cells,
+                         std::uint32_t texture,int atlas_size) {
+    std::memcpy(&copy,native,sizeof(copy));
     for(std::size_t i=0;i<cells.size();++i) if(cells[i].replaced) {
         auto& glyph=copy.glyphs[i];const auto& c=cells[i];
         const auto size=static_cast<float>(atlas_size);
@@ -220,5 +220,25 @@ inline void patch(FontTable& copy,const FontTable& native,const std::array<Cell,
         glyph.texture=texture;
     }
 }
+inline void patch(FontTable& copy,const FontTable& native,const std::array<Cell,256>& cells,
+                  std::uint32_t texture,int atlas_size) {
+    patch_source(copy,&native,cells,texture,atlas_size);
+}
+// One draw table per generated density. The native table may be edited in
+// place. Reuse only a byte-exact match to its immutable registration snapshot.
+struct DrawTable {
+    FontTable draw{};
+    std::uint32_t texture=0;
+    bool reusable=false;
+    bool update(const void* native,const FontTable& original,const std::array<Cell,256>& cells,
+                std::uint32_t current_texture,int dimension) {
+        const bool same=std::memcmp(native,&original,sizeof(original))==0;
+        if(reusable&&same&&texture==current_texture) return false;
+        patch_source(draw,native,cells,current_texture,dimension);
+        texture=current_texture;
+        reusable=same;
+        return true;
+    }
+};
 
 } // namespace fw031::hud_text

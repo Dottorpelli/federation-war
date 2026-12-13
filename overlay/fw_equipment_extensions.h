@@ -1,13 +1,14 @@
 #pragma once
 
 #include "fw_equipment_extensions_rules.h"
+#include "fw_arsenal_upgrade.h"
 #include "re.h"
 
 namespace fw031::equipment_extensions {
 
 // The no-argument adapter is mission-only. UI eligibility deliberately omits
 // these live-world checks: briefing records do not yet have spawned bodies.
-inline bool commander_has_comm() noexcept {
+inline int commander_comm_level() noexcept {
     const void* const controller = re::orig<void* __cdecl()>(0x4efff0)();
     if (!controller) return false;
     std::uint32_t owner_word = 0;
@@ -27,7 +28,10 @@ inline bool commander_has_comm() noexcept {
     if (!body_controller) return false;
     const bool dead = re::orig<int __cdecl(int, int, int, int)>(0x5381c0)(
         static_cast<int>(body_controller), 0x21c, 0, 0) != 0;
-    return live_state(true, entity_id, true, dead);
+    if(!live_state(true,entity_id,true,dead)) return 0;
+    return arsenal::owns(owner,arsenal::Upgrade::fleet)?2:1;
 }
+
+inline bool commander_has_comm() noexcept {return commander_comm_level()>0;}
 
 } // namespace fw031::equipment_extensions

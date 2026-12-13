@@ -1,5 +1,6 @@
 #pragma once
 
+#include "fw_custom_mission.h"
 #include <array>
 #include <cstddef>
 #include <string_view>
@@ -92,7 +93,21 @@ constexpr Limits limits_for_mission(std::string_view name, int native_ordinary,
     result.unlocked_ordinary = result.ordinary;
     result.unlocked_specialists = result.specialists;
     const Mission* const mission = find_mission(name);
-    if (!mission) return result;
+    if (!mission) {
+        const auto custom=custom_mission::parse(name);
+        if(!custom.valid()) return result;
+        constexpr std::array<int,7> ordinary_stages{{12,14,16,18,20,22,24}};
+        constexpr std::array<int,7> specialist_stages{{0,1,2,2,3,3,4}};
+        const auto i=static_cast<std::size_t>(custom.stage);
+        result.known=true;
+        result.stage=custom.stage;
+        result.unlocked_ordinary=ordinary_stages[i];
+        result.unlocked_specialists=specialist_stages[i];
+        // The author reserves story places in the authored allowance.
+        result.ordinary=result.ordinary<result.unlocked_ordinary?result.ordinary:result.unlocked_ordinary;
+        result.specialists=result.specialists<result.unlocked_specialists?result.specialists:result.unlocked_specialists;
+        return result;
+    }
     result.known = true;
     result.tutorial = mission->tutorial;
     result.stage = mission->stage;

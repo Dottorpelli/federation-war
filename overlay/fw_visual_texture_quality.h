@@ -35,7 +35,8 @@ inline bool pack_quality_source(const Image& rgba,const Image& native,unsigned f
     output=std::move(packed);
     return true;
 }
-inline bool reconstruct_cells(const Image& source,unsigned factor,CellGrid grid,Image& output) {
+inline bool reconstruct_cells(const Image& source,unsigned factor,CellGrid grid,Image& output,
+                              image_reconstruction::Alpha alpha=image_reconstruction::Alpha::preserve_parent) {
     if(!grid.columns||!grid.rows||grid.columns>32u||grid.rows>32u||
        source.width%grid.columns||source.height%grid.rows) return false;
     std::vector<image_reconstruction::Cell> cells;
@@ -48,7 +49,91 @@ inline bool reconstruct_cells(const Image& source,unsigned factor,CellGrid grid,
                              static_cast<int>(cw),static_cast<int>(ch)});
     }
     return image_reconstruction::upscale(source,static_cast<int>(factor),output,
-                                         image_reconstruction::Alpha::preserve_parent,cells);
+                                         alpha,cells);
+}
+
+
+// Verified nonoverlapping rectangular effect atlas. Reconstruct each
+// frame with the same cubic kernel used for a standalone texture.
+// Replicate the closest texel at the frame's own edge, rather than
+// replacing every blocked sample with the footprint's center.
+inline bool reconstruct_effect_frames(const Image& source,unsigned factor,CellGrid grid,Image& output) {
+    if(!valid(source)||(factor!=2u&&factor!=4u)||
+       source.width>1024u||source.height>1024u||
+       source.width>2048u/factor||source.height>2048u/factor||
+       (grid!=CellGrid{2,2}&&grid!=CellGrid{4,4})||
+       source.width%grid.columns||source.height%grid.rows) return false;
+    const auto cw=source.width/grid.columns,ch=source.height/grid.rows;
+    Image result{source.width*factor,source.height*factor,source_rgba8,{}};
+    result.pixels.resize(byte_size(result.width,result.height,result.format));
+    Image frame{cw,ch,source.format,{}};
+    frame.pixels.resize(byte_size(cw,ch,source.format));
+    const auto input_row=byte_size(cw,1,source.format);
+    const auto output_row=byte_size(cw*factor,1,source_rgba8);
+    const auto input_stride=byte_size(source.width,1,source.format);
+    const auto output_stride=byte_size(result.width,1,source_rgba8);
+    for(unsigned row=0;row<grid.rows;++row) for(unsigned column=0;column<grid.columns;++column) {
+        for(unsigned y=0;y<ch;++y)
+            std::memcpy(frame.pixels.data()+y*input_row,
+                source.pixels.data()+(row*ch+y)*input_stride+column*input_row,input_row);
+        Image high;
+        if(!image_reconstruction::upscale(frame,static_cast<int>(factor),high,
+                image_reconstruction::Alpha::preserve_parent)) return false;
+        for(unsigned y=0;y<ch*factor;++y)
+            std::memcpy(result.pixels.data()+(row*ch*factor+y)*output_stride+column*output_row,
+                high.pixels.data()+y*output_row,output_row);
+    }
+    output=std::move(result);
+    return true;
+}
+
+// Smoke-only alpha reconstruction. The packed parent has an eight-bit
+// alpha channel, so each 2x/4x block can preserve its exact native alpha
+// sum, with no opacity added to fully transparent parent texels.
+// The cubic result already obeys the verified atlas cell boundaries.
+// RGB and native reserved bits are not modified by this adjustment.
+inline bool has_full_alpha(Format f) {
+    return f.alpha!=0u&&(f.alpha>>shift(f.alpha))==255u;
+}
+inline constexpr unsigned smoke_alpha_delta=24u;
+inline bool constrain_smoke_alpha(Image& rgba,const Image& parent,unsigned factor) {
+    if((factor!=2u&&factor!=4u)||!valid(rgba)||!valid(parent)||
+       rgba.format!=source_rgba8||!has_full_alpha(parent.format)||
+       rgba.width!=parent.width*factor||rgba.height!=parent.height*factor) return false;
+    const unsigned count=factor*factor;
+    for(unsigned y=0;y<parent.height;++y) for(unsigned x=0;x<parent.width;++x) {
+        const unsigned alpha=(pixel(parent,x,y)&parent.format.alpha)>>shift(parent.format.alpha);
+        const unsigned low=alpha==255u?255u:alpha>smoke_alpha_delta?alpha-smoke_alpha_delta:0u;
+        const unsigned high=alpha==0u?0u:std::min(255u,alpha+smoke_alpha_delta);
+        std::array<unsigned,16> values{};
+        unsigned sum=0;
+        for(unsigned i=0;i<count;++i) {
+            const unsigned v=pixel(rgba,x*factor+i%factor,y*factor+i/factor)>>24u;
+            values[i]=std::clamp(v,low,high);
+            sum+=values[i];
+        }
+        const unsigned target=alpha*count;
+        if(sum!=target) {
+            const bool add=sum<target;
+            unsigned remain=add?target-sum:sum-target;
+            unsigned capacity=add?high*count-sum:sum-low*count;
+            // Allocate the residual proportionally to remaining headroom.
+            // At the last available sample the entire remainder fits.
+            for(unsigned i=0;i<count&&remain;++i) {
+                const unsigned room=add?high-values[i]:values[i]-low;
+                if(!room) continue;
+                const unsigned share=remain*room/capacity;
+                values[i]=add?values[i]+share:values[i]-share;
+                remain-=share;
+                capacity-=room;
+            }
+        }
+        for(unsigned i=0;i<count;++i) {
+            const unsigned xx=x*factor+i%factor,yy=y*factor+i/factor;
+            pixel(rgba,xx,yy,(pixel(rgba,xx,yy)&0x00ffffffu)|(values[i]<<24u));
+        }
+    }
+    return true;
 }
 
 // Reconstruct each added level directly from original pixels. An authored 2x
@@ -58,7 +143,8 @@ inline bool upgrade_quality_chain(const std::vector<Image>& native,bool mipmappe
                                    std::vector<Image>& output,const AssetPolicy& policy,
                                    bool allow_alpha=true,const Image* original=nullptr,
                                    const Image* master=nullptr,DetailSource* used=nullptr,
-                                   unsigned requested=4u) {
+                                   unsigned requested=4u,bool smooth_smoke=false,
+                                   bool independent_effect_frames=false) {
     if(!policy.eligible||native.empty()||native.size()>12u||(!mipmapped&&native.size()!=1u)) return false;
     for(std::size_t level=0;level<native.size();++level) {
         if(!valid(native[level])||native[level].format!=native[0].format) return false;
@@ -81,8 +167,19 @@ inline bool upgrade_quality_chain(const std::vector<Image>& native,bool mipmappe
         if(master_ok&&level_factor==2u) { packed=exact_master; return true; }
         Image rgba;
         const unsigned reconstruction_factor=master_ok?level_factor/2u:level_factor;
-        return reconstruct_cells(input,reconstruction_factor,policy.grid,rgba)&&
-               pack_quality_source(rgba,base,level_factor,!master_ok,packed);
+        const auto& parent=master_ok?exact_master:base;
+        const bool soften=smooth_smoke&&policy.smooth_smoke&&policy.filter&&
+            policy.grid==CellGrid{4,4}&&allow_alpha&&has_full_alpha(parent.format)&&!opaque(parent);
+        const auto alpha=soften?image_reconstruction::Alpha::reconstruct:
+            image_reconstruction::Alpha::preserve_parent;
+        const bool isolate=independent_effect_frames&&policy.effect&&policy.filter&&
+            policy.independent_effect_frames&&!soften&&
+            (policy.grid==CellGrid{2,2}||policy.grid==CellGrid{4,4});
+        if(isolate) {
+            if(!reconstruct_effect_frames(input,reconstruction_factor,policy.grid,rgba)) return false;
+        } else if(!reconstruct_cells(input,reconstruction_factor,policy.grid,rgba,alpha)) return false;
+        if(soften&&!constrain_smoke_alpha(rgba,parent,reconstruction_factor)) return false;
+        return pack_quality_source(rgba,base,level_factor,!master_ok&&!soften,packed);
     };
     std::vector<Image> result;
     result.reserve(native.size()+2u);

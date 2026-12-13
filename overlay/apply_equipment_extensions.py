@@ -30,7 +30,7 @@ def apply_equipment_extensions(root: Path, change: Callable[[str, str, str], Non
         (native / name).write_bytes((here / name).read_bytes())
 
     path = "src/re/game/text_4a.cpp"
-    change(path, '#include "re.h"', '#include "re.h"\n#include "fw_equipment_extensions_save.h"')
+    change(path, '#include "re.h"', '#include "re.h"\n#include "fw_equipment_extensions_save.h"\n#include "fw_modules_save.h"')
 
     def save(code: str) -> str:
         code = _replace(code, "    const char* const path = static_cast<const char*>(path_v);",
@@ -57,22 +57,28 @@ def apply_equipment_extensions(root: Path, change: Callable[[str, str, str], Non
         re::log("FW COMM: unsupported, malformed or conflicting equipment save rejected: %s", name);
         obj_free_with_slots_4aee70(p);
         return nullptr;
+    }
+    if(p&&(!fw031::modules::finish_load(p,name)||
+        !fw031::arsenal::cross_section_valid(p,fw031::arsenal::flags(p)))) {
+        re::log("FW modules: invalid device metadata or native-slot conflict");
+        obj_free_with_slots_4aee70(p);
+        return nullptr;
     }"""), change)
 
     path = "src/re/game/text_52.cpp"
-    change(path, '#include "re.h"', '#include "re.h"\n#include "fw_equipment_extensions.h"')
+    change(path, '#include "re.h"', '#include "re.h"\n#include "fw_equipment_extensions.h"\n#include "fw_modules.h"')
 
     def autoselect(code: str) -> str:
         code = _replace(code, "    int counters[0xd6];",
-            "    if (!fw031::equipment_extensions::revalidate(sq)) return unavailable();\n"
+            "    if (!fw031::equipment_extensions::revalidate(sq)||!fw031::modules::revalidate(sq)) return unavailable();\n"
             "    int counters[0xd6];")
         code = _replace(code,
             "                    const int previous = fw031::equipment::read_device(u, device);",
-            "                    if (fw031::equipment_extensions::is_comm_slot(u, device)) continue;\n"
+            "                    if (fw031::equipment::virtual_reserved(u, device)) continue;\n"
             "                    const int previous = fw031::equipment::read_device(u, device);")
         return _replace(code, "    return slots_swap_best_count6_all_4b0850(sq);",
             "    const int result = slots_swap_best_count6_all_4b0850(sq);\n"
-            "    if (!fw031::equipment_extensions::revalidate(sq)) return unavailable();\n"
+            "    if (!fw031::equipment_extensions::revalidate(sq)||!fw031::modules::revalidate(sq)) return unavailable();\n"
             "    return result;")
 
     _function(root, path, "521ae0", autoselect, change)

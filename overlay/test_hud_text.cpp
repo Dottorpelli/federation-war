@@ -103,6 +103,18 @@ void table_invariants() {
     }
     require(copied.glyphs[65].texture==123&&copied.glyphs[65].du==9.f/512&&copied.glyphs[65].dv==14.f/512,
             "only generated glyph texture and UV change");
+    DrawTable cache;
+    require(cache.update(&native,before,cells,123,512)&&!cache.update(&native,before,cells,123,512),
+            "identical consecutive strings share the patched font");
+    require(std::memcmp(&copied,&cache.draw,sizeof(copied))==0,"cached font matches reference");
+    require(cache.update(&native,before,cells,0,512)&&cache.draw.glyphs[65].texture==0,
+            "renderer texture ID changes are applied even for zero");
+    native.glyphs[255].texture=99;
+    require(cache.update(&native,before,cells,0,512)&&cache.draw.glyphs[255].texture==99,
+            "changed native fallback glyph invalidates the draw copy");
+    native=before;
+    require(cache.update(&native,before,cells,0,512)&&cache.draw.glyphs[255].texture==31,
+            "restoring original font cannot reuse a modified draw copy");
 }
 }
 int main() {

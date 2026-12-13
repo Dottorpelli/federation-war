@@ -21,12 +21,12 @@ MEDEVAC_WRAPPERS = """// FW COMM: read-only allowance; spending changes only the
 static int __cdecl fw_comm_medevac_remaining(int native_balance) {
     return fw031::comm_support::native_medevac_remaining(
         &re::global<std::uint8_t>(0x596478), global_5b7f28_addr(), native_balance,
-        fw031::equipment_extensions::commander_has_comm());
+        fw031::equipment_extensions::commander_comm_level());
 }
 static int __cdecl fw_comm_medevac_try_consume(void* manager_data) {
     return fw031::comm_support::native_try_consume_medevac(
         &re::global<std::uint8_t>(0x596478), global_5b7f28_addr(), manager_data,
-        fw031::equipment_extensions::commander_has_comm()) ? 1 : 0;
+        fw031::equipment_extensions::commander_comm_level()) ? 1 : 0;
 }
 
 """
@@ -35,7 +35,7 @@ AIRSTRIKE_AVAILABLE = """// FUNCTION: STTA 0x4f22a0
 int __cdecl counter_below_field_9c_4f22a0() {
     return fw031::comm_support::native_airstrike_remaining(
         global_5b7f28_addr(), g_counter_5b8370,
-        fw031::equipment_extensions::commander_has_comm()) > 0 ? 1 : 0;
+        fw031::equipment_extensions::commander_comm_level()) > 0 ? 1 : 0;
 }
 """
 
@@ -43,7 +43,7 @@ AIRSTRIKE_REMAINING = """// FUNCTION: STTA 0x4f22c0
 int __cdecl field_9c_minus_counter_clamped_4f22c0() {
     return fw031::comm_support::native_airstrike_remaining(
         global_5b7f28_addr(), g_counter_5b8370,
-        fw031::equipment_extensions::commander_has_comm());
+        fw031::equipment_extensions::commander_comm_level());
 }
 """
 

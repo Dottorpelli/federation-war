@@ -19,7 +19,9 @@ inline constexpr int active_offset = 0x1f4;
 inline constexpr int specialist_offset = 0x254;
 inline constexpr int upgrade_offset = 0x264;
 inline constexpr int upgrade_count = 214;
-inline constexpr int allocation_size = 0x5bc;
+inline constexpr int arsenal_offset = 0x5bc;
+inline constexpr int modules_offset = 0x5c0;
+inline constexpr int allocation_size = 0x5c4;
 inline constexpr int result_stride = 0x20;
 inline constexpr int result_bytes = deployed_count * result_stride;
 inline constexpr int legacy_total_count = 57;
@@ -31,7 +33,9 @@ inline constexpr int legacy_intro_binding_count = 21;
 static_assert(roster_offset + reserve_count * 4 == active_offset);
 static_assert(active_offset + ordinary_count * 4 == specialist_offset);
 static_assert(specialist_offset + specialist_count * 4 == upgrade_offset);
-static_assert(upgrade_offset + upgrade_count * 4 == allocation_size);
+static_assert(upgrade_offset + upgrade_count * 4 == arsenal_offset);
+static_assert(arsenal_offset + 4 == modules_offset);
+static_assert(modules_offset + 4 == allocation_size);
 static_assert(total_count == 64 && deployed_count == 28);
 
 constexpr int slot_offset(int slot) noexcept { return roster_offset + 4 * slot; }

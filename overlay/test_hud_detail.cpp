@@ -79,6 +79,21 @@ void pixel_tests() {
     clamp=hd::cell_uv_clamp(atlas,32,32,2,.3f,.25f,.5f,.5f,48,48);
     u=.3f;v=.25f;clamp.apply(u,v);
     require(u==.3f&&v>.25f,"Clipped interior UV preserved while stretched cell edge guarded");
+    std::vector<hd::Cell> many(32,hd::Cell{0,0,32,32});
+    many.push_back({8,8,8,8});
+    hd::CellClampCache cache;
+    cache.prepare(many.size());
+    for(int i=0;i<2;++i) {
+        const auto repeated=cache.get(many,32,32,2,.25f,.25f,.5f,.5f,12,12);
+        require(repeated.active&&repeated.left==.25f&&repeated.right==.5f,"Repeated quad uses tightest atlas cell");
+    }
+    const auto stretched=cache.get(many,32,32,2,.25f,.25f,.5f,.5f,48,48);
+    require(stretched.active&&stretched.left>.25f,"Recompute inset at a new physical size");
+    const auto wider=cache.get(many,32,32,2,.25f,.25f,.75f,.5f,48,48);
+    require(wider.active&&wider.min_u==0.f,"Clipped extent distinguishes cells at the same origin");
+    cache.get(many,32,32,2,.25f,.25f,.5f,.5f,12,12);
+    many.pop_back();cache.prepare(many.size());
+    require(cache.get(many,32,32,2,.25f,.25f,.5f,.5f,12,12).min_u==0.f,"Rebuilt atlas invalidates prior clamp");
     for(int percent:{125,150,200}) for(int width:{3,5,7,9}) for(int origin:{0,1,7}) {
         const int physical=(origin+width)*percent/100-origin*percent/100;
         const float first=static_cast<float>(width*2)/static_cast<float>(2*physical);
@@ -327,6 +342,16 @@ static void run() {
           require(device.sampler==std::array<DWORD,3>{2,2,1},"HUD LINEAR sampler installed"); }
         require(device.bound==original&&device.sampler==std::array<DWORD,3>{1,1,1},"Native binding and sampler restored after each draw");
     }
+    const auto prior_binds=device.binds,prior_gets=device.gets,prior_sets=device.sets;
+    {
+        hd::FanRun fans;
+        for(unsigned i=0;i<64;++i) fans.bind(owner.data(),&hud,entry.data());
+        require(device.bound==reinterpret_cast<Surface*>(record->enhanced),"Run keeps the HUD surface through consecutive fans");
+        fans.finish();
+    }
+    require(device.bound==original&&device.sampler==std::array<DWORD,3>{1,1,1}&&
+            device.binds-prior_binds==2&&device.gets-prior_gets==3&&device.sets-prior_sets==4,
+            "One bind/restore per run with unchanged sampler state skipped");
     auto calls=device.binds;
     { hd::DrawScope draw(owner.data(),&world,entry.data()); }
     require(device.binds==calls&&device.bound==original,"World feature does not bind enhanced UI");

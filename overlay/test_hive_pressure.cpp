@@ -111,8 +111,8 @@ int main() {
     // disabled reservoir into an active spawner. Exercise every sentinel and
     // supported kind with ordinary and protected flags.
     constexpr std::array<int,7> values{{-1,0,1,6,24,40,200}};
-    constexpr std::array<std::uint32_t,5> flags{{0,1,0x8000,0x20000000,0x08000000}};
-    for(int kind=-1;kind<=3;++kind) for(auto flag:flags)
+    constexpr std::array<std::uint32_t,5> pressure_flags{{0,1,0x8000,0x20000000,0x08000000}};
+    for(int kind=-1;kind<=3;++kind) for(auto flag:pressure_flags)
         for(int quota:values) for(int total:values) {
             HiveParameters p{kind,flag,quota,quota,quota,total,20000,5000,0,60.0f};
             const auto once=fw_enemy::tune(p);
@@ -121,6 +121,95 @@ int main() {
             if(fw_enemy::tune(p,false)!=p) return 14;
         }
     if(!runtime_owned_subspace_unchanged()) return 15;
-    std::puts("Hive pressure policy: baseline, controls, bounds and idempotence passed.");
+    using namespace fw_enemy;
+    constexpr std::array<std::string_view,20> missions{{
+        "C1M2","C1M3","C1M4","C1M5","C1M6","C1M7",
+        "C2M1","C2M2","C2M3","C2M4","C2M5","C2M6","C2M7",
+        "C3M1","C3M2","C3M3","C3M4","C3M5","C3M6","C3M7"}};
+    for(int stage=0;stage<=final_stage;++stage) {
+        if(campaign_stage(missions[static_cast<std::size_t>(stage)])!=stage) return 16;
+        const auto p=pressure(stage);
+        if(p.passive<6||p.alert<24||p.alert>native_child_limit||p.special>native_child_limit||
+           p.live_limit<160||p.live_limit>500||p.combat_ms<550||p.passive_ms<2000) return 17;
+        if(stage>0) {
+            const auto prior=pressure(stage-1);
+            if(p.live_limit<=prior.live_limit||p.passive<prior.passive||p.alert<prior.alert||
+               p.special<prior.special||p.finite_budget<prior.finite_budget||
+               p.combat_ms>prior.combat_ms||p.passive_ms>prior.passive_ms) return 18;
+        }
+        auto scaled=tune(weak,true,stage);
+        if(scaled.passive_quota!=p.passive||scaled.alert_quota!=p.alert||
+           scaled.total_bugs!=p.finite_budget||scaled.alert_ms!=p.combat_ms||
+           scaled.passive_ms!=p.passive_ms||tune(scaled,true,stage)!=scaled) return 19;
+        if(tune(off,true,stage)!=off||tune(weak,false,stage)!=weak||
+           tune_live_limit(100,true,stage)!=p.live_limit||
+           tune_live_limit(100,false,stage)!=100) return 20;
+        for(auto f:{0x02000000u,0x04000000u,0x08000000u,0x10000000u}) {
+            auto prot=weak;prot.flags=f;
+            if(tune(prot,true,stage)!=prot) return 21;
+        }
+        HiveParameters special{2,0,0,5,5,-1,0,5000,2000,60.f};
+        const auto tuned=tune(special,true,stage);
+        if(tuned.special_quota!=p.special||tuned.special_ms!=p.combat_ms||
+           tuned.total_bugs!=-1||tuned.influence_radius!=60.f) return 22;
+        special.special_quota=0;special.special_ms=10;
+        if(tune(special,true,stage).special_ms!=10||tune(special,true,stage).special_quota!=0) return 23;
+    }
+    if(campaign_stage("c3m7")!=19||campaign_stage("ENDGAME")!=19||
+       campaign_stage("C1M1C")!=0||campaign_stage("C3M7-extra")!=0||
+       campaign_stage("FW7K01")!=19||campaign_stage("FW1K01")!=0||
+       tune_live_limit(900,true,19)!=500||tune_live_limit(900,false,19)!=900) return 24;
+    const auto final=pressure(19);
+    if(final.passive!=12||final.alert!=36||final.special!=36||final.finite_budget!=500||
+       final.passive_ms!=2000||final.combat_ms!=550||final.live_limit!=500) return 25;
+
+    // Real state-field adapter for the native 0x21a damage-query hook.
+    alignas(void*) std::array<std::uint8_t,0x200> state{};
+    alignas(void*) std::array<std::uint8_t,0x100> unit{};
+    native_field<void*>(state.data(),0)=unit.data();
+    native_field<int>(unit.data(),0x1c)=hive_type;
+    native_field<int>(state.data(),0xc)=2;
+    native_field<int>(state.data(),0x10)=1;
+    const auto flags=hopper_designator|scripted_immunity;
+    native_field<std::uint32_t>(state.data(),0x18)=flags;
+    const auto before=state;const auto unit_before=unit;
+    if(!may_damage_hopper(state.data(),"C1M5",true)||
+       !may_damage_hopper(state.data(),"c1m5",true)||
+       may_damage_hopper(state.data(),"C1M6",true)||
+       may_damage_hopper(state.data(),"C1M5",false)||
+       stop_destroyed_hopper(state.data(),"C1M5",true)||
+       state!=before||unit!=unit_before) return 26;
+    for(int kind=0;kind<=2;++kind) for(int status=0;status<=3;++status) {
+        native_field<int>(state.data(),0x10)=kind;
+        native_field<int>(state.data(),0xc)=status;
+        if(may_damage_hopper(state.data(),"C1M5",true)!=(kind<2&&status==2)) return 27;
+        if(stop_destroyed_hopper(state.data(),"C1M5",true)!=(kind<2&&status==3)) return 28;
+    }
+    native_field<int>(state.data(),0x10)=1;native_field<int>(state.data(),0xc)=2;
+    for(auto f:{scripted_immunity,hopper_designator,flags|0x04000000u,flags|0x08000000u,flags|0x10000000u,flags|0x02000000u}) {
+        native_field<std::uint32_t>(state.data(),0x18)=f;
+        if(may_damage_hopper(state.data(),"C1M5",true)) return 29;
+    }
+    native_field<std::uint32_t>(state.data(),0x18)=flags;
+    native_field<int>(unit.data(),0x1c)=19; // Hopper insect, not a hole
+    if(may_damage_hopper(state.data(),"C1M5",true)) return 30;
+    native_field<int>(unit.data(),0x1c)=hive_type;
+    native_field<int>(state.data(),0xc)=3;
+    if(!stop_destroyed_hopper(state.data(),"C1M5",true)||
+       stop_destroyed_hopper(state.data(),"C1M5",false)||
+       stop_destroyed_hopper(state.data(),"C2M7",true)) return 31;
+    // Check mission-aware quota writes without changing any other fields.
+    native_field<int>(state.data(),0xc)=2;
+    native_field<std::uint32_t>(state.data(),0x18)=flags;
+    native_field<int>(state.data(),0x134)=1;native_field<int>(state.data(),0x138)=3;
+    native_field<int>(state.data(),0x13c)=5;native_field<int>(state.data(),0x140)=20;
+    native_field<int>(state.data(),0x1e8)=15000;native_field<int>(state.data(),0x1ec)=10000;
+    native_field<int>(state.data(),0x1f0)=20000;native_field<float>(unit.data(),0x88)=60.f;
+    apply_loaded_hive(state.data(),true,19);
+    if(native_field<int>(state.data(),0x134)!=12||native_field<int>(state.data(),0x138)!=36||
+       native_field<int>(state.data(),0x13c)!=36||native_field<int>(state.data(),0x140)!=500||
+       native_field<int>(state.data(),0x1ec)!=550||native_field<std::uint32_t>(state.data(),0x18)!=flags||
+       native_field<int>(state.data(),0xc)!=2) return 32;
+    std::puts("Hive pressure policy: baseline to 500 live cap, 20 missions, native controls, and Fort Smith Hopper damage guards passed.");
     return 0;
 }

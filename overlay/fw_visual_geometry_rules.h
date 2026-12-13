@@ -85,7 +85,7 @@ struct Limits {
 
 using Point=std::array<float,3>;
 using EdgeKey=std::pair<Point,Point>;
-using NormalKey=std::pair<Point,std::pair<std::uint32_t,std::uint32_t>>;
+using NormalKey=std::pair<Point,std::array<std::uint32_t,3>>;
 inline Point point(Vec3 p) { return {p.x,p.y,p.z}; }
 inline EdgeKey edge_key(Vec3 a,Vec3 b) {
     const auto p=point(a),q=point(b);
@@ -93,7 +93,7 @@ inline EdgeKey edge_key(Vec3 a,Vec3 b) {
 }
 struct Edge {
     Vec3 normal{};
-    std::uint32_t material=0,flags=0;
+    std::uint32_t material=0,flags=0,reserved=0;
     std::size_t uses=0;
     float priority=0;
     bool candidate=false,split=false;
@@ -117,9 +117,20 @@ inline std::uint32_t average_color(std::uint32_t a,std::uint32_t b) {
     return (a&b)+(((a^b)&0xfefefefeu)>>1);
 }
 
+// The default is the exact previous two-pass rule. Family-specific
+// final refinement uses an explicit conservative curve policy.
+struct CurvePolicy {
+    float min_alignment=.5f,max_alignment=.9995f;
+    float strength=.18f,max_offset_ratio=.095f;
+    bool preserve_reserved=false;
+};
+inline NormalKey normal_key(Vec3 p,const Face& f,const CurvePolicy& policy) {
+    return {point(p),{f.material,f.flags,policy.preserve_reserved?f.reserved:0u}};
+}
+
 // Empty output means that no useful, safe refinement exists. Planar surfaces,
 // open boundaries, sharp creases and material seams do not acquire extra faces.
-inline Mesh refine(const Mesh& source,Limits limits={}) {
+inline Mesh refine(const Mesh& source,Limits limits={},CurvePolicy policy={}) {
     if(!valid(source,limits)) return {};
     std::map<EdgeKey,Edge> edges;
     std::map<NormalKey,Vec3> normals;
@@ -142,15 +153,16 @@ inline Mesh refine(const Mesh& source,Limits limits={}) {
         for(std::size_t j=0;j<3;++j) {
             const auto p=source.vertices[face.index[j]].position;
             const auto q=source.vertices[face.index[(j+1)%3]].position;
-            const NormalKey nk{point(p),{face.material,face.flags}};
+            const auto nk=normal_key(p,face,policy);
             normals[nk]=normals[nk]+n;
             auto& e=edges[edge_key(p,q)];
             if(e.uses==0) {
-                e.normal=n;e.material=face.material;e.flags=face.flags;
+                e.normal=n;e.material=face.material;e.flags=face.flags;e.reserved=face.reserved;
             } else if(e.uses==1) {
                 const float alignment=dot(e.normal,n);
                 e.candidate=e.material==face.material&&e.flags==face.flags&&
-                            alignment>0.5f&&alignment<0.9995f;
+                            (!policy.preserve_reserved||e.reserved==face.reserved)&&
+                            alignment>policy.min_alignment&&alignment<policy.max_alignment;
                 e.priority=length(q-p)*std::sqrt(std::max(0.f,1.f-alignment));
             } else e.candidate=false;
             ++e.uses;
@@ -193,10 +205,10 @@ inline Mesh refine(const Mesh& source,Limits limits={}) {
             if(existing!=midpoints.end()) {middle[j]=existing->second;continue;}
             Vertex v=a;
             const Vec3 delta=b.position-a.position;
-            const Vec3 na=normalize(normals.at({point(a.position),{face.material,face.flags}}));
-            const Vec3 nb=normalize(normals.at({point(b.position),{face.material,face.flags}}));
-            Vec3 offset=(nb*dot(delta,nb)-na*dot(delta,na))*0.18f;
-            const float maximum=0.095f*length(delta),amount=length(offset);
+            const Vec3 na=normalize(normals.at(normal_key(a.position,face,policy)));
+            const Vec3 nb=normalize(normals.at(normal_key(b.position,face,policy)));
+            Vec3 offset=(nb*dot(delta,nb)-na*dot(delta,na))*policy.strength;
+            const float maximum=policy.max_offset_ratio*length(delta),amount=length(offset);
             if(amount>maximum&&amount>0) offset=offset*(maximum/amount);
             const Vec3 midpoint=(a.position+b.position)*0.5f;
             Vec3 p=midpoint+offset;

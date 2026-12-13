@@ -25,29 +25,11 @@ prepared public source snapshot before publication.
    `GO-PATENTS.txt` in the source and updater distribution materials. Retain
    component attribution and the separate artwork scope in `ARTWORK.md`.
 
-The current Veteran Honors package has an explicit policy for its 139 installed paths and
-their preserve/replace modes. A new path or changed mode requires a reviewed
-policy change and a compatible updater. Merely adding a file to the runtime
-manifest does not make an older updater accept it. Run the real candidate ZIP
-through the publisher and updater tests with `FW_PUBLIC_PACKAGE` set to its
-absolute path. Set `FW_LOCAL_PACKAGE` to the same file to test local package
-recognition and installation; neither test input may silently be skipped.
-
-Each public runtime ZIP preserves the bytes of its corresponding tested build
-artifact. Its source ZIP contains the filtered cumulative overlay, public
-updater, documentation and tooling, with a pinned public upstream dependency.
-Source bundles must describe their actual binaries and include all necessary
-inputs; they do not need private repository history. v0.1.5 adds the HD interface
-and cumulative crowd-stability changes. Its rank files use v6 names, so the
-separate updater 3.0.1 adds those exact paths while retaining v5 compatibility
-and the existing preservation policy. v0.1.6 retains that exact updater
-executable and payload policy while publishing the accepted 5f3b625 runtime
-and its 139 cumulative source inputs. v0.1.7 publishes the accepted `3845047`
-Veteran Honors runtime, with 175 cumulative source inputs and 48 native test
-programs. Its twenty medal masters generate sixty medal files; the sixty v6
-rank files remain included. Updater 3.1.1 accepts the added medal paths and
-retains v5/v6 rank compatibility, version selection, installation backups and
-configuration preservation.
+The current core has 185 reviewed paths and four preserve-mode files.
+When adding paths review both updater and publisher policies. Set
+`FW_PUBLIC_PACKAGE` and `FW_LOCAL_PACKAGE` to the exact game ZIP before tests.
+Keep the optional host source in its explicit allowlist. The game ZIP and
+release assets must remain free of renderer executables and NVIDIA binaries.
 
 The public runtime ZIP must be copied byte for byte from the accepted private
 build's inner game ZIP. Rename the ZIP for the public tag without unpacking and
@@ -72,9 +54,9 @@ and any permitted documentation assets have been added. `verify` rechecks the
 inventory, metadata, source archive and runtime package before a draft is made.
 
 ```powershell
-python tools/publish_release.py seal release-assets
-python tools/publish_release.py verify release-assets --source-root .
-python tools/publish_release.py stage release-assets --repository Dottorpelli/federation-war --target-commit FULL_PUBLIC_COMMIT --source-root . --notes RELEASE_NOTES.md
+python tools/publish_release.py seal ../candidate-assets
+python tools/publish_release.py verify ../candidate-assets --source-root .
+python tools/publish_release.py stage ../candidate-assets --repository Dottorpelli/federation-war --target-commit FULL_PUBLIC_COMMIT --source-root . --notes RELEASE_NOTES.md
 ```
 
 Use the reviewed public commit as the target; never point the public release
@@ -107,7 +89,7 @@ repository write authorization. Never put tokens or credentials in source,
 release metadata, logs or packages.
 
 After publication, verify anonymous discovery through both `/releases/latest`
-and `/releases/tags/v0.1.7`, then verify the public updater can list and select
+and `/releases/tags/v0.1.9`, then verify the public updater can list and select
 the release and download its expected package. Check the returned tag, runtime
 commit and asset hashes. A successful build or an accessible release page alone
 does not prove that the updater's release feed has been refreshed.
@@ -120,3 +102,4 @@ update. Keep implementation details, hashes, compiler output and test counts
 in `TECHNICAL_NOTES.md`, build metadata and validation logs. Link to that
 material for contributors; do not append it to the player summary after
 publication. Only announce fixes included in the published package.
+

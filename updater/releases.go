@@ -16,7 +16,7 @@ import (
 // Explicit local ZIP imports use the same payload policy without a network feed.
 var publicRepository = "Dottorpelli/federation-war"
 
-const updaterVersion = "3.1.1"
+const updaterVersion = "3.1.3"
 const stableDescriptorName = "fw-stable.json"
 
 var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$`)

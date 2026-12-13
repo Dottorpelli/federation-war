@@ -163,6 +163,8 @@ int main() {
         }
     }
     for (int i = 0; i < upgrade_count; ++i) at(platoon, upgrade_offset + i * 4) = 10000 + i;
+    at(platoon,arsenal_offset)=3;
+    at(platoon,modules_offset)=3;
     CHECK(count_used_table164_4b0210(platoon) == reserve_count);
     CHECK(count_used_table1f4_4b0590(platoon) == ordinary_count);
     CHECK(count_used_table23c_4b05b0(platoon) == specialist_count);
@@ -199,6 +201,8 @@ int main() {
         }
     }
     for (int i = 0; i < upgrade_count; ++i) CHECK(at(clone, upgrade_offset + i * 4) == 10000 + i);
+    CHECK(at(clone,arsenal_offset)==3&&at(platoon,arsenal_offset)==3);
+    CHECK(at(clone,modules_offset)==3&&at(platoon,modules_offset)==3);
     const int before_free = freed;
     obj_free_with_slots_4aee70(clone);
     CHECK(freed - before_free == total_count + 1);

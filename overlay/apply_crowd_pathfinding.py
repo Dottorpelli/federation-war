@@ -23,7 +23,19 @@ def _replace_once(text: str, old: str, new: str) -> str:
     return text.replace(old, new, 1)
 
 
-def build_crowd_pathfinding_test(root: Path, legacy: str) -> None:
+def _inline_walk(code: str, *reads: tuple[str, ...]) -> str:
+    # These are the exact upstream list.h read operations used by list.cpp.
+    # Skip indirect calls in the hot loops. Preserve the order of every
+    # float comparison and leave all list mutations under native control.
+    for operation, *args in reads:
+        old = f"list_{operation}({', '.join(args)})"
+        nodes = ", ".join(f"fw_path_link({arg})" for arg in args)
+        new = f"fw_path_token(re::list::{operation}({nodes}))"
+        code = _replace_once(code, old, new)
+    return code
+
+
+def build_crowd_pathfinding_test(root: Path, legacy: str, original_queue: str) -> None:
     here = Path(__file__).resolve().parent
     native = (root / "src/re/game/text_48.cpp").read_text(encoding="utf-8")
     start = "void* pop_first(void* p, int offset) {"
@@ -51,7 +63,10 @@ def build_crowd_pathfinding_test(root: Path, legacy: str) -> None:
         raise RuntimeError("Crowd pathfinding: native entry signature changed")
     extracted = "// Generated from current production sources. Do not edit.\n"
     extracted += "\n\n".join(helpers)
-    extracted += "\n\n" + legacy.replace("fn_48b3c0(", "legacy_path_search(", 1)
+    baseline = original_queue + "\n\n" + legacy.replace("fn_48b3c0(", "legacy_path_search(", 1)
+    for symbol in ("sorted_insert_f20_48b250", "list_reinsert_by_f20_48b1e0"):
+        baseline = baseline.replace(symbol + "(", "legacy_" + symbol + "(")
+    extracted += "\n\n" + baseline
     extracted += "\n\n" + current.replace("fn_48b3c0(", "native_path_search(", 1) + "\n"
     (root / "fw_crowd_pathfinding_extract.h").write_text(
         extracted, encoding="utf-8", newline="\n")
@@ -72,7 +87,21 @@ def apply_crowd_pathfinding(root: Path, change: Callable[[str, str, str], None])
     root = Path(root)
     file = "src/re/game/text_48_w161.cpp"
     legacy = _function(root, "text_48_w161.cpp", "48b3c0")
-    current = _replace_once(legacy, """    void* const n0 = list_pop_first_28_48b190(ctx);
+    queue = "src/re/game/text_48.cpp"
+    insert = _function(root, "text_48.cpp", "48b250")
+    reorder = _function(root, "text_48.cpp", "48b1e0")
+    change(queue, insert, _inline_walk(insert, ("last", "list"), ("first", "list"), ("next", "list", "n")))
+    change(queue, reorder, _inline_walk(reorder, ("prev", "l", "node"), ("prev", "l", "n")))
+    current = _inline_walk(legacy, ("first", "n"), ("next", "n", "it"))
+    for src in (queue, file):
+        change(src, '#include "re.h"', '''#include "re.h"
+#include "list.h"
+namespace {
+inline re::list::Node* fw_path_link(void* p) { return static_cast<re::list::Node*>(p); }
+inline void* fw_path_token(re::list::Node* n) { return n; }
+}  // namespace
+''')
+    current = _replace_once(current, """    void* const n0 = list_pop_first_28_48b190(ctx);
     at<int>(n0, 0x18) = 0;""", """    void* const n0 = list_pop_first_28_48b190(ctx);
     if (!n0) {
         // ABWEICHUNG: an empty native search pool is a failed route, not a
@@ -114,4 +143,4 @@ void __cdecl fw_crowd_path_pool_empty(const void* context, int expanding) {
 }
 }  // namespace
 ''')
-    build_crowd_pathfinding_test(root, legacy)
+    build_crowd_pathfinding_test(root, legacy, insert + "\n\n" + reorder)

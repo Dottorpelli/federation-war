@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fw_ammo_capacity.h"
+#include "fw_arsenal_upgrade.h"
 #include "fw_equipment_layout.h"
 #include "fw_platoon_layout.h"
 
@@ -71,7 +72,8 @@ inline bool toggle_preview(const void* committed, void* preview, bool editable,
 }
 
 inline const char* item_name(const void* platoon_data, const char* native_name) noexcept {
-    return owns(platoon_data) ? upgraded_name : native_name;
+    return arsenal::owns(platoon_data,arsenal::Upgrade::harness)?arsenal::harness_name:
+        owns(platoon_data)?upgraded_name:native_name;
 }
 inline const char* icon_path(const void* platoon_data, const char* native_path) noexcept {
     return owns(platoon_data) ? upgraded_icon : native_path;
@@ -92,10 +94,11 @@ inline bool eligible(const void* platoon_data, const void* soldier) noexcept {
 // Native exceptions whose harness and ordinary clip limits are equal (e.g.
 // nukes and sniper rifles) retain those limits. No live stock is read/written.
 constexpr int ammunition_capacity(int harness_i, int native_ordinary,
-                                  int native_harness, bool owner_eligible) noexcept {
+                                  int native_harness, bool owner_eligible,bool mk_iii=false) noexcept {
     if (!owner_eligible || harness_i <= 0 || native_harness <= native_ordinary)
         return harness_i;
-    const std::int64_t scaled = (static_cast<std::int64_t>(harness_i) * 3 + 1) / 2;
+    const std::int64_t scaled = mk_iii?static_cast<std::int64_t>(harness_i)*2:
+        (static_cast<std::int64_t>(harness_i)*3+1)/2;
     return scaled > ammo_capacity::maximum_per_weapon
         ? ammo_capacity::maximum_per_weapon : static_cast<int>(scaled);
 }
@@ -115,7 +118,11 @@ inline float armour_bonus(const void* catalog) noexcept {
 }
 inline void add_armour(const void* platoon_data, const void* soldier,
                        const void* catalog, float* stats) noexcept {
-    if (stats && eligible(platoon_data, soldier)) stats[6] += armour_bonus(catalog);
+    if(stats&&eligible(platoon_data,soldier)) {
+        const bool mk_iii=arsenal::owns(platoon_data,arsenal::Upgrade::harness);
+        stats[6]+=armour_bonus(catalog)*(mk_iii?2.f:1.f);
+        if(mk_iii) stats[4]*=1.f+0.01f*arsenal::harness_speed;
+    }
 }
 
 // A synchronous setup/preview scope makes ownership explicit before the native

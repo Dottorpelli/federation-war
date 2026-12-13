@@ -43,25 +43,27 @@ inline int authored_medevac_allowance(const void* native_table,
 }
 
 inline int native_airstrike_remaining(const void* current_mission, int used,
-                                      bool commander_has_comm) noexcept {
+                                      int comm_level) noexcept {
     return airstrike_remaining(read_native_int(current_mission, airstrike_allowance_offset),
-                               used, commander_has_comm);
+                               used, comm_level);
 }
 
 inline int native_medevac_remaining(const void* native_table,
                                     const void* current_mission, int native_balance,
-                                    bool commander_has_comm) noexcept {
-    return medevac_remaining(authored_medevac_allowance(native_table, current_mission),
-                              native_balance, commander_has_comm);
+                                    int comm_level, int authored_override=-1) noexcept {
+    const int authored=authored_override>=0?authored_override:
+        authored_medevac_allowance(native_table,current_mission);
+    return medevac_remaining(authored,native_balance,comm_level);
 }
 
 inline bool native_try_consume_medevac(const void* native_table,
                                       const void* current_mission, void* manager_data,
-                                      bool commander_has_comm) noexcept {
+                                      int comm_level,int authored_override=-1) noexcept {
     if (!manager_data) return false;
     int balance = read_native_int(manager_data, medevac_balance_offset);
-    if (!try_consume_medevac(authored_medevac_allowance(native_table, current_mission),
-                             balance, commander_has_comm)) return false;
+    const int authored=authored_override>=0?authored_override:
+        authored_medevac_allowance(native_table,current_mission);
+    if (!try_consume_medevac(authored,balance,comm_level)) return false;
     const auto word = static_cast<std::int32_t>(balance);
     std::memcpy(static_cast<std::uint8_t*>(manager_data) + medevac_balance_offset,
                 &word, sizeof(word));

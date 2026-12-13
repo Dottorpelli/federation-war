@@ -115,6 +115,11 @@ struct CellGrid {
 struct AssetPolicy {
     bool eligible=false,filter=false,effect=false,crisp=false;
     CellGrid grid{};
+    // Only the specifically reviewed smoke sprite may use softened alpha.
+    bool smooth_smoke=false;
+    // The verified multi-frame effect grids may reconstruct each tile
+    // as an independent image with its own clamped edge.
+    bool independent_effect_frames=false;
 };
 inline std::string normalized_asset_path(std::string_view directory,std::string_view name) {
     if(directory.empty()||directory.size()>=260u||name.empty()||name.size()>=40u) return {};
@@ -149,8 +154,9 @@ inline AssetPolicy asset_policy(std::string_view directory,std::string_view name
     AssetPolicy policy{true,false,true,false,{1,1}};
     // Native sprite registrations: 0x407910, 0x4fb970. UVs, animation frame
     // count and timing stay entirely upstream. Integer cells isolate colors.
-    if(file=="alphasmoke2"||file=="effects") { policy.filter=true; policy.grid={4,4}; }
-    else if(file=="fx_01") { policy.filter=true; policy.grid={2,2}; }
+    if(file=="alphasmoke2") { policy.filter=true; policy.grid={4,4}; policy.smooth_smoke=true; }
+    else if(file=="effects") { policy.filter=true; policy.grid={4,4}; policy.independent_effect_frames=true; }
+    else if(file=="fx_01") { policy.filter=true; policy.grid={2,2}; policy.independent_effect_frames=true; }
     // 0x4fbaf0 registers one whole-image frame for each lightning sprite.
     else if(file=="lighting1"||file=="lighting2"||file=="lighting3") policy.filter=true;
     // 0x4948e0: eight whole-image world markers, separate from the HUD B2Ds.

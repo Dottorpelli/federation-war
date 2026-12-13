@@ -3,9 +3,11 @@
 // are fixtures; no original executable, campaign file or artwork is required.
 #include "fw_harness_upgrade_runtime.h"
 #include "fw_career_rules.h"
+#include "fw_career_extra.h"
 
 void* __cdecl test_harness_mission_controller();
 void* __cdecl test_harness_lookup_actor(int id);
+namespace fw031 { inline bool enabled(); }
 #include "fw_harness_upgrade_ammo_fixture.h"
 
 namespace fw031 {
@@ -178,6 +180,19 @@ void native_upgrade_purchase() {
 }
 
 void native_harness_ammunition() {
+    // Mk III travels through the same actual native capacity, grant and refill paths.
+    reset(0x80,true);
+    enable_harness();
+    fw031::arsenal::write(harness_platoon.data(),fw031::platoon::arsenal_offset,1u);
+    CHECK(allowance(190)==26&&allowance(160)==20);
+    CHECK(allowance(172)==7&&allowance(192)==1);
+    add_weapon(190);
+    deploy(190);
+    CHECK(reserve(7)==25&&loaded(0)==150.f);
+    resupply(100.f);
+    CHECK(reserve(7)==26);
+    for(int i=0;i<20;++i) CHECK(allowance(190)==26);
+    fw031::arsenal::write(harness_platoon.data(),fw031::platoon::arsenal_offset,0u);
     for (int device_slot = 0; device_slot < fw031::equipment::device_count; ++device_slot) {
         reset(0x80, true);
         enable_harness(device_slot);

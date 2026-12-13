@@ -59,19 +59,33 @@ def apply_equipment_extensions_ui(root, change):
         point = code.index("RE_HOOK(")
         wrapper = """int __cdecl collect_entries_523cc0(uint8_t* caps,uint8_t* owner,uint8_t* soldier,int* out,int count,int skip) {
     if(count <= 0 || !out) return 0;
-    if(!fw031::equipment_extensions::eligible(owner, soldier))
-        return fw_native_collect_entries_523cc0(caps,owner,soldier,out,count,skip);
-    // Radio is the first equipment choice for the eligible commander only.
-    // Preserve native pagination/filtering for every existing device.
-    if(skip > 0) return fw_native_collect_entries_523cc0(caps,owner,soldier,out,count,skip-1);
-    out[0] = reinterpret_cast<int>(fw031::equipment_extensions_ui::comm_record());
-    out[1] = fw031::equipment_extensions_ui::comm_count(owner) == 0 ? 0 : -1;
-    if(count == 1) {
+    int* records[5]{};
+    int availability[5]{};
+    int virtual_count=0;
+    if(fw031::equipment_extensions::eligible(owner,soldier)) {
+        records[virtual_count]=fw031::equipment_extensions_ui::comm_record();
+        availability[virtual_count++]=fw031::equipment_extensions_ui::comm_count(owner)==0?0:-1;
+    }
+    for(const auto kind:fw031::modules::kinds) {
+        if(!fw031::modules::eligible_kind(soldier,kind)||!fw031::modules::owns(owner,kind)) continue;
+        records[virtual_count]=fw031::equipment_extensions_ui::module_record(kind);
+        availability[virtual_count++]=fw031::modules::can_assign(owner,soldier,kind)?0:-1;
+    }
+    if(skip<0) skip=0;
+    if(skip>=virtual_count)
+        return fw_native_collect_entries_523cc0(caps,owner,soldier,out,count,skip-virtual_count);
+    int written=0;
+    for(int i=skip;i<virtual_count&&written<count;++i,++written) {
+        out[2*written]=reinterpret_cast<int>(records[i]);
+        out[2*written+1]=availability[i];
+    }
+    if(written==count) {
+        if(skip+written<virtual_count) return 1;
         int next[2]{};
         fw_native_collect_entries_523cc0(caps,owner,soldier,next,1,0);
-        return next[0] != 0;
+        return next[0]!=0;
     }
-    return fw_native_collect_entries_523cc0(caps,owner,soldier,out+2,count-1,0);
+    return fw_native_collect_entries_523cc0(caps,owner,soldier,out+2*written,count-written,0);
 }
 """
         return code[:point] + wrapper + code[point:]
@@ -81,6 +95,7 @@ def apply_equipment_extensions_ui(root, change):
         code = _replace(code,
             "    const int sel = input_dispatch(at<int>(vp(p[6]), 0x14), 0x17, 0, 0);",
             "    fw031::equipment_extensions::revalidate(vp(at<int>(basep(), 0x18)));\n"
+            "    fw031::modules::revalidate(vp(at<int>(basep(), 0x18)));\n"
             "    const fw031::equipment_extensions_ui::Scope fw_scope(vp(at<int>(basep(), 0x18)));\n"
             "    const int sel = input_dispatch(at<int>(vp(p[6]), 0x14), 0x17, 0, 0);")
         code = _replace(code,
@@ -97,14 +112,17 @@ def apply_equipment_extensions_ui(root, change):
         code = _replace(code,
             "        uint8_t* const ent = static_cast<uint8_t*>(entry1c_if_state1_52b580(at<uint8_t*>(p, 0) + 0xa8, id));",
             "        const bool radio = id == fw031::equipment_extensions::ui_type;\n"
-            "        int radio_cap[7]{0,0,1,0,0,0,0};\n"
-            "        uint8_t* const ent = radio ? reinterpret_cast<uint8_t*>(radio_cap) :\n"
+            "        const auto module=fw031::modules::from_token(id);\n"
+            "        const bool virtual_item=radio||fw031::modules::valid_kind(module);\n"
+            "        int radio_cap[7]{0,0,radio?1:fw031::modules::limit(module),0,0,0,0};\n"
+            "        uint8_t* const ent = virtual_item ? reinterpret_cast<uint8_t*>(radio_cap) :\n"
             "            static_cast<uint8_t*>(entry1c_if_state1_52b580(at<uint8_t*>(p, 0) + 0xa8, id));\n"
             "        if(!ent) continue;")
         return _replace(code,
             "        const int cnt = count_matching_88_all_5220a0(at<uint8_t*>(at<uint8_t*>(p, 0), 0x18), at(o, 0x9c));",
             "        const int cnt = radio ? fw031::equipment_extensions_ui::comm_count(\n"
-            "            at<uint8_t*>(at<uint8_t*>(p, 0), 0x18)) :\n"
+            "            at<uint8_t*>(at<uint8_t*>(p, 0), 0x18)) : fw031::modules::valid_kind(module)?\n"
+            "            fw031::modules::count(at<uint8_t*>(at<uint8_t*>(p,0),0x18),module):\n"
             "            count_matching_88_all_5220a0(at<uint8_t*>(at<uint8_t*>(p, 0), 0x18), at(o, 0x9c));")
     _function(root, prep, "523830", counts, change)
     def reserve_icons(code):
@@ -124,22 +142,22 @@ def apply_equipment_extensions_ui(root, change):
     messages = "src/re/game/text_w24_11.cpp"
     change(messages, '#include "fw_equipment_extensions_ui.h"',
            '#include "fw_equipment_extensions_ui.h"\nnamespace {\n'
-           'int __cdecl fw_extensions_editor_assign(void* panel,void* soldier,int control) {\n'
-           '    return fw031::equipment_extensions_ui::assign_comm(panel,soldier,control) ? 1 : 0;\n}\n'
+           'int __cdecl fw_extensions_editor_assign(void* panel,void* soldier,int control,int token) {\n'
+           '    return fw031::equipment_extensions_ui::assign_virtual(panel,soldier,control,token) ? 1 : 0;\n}\n'
            'void __cdecl fw_extensions_prepare_upgrade(void* panel) {\n'
            '    fw031::equipment_extensions_ui::prepare_upgrade(panel);\n}\n}\n')
     def editor_message(code):
         # Also reject a forged radio-to-weapon drop before catalog arithmetic.
         code = _replace(code, "    L_523175:\n        push eax",
                         "    L_523175:\n        cmp dword ptr [esi + 0x9c], 214\n"
-                        "        je L_523415\n        push eax")
+                        "        jge L_523415\n        push eax")
         # The virtual branch occurs BEFORE both native cap and catalog lookups.
         code = _replace(code, "    L_5231bd:\n        mov eax, dword ptr [ebx + 0x18]",
                         "    L_5231bd:\n        cmp dword ptr [esi + 0x9c], 214\n"
-                        "        jne fw_extensions_native_device\n"
+                        "        jl fw_extensions_native_device\n"
                         "        mov ecx, dword ptr [esp + 0x20]\n"
-                        "        push ecx\n        push edi\n        push ebx\n"
-                        "        call fw_extensions_editor_assign\n        add esp, 12\n"
+                        "        push dword ptr [esi + 0x9c]\n        push ecx\n        push edi\n        push ebx\n"
+                        "        call fw_extensions_editor_assign\n        add esp, 16\n"
                         "        test eax, eax\n        jz L_523415\n"
                         "        jmp fw_extensions_device_refresh\n"
                         "    fw_extensions_native_device:\n"
@@ -163,7 +181,7 @@ def apply_equipment_extensions_ui(root, change):
     change(hud_messages, '#include "fw_equipment_extensions_ui.h"',
            '#include "fw_equipment_extensions_ui.h"\nnamespace {\n'
            'const char* __cdecl fw_extensions_mission_tip(int base,int type) {\n'
-           '    if(base==0 && (type==214 || type==203))\n'
+           '    if(base==0 && (type>=214 || type==203 || type==204 || type==205))\n'
            '        return fw031::equipment_extensions_ui::item_tip(fw031::equipment_extensions_ui::active_platoon(),type);\n'
            '    return re::orig<const char* __cdecl(int,int)>(0x401740)(base,type);\n}\n}\n')
     change(hud_messages,
@@ -181,9 +199,38 @@ def apply_equipment_extensions_ui(root, change):
             "        mov eax, dword ptr [ebx + 0x24]")
         return _wrapper(code, "entry_2a_message_51e550", "upgrade_message")
     _function(root, messages, "51e550", upgrade_message, change)
-    _function(root, "src/re/game/text_51_w161.cpp", "51fdd0", lambda c: _replace(c,
-        "    g = layout(0x58b1ec);",
-        "    fw031::equipment_extensions_ui::draw_upgrade(view,p,font,off);\n    g = layout(0x58b1ec);"), change)
+    def draw_arsenal(code):
+        # Use the existing targeting row only after the committed Mk II.
+        code = _replace(code,
+            "        if (value_248_by_entry_4b1750(ref, entry[0]) != 0 || at(p, 0x300) == 0) {",
+            """        const bool fw_target=key==fw031::arsenal::targeting_button_id &&
+            entry[0]==204 && entry[1]==205 &&
+            fw031::arsenal::prerequisite(ref,fw031::arsenal::Upgrade::targeting);
+        const auto fw_module=fw031::modules::upgrade_for_button(key,ref);
+        const bool fw_module_row=fw031::modules::valid_kind(fw_module)&&
+            entry[0]==fw031::modules::prerequisite_type(fw_module)&&entry[1]==entry[0]+1&&
+            fw031::modules::prerequisite(ref,fw_module);
+        const auto fw_cont=fw031::equipment_extensions_ui::arsenal_continuation(key,ref);
+        const bool fw_fleet=fw_cont==fw031::arsenal::Upgrade::fleet&&fw_module_row&&entry[0]==206;
+        const bool fw_stab=fw_cont==fw031::arsenal::Upgrade::stabilization&&fw_target;
+        const bool fw_ammo=fw_cont==fw031::arsenal::Upgrade::ammunition&&fw_target;
+        if(fw_target||fw_module_row) {
+            const auto state=fw_fleet||fw_stab||fw_ammo?fw031::arsenal::state(ref,q,fw_cont,at(p,0x300)!=0):
+                fw_target?fw031::arsenal::state(ref,q,fw031::arsenal::Upgrade::targeting,at(p,0x300)!=0):
+                fw031::modules::state(ref,q,fw_module,at(p,0x300)!=0);
+            color=!state.editable?0xff646464u:state.bought?0xff008000u:state.affordable?0xff00e600u:0xffc80000u;
+            obj_set_flag4_4056e0(list_find_obj_by_10_405530(at<void*>(p,0x24),key),
+                state.editable&&(state.bought||state.affordable));
+        } else if (value_248_by_entry_4b1750(ref, entry[0]) != 0 || at(p, 0x300) == 0) {""")
+        code = _replace(code,
+            "locale_get_string_offset(0, entry[0]), rect_x(g, off)",
+            "fw_ammo?fw031::arsenal::ammunition_name:fw_fleet?fw031::arsenal::fleet_name:fw_stab?fw031::arsenal::stabilization_name:fw_target?fw031::arsenal::targeting_name:fw_module_row?fw031::modules::name(fw_module):locale_get_string_offset(0,entry[0]), rect_x(g, off)")
+        code = _replace(code,
+            "va_format(str(0x5610d4), entry[2]), x, y",
+            "va_format(str(0x5610d4),fw_fleet||fw_stab||fw_ammo?fw031::arsenal::cost(fw_cont):fw_target?fw031::arsenal::targeting_cost:fw_module_row?fw031::modules::cost(fw_module):entry[2]), x, y")
+        return _replace(code,"    g = layout(0x58b1ec);",
+            "    fw031::equipment_extensions_ui::draw_upgrade(view,p,font,off);\n    g = layout(0x58b1ec);")
+    _function(root, "src/re/game/text_51_w161.cpp", "51fdd0", draw_arsenal, change)
 
     build_native_extension_ui_tests(root, here)
     build_extension_ui_guard_tests(root, here)
@@ -196,8 +243,8 @@ def build_native_extension_ui_tests(root, here):
     build_equipment_native_editor_test(root, here)
     extract = root / "fw_equipment_native_editor_extract.h"
     text = extract.read_text(encoding="utf-8")
-    text = """int __cdecl fw_extensions_editor_assign(void* panel,void* soldier,int control) {
-    return fw031::equipment_extensions_ui::assign_comm(panel,soldier,control) ? 1 : 0;
+    text = """int __cdecl fw_extensions_editor_assign(void* panel,void* soldier,int control,int token) {
+    return fw031::equipment_extensions_ui::assign_virtual(panel,soldier,control,token) ? 1 : 0;
 }
 """ + text
     extract.write_text(text, encoding="utf-8", newline="\n")
@@ -208,13 +255,16 @@ def build_native_extension_ui_tests(root, here):
     fixture = fixture_path.read_text(encoding="utf-8")
     marker = '#include "fw_equipment_native_editor_extract.h"'
     fixture = _replace(fixture, marker, """namespace fw031::equipment_extensions_ui {
-inline bool assign_comm(void* panel,void* soldier,int control) {
+inline bool assign_virtual(void* panel,void* soldier,int control,int token) {
     CHECK(panel == editor.data());
     CHECK(soldier == editor_soldier_data.data());
     const int index = eui::editor_loadout_index(control) - eq::weapon_count;
     if(!eq::valid_device_index(index) || eq::read_word(soldier,0x54) < 4) return false;
+    if(token<214||token>218) return false;
     eq::write_device(soldier,index,-1);
-    eq::write_word(soldier,eq::comm_offset,static_cast<std::uint32_t>(index+1));
+    if(token==214) eq::write_word(soldier,eq::comm_offset,static_cast<std::uint32_t>(index+1));
+    else eq::write_word(soldier,eq::modules_offset,eq::read_word(soldier,eq::modules_offset)|
+        (static_cast<std::uint32_t>(token-214)<<(3*index)));
     return true;
 }
 }

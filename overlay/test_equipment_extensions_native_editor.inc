@@ -29,3 +29,19 @@
     CHECK(eq::comm_slot(editor_soldier_data.data()) == -1);
     CHECK(eq::read_device(editor_soldier_data.data(), 1) == 0xd1);
     CHECK(eq::read_word(editor_soldier_data.data(), 0xb8) == 0x13572468u);
+
+    // Module tokens must take the same virtual branch, never native stock.
+    stock_limit=0;
+    for(int token:{215,216,217,218}) {
+        at(stock_record.data(),0x9c)=token;
+        const int refresh_before=refreshed;
+        release_on(buttons[2]);
+        CHECK(eq::module_at(editor_soldier_data.data(),2)==static_cast<unsigned>(token-214));
+        CHECK(eq::read_device(editor_soldier_data.data(),2)==-1);
+        CHECK(refreshed==refresh_before+1);
+    }
+    at(stock_record.data(),0x9c)=0xd1;
+    stock_limit=12;
+    release_on(buttons[2]);
+    CHECK(!eq::module_reserved(editor_soldier_data.data(),2));
+    CHECK(eq::read_device(editor_soldier_data.data(),2)==0xd1);

@@ -16,6 +16,8 @@ struct MedalPicture {
 static_assert(offsetof(MedalPicture,width)==0x14 && offsetof(MedalPicture,height)==0x18);
 static_assert(offsetof(MedalPicture,u)==0x20 && offsetof(MedalPicture,texture)==0x30);
 static_assert(sizeof(MedalPicture)==0x34);
+// Only Federation War additions have mod-owned art. Native award IDs
+// are rendered directly from the original atlas by the profile.
 inline constexpr std::array<const char*,20> art_names{{
     "00_SealOfReturn","01_FlintNeedle","02_WatchOrbit","03_CopperBreach",
     "04_BlackMeridian","05_BughouseI","06_KlendathuService","07_AssaultQualified",
@@ -24,10 +26,10 @@ inline constexpr std::array<const char*,20> art_names{{
     "16_CampaignLaureate","17_Stormbreaker","18_SteelGuardian","19_FederationParagon"
 }};
 static_assert(art_names.size()==medal_defaults.size(),"Every expansion medal requires artwork");
-inline bool draw_medal(void* view,void* native_picture,int index,float x,float y) {
-    if(!view||index<0||index>=static_cast<int>(art_names.size())) return false;
+inline bool draw_medal_by_name(void* view,void* native_picture,const char* stem,float x,float y) {
+    if(!view||!stem||!*stem) return false;
     char path[128]{};
-    std::snprintf(path,sizeof(path),"FederationWar/medals/%s_hd.ppm",art_names[index]);
+    std::snprintf(path,sizeof(path),"FederationWar/medals/classic-v3/%s_v3_hd.ppm",stem);
     WIN32_FILE_ATTRIBUTE_DATA attrs{};
     if(!GetFileAttributesExA(path,GetFileExInfoStandard,&attrs) ||
        (attrs.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) ||
@@ -45,7 +47,7 @@ inline bool draw_medal(void* view,void* native_picture,int index,float x,float y
     if(native_picture) {
         const int w=field<int>(native_picture,0x14), h=field<int>(native_picture,0x18);
         if(w>=8&&w<=128&&h>=8&&h<=128) {
-            // Draw the full-colour 128x256 opaque art in the exact native
+            // Draw the normalized 128x256 opaque art in the exact native
             // rectangular footprint; texture resolution is independent of geometry.
             pic.width=w;
             pic.height=h;
@@ -55,5 +57,19 @@ inline bool draw_medal(void* view,void* native_picture,int index,float x,float y
     const auto submit=re::orig<int __cdecl(void*,void*,float,float,uint32_t,uint32_t)>(0x53a900);
     submit(view,&pic,x,y,0x3f800000u,0xffffffffu);
     return true;
+}
+inline constexpr std::array<const char*,11> extra_art_names{{
+    "20_ScourgeOfHive","21_EternalWatch","22_BastionTerra",
+    "23_Spearhead","24_KlendathuCross","25_FieldEngineer","26_CombatMedic",
+    "27_FieldEngineerII","28_CombatMedicII","29_FieldEngineerIII","30_CombatMedicIII"
+}};
+static_assert(extra_art_names.size()==extra::defaults.size(),"Extra awards require art");
+inline bool draw_medal(void* view,void* native_picture,int index,float x,float y) {
+    return index>=0&&index<static_cast<int>(art_names.size())&&
+        draw_medal_by_name(view,native_picture,art_names[static_cast<std::size_t>(index)],x,y);
+}
+inline bool draw_extra_medal(void* view,void* native_picture,int index,float x,float y) {
+    return index>=0&&index<static_cast<int>(extra_art_names.size())&&
+        draw_medal_by_name(view,native_picture,extra_art_names[static_cast<std::size_t>(index)],x,y);
 }
 }

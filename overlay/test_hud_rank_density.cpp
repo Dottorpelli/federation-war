@@ -106,12 +106,34 @@ void logical_geometry_stays_fixed() {
         }
     }
 }
+void rank_strip_lifetime() {
+    fw031::RankStrip batch;
+    int a=1,b=2,calls=0;
+    bool lost=false;
+    const auto ready=[&](void*,std::uint32_t){return !lost;};
+    const auto resolve=[&](std::uint32_t& value){value=static_cast<std::uint32_t>(calls++);return !lost;};
+    std::uint32_t id=999;
+    for(unsigned i=0;i<28;++i) {
+        CHECK(batch.texture(&a,i%4,id,ready,resolve));
+        CHECK(id==i%4);
+    }
+    CHECK(calls==4);
+    lost=true;
+    CHECK(!batch.texture(&a,0,id,ready,resolve));
+    lost=false;
+    CHECK(batch.texture(&a,0,id,ready,resolve)&&id==5);
+    CHECK(batch.texture(&b,0,id,ready,resolve)&&id==6);
+    CHECK(!batch.texture(&b,15,id,ready,resolve));
+    fw031::RankStrip next;
+    CHECK(next.texture(&b,0,id,ready,resolve)&&id==7);
+}
 } // namespace
 
 int main() {
     atlas_bounds_and_gutters();
     physical_source_selection();
     logical_geometry_stays_fixed();
+    rank_strip_lifetime();
     std::printf("FW HD rank density: %d checks, %d failures (source cells and unchanged logical geometry).\n",checks,failures);
     return failures?1:0;
 }

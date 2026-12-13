@@ -1,15 +1,14 @@
-# Federation War Updater 3.1.1
+# Federation War Updater 3.1.3
 
 A native English Windows updater with a named version selector, local package
 import and the Federation eagle in its header and window icon. It requires an
 existing working re-stta 0.3.1 installation and the owner's original game data.
 It uses only Go's standard library and native Windows controls.
 
-Version 3.1.1 supports **v0.1.7 — Veteran Honors**, including its 139-file
-cumulative payload and all twenty expansion medal portraits. Earlier public
-updaters 3.0.1 and 3.1.0 do not accept the ten new medal asset names; replace
-their executable with this updater once before installing v0.1.7. Existing
-installation state, backups and private-updater credentials remain untouched.
+Version 3.1.3 recognizes the G7.3 Win32 core, including both DLLs and all
+185 reviewed installed files. If you have the release game ZIP already,
+choose **OPEN LOCAL ZIP**. The optional x64 program is outside the updater
+payload. Updating the game keeps user settings, saves and backup history.
 
 ## Choose a version
 
@@ -73,7 +72,7 @@ convert another re-stta engine version.
 | Files outside the reviewed payload | Leave in place |
 
 The reviewed v5 and v6 artwork paths remain supported, alongside the exact
-twenty reviewed medal filenames and their existing native/PNG suffixes. Both game DLLs are
+31 reviewed expansion medal filenames and their existing native/PNG suffixes. Both game DLLs are
 installed together. The updater does not execute programs or scripts from an
 update archive and cannot overwrite its own executable. Replace the updater
 manually when a newer updater is supplied.
@@ -113,7 +112,7 @@ Clear Horizon, Federation Detail, Fleet Command and Veteran Honors are also reco
 their matching DLL pairs after manual installation. This read-only observation
 does not rewrite the installation journal or claim that all package files were
 installed. Before returning to an earlier build, the updater also checks the
-selected game's campaign files for the COMM and Veteran Honors save markers using bounded local
+selected game's campaign files for the COMM, Veteran Honors and Arsenal & Doctrine save markers using bounded local
 reads. No save content is uploaded or rewritten by this check.
 
 ## Release integrity
@@ -137,7 +136,7 @@ user-supplied feed can redirect the updater to another repository.
 
 The Windows workflow uses Go 1.27.5, GOOS=windows, GOARCH=386 and CGO_ENABLED=0.
 It runs `go vet` and the complete test suite, including the actual reviewed
-Veteran Honors archive, native UI selection and generated visual evidence.
+G7.3 archive, native UI selection and generated visual evidence.
 
 Build from this directory:
 

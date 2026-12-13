@@ -79,6 +79,15 @@ def apply_platoon_debrief(root: Path, change: Callable[[str, str, str], None]) -
     # external engine calls. This catches an incorrect counter/result offset
     # in the actual adapters, independently of the portable rule tests.
     fixture = (here / "test_platoon_native_debrief.in.cpp").read_text(encoding="utf-8")
+    # Use the actual production career adapter too; a mock that only called
+    # the old medal settlement could not catch the portrait/type regression.
+    career = (root / "src/re/game/fw_career_runtime.h").read_text(encoding="utf-8")
+    begin = career.index("inline void settle_soldier(")
+    end = career.index("inline void effective(",begin)
+    placeholder = "/* FW_NATIVE_CAREER_SETTLE */"
+    if fixture.count(placeholder) != 1:
+        raise RuntimeError("Native career settlement fixture missing")
+    fixture = fixture.replace(placeholder,career[begin:end])
     for token, source, address in (
             ("SETTLE", "text_51.cpp", "51fad0"),
             ("ADVANCE", "text_51.cpp", "51f8c0"),

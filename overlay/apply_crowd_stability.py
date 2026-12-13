@@ -132,25 +132,27 @@ void fw_crowd_batch_event(const char* event, unsigned& hits, uint32_t vertices,
     uint32_t* free_list = &at<uint32_t>(owner, 0x120);
     uint8_t* b = nullptr;
     // Terrain (256/768) and model (1000/3000) batches share this free list.
-    // Keep undersized entries owned and available for their original users.
-    for (uint32_t candidate = list_first_10015fd0()(free_list); candidate;
+    // Probe at most four compatible cached buffers without waiting. A busy
+    // first candidate must not force a new allocation if another is ready.
+    // Undersized entries remain owned and are never passed to Lock.
+    unsigned attempts = 0;
+    for (uint32_t candidate = list_first_10015fd0()(free_list); candidate && attempts < 4u;
          candidate = list_next_10015ea0()(u32(free_list), p32(candidate))) {
         uint8_t* cached = reinterpret_cast<uint8_t*>(p32(candidate));
-        if (at<uint32_t>(cached, 0xc) >= count && at<uint32_t>(cached, 0x1c) >= n) {
+        if (at<uint32_t>(cached, 0xc) < count || at<uint32_t>(cached, 0x1c) < n)
+            continue;
+        ++attempts;
+        if (vertex_buffer_lock_10009280(cached, 0) != 0) {
+            // Never advance the iterator after unlinking its current entry.
+            list_unlink_10015f00()(reinterpret_cast<uint32_t*>(cached));
             b = cached;
             break;
         }
-    }
-    if (b) {
-        if (vertex_buffer_lock_10009280(b, 0) != 0) {
-            list_unlink_10015f00()(reinterpret_cast<uint32_t*>(b));
-        } else {
-            // Still linked to its owner; a later acquisition can retry the lock.
-            static unsigned failed_cached_lock = 0;
-            fw_crowd_batch_event("cached-batch-lock-failed-retained", failed_cached_lock, count, n,
-                                 g_vertex_buffer_count());
-            b = nullptr;
-        }
+        // Failed candidate is still on the owner's list and can be retried
+        // by a later acquisition. Its mapped CPU pointers were cleared.
+        static unsigned failed_cached_lock = 0;
+        fw_crowd_batch_event("cached-batch-lock-failed-retained", failed_cached_lock, count, n,
+                             g_vertex_buffer_count());
     }
     if (!b) {
         b = vertex_batch_create_100091d0(owner, count, n);

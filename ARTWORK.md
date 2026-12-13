@@ -1,7 +1,7 @@
 # Artwork provenance and redistribution
 
-The runtime package contains **120 project artwork files**: 60 rank files and 60
-medal files. They are separate from the original game's graphics. Original UI
+The runtime package contains **165 project artwork files**, comprising 60 rank files, 93 medal files and
+12 module files. They are separate from the original game's graphics. Original UI
 atlases, unit portraits, models, textures, audio, mission assets and font files
 are not included in this repository or release payload.
 
@@ -37,11 +37,9 @@ exact hashes; a rebuild does not require the image-generation service, the
 private concept boards, earlier master files or original-game artwork.
 
 `overlay/build-medal-art.py` verifies each production PNG against
-`overlay/artwork/hd/sha256.json`, then copies the PNG unchanged and writes its
-RGBA pixels into two byte-identical native P7 texture variants. Packaging adds
-no palette, dithering, resizing or colour quantization. These three files per
-medal make 60 distributed files. The committed PNGs are sufficient to recreate
-the shipped medal textures exactly.
+`overlay/artwork/hd/sha256.json`, then generates eleven additional portraits and normalizes the matte.
+Each of the 31 expansion medals has one PNG and two identical native P7
+variants. The production files are generated with the pinned Pillow release.
 
 ## Interface and text treatment
 
@@ -62,6 +60,10 @@ with this mod and its notices. No broader waiver of artwork or third-party
 rights is made here.
 
 The release's asset hashes and build-input identities are recorded in
-`source-inputs.json` and `release.json`. The public v0.1.7 runtime ZIP preserves
-the exact accepted `384504793c45826e14791a06531e8275a18766d8` artifact bytes;
-source preparation and publication do not repaint or re-encode that package.
+`source-inputs.json` and `release.json`. The v0.1.9 runtime ZIP preserves
+the exact accepted `4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb` artifact bytes.
+Source preparation and publication do not repaint or re-encode that package.
+
+## Arsenal & Doctrine artwork
+
+All eight original medals are drawn directly from the installed original atlas. Only the 31 expansion medals are packaged in classic-v3 (31 PNGs and 62 P7 aliases). The original committed masters are retained, and deterministic generators normalize mattes and author four module icons (12 files). No original game artwork is redistributed.

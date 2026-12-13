@@ -172,7 +172,7 @@ def apply_harness_upgrade(root: Path, change: Callable[[str, str, str], None]) -
     const int enhanced = at<int>(row, 0x2c) > 0 ? at<int>(row, 0x2c) : 10;
     return fw031::harness_upgrade::runtime_capacity(p, harness_i, ordinary, enhanced,
         """ + _ACTIVE_PLATOON + """,
-        [](int actor_id) -> const void* { return re::orig<void* __cdecl(int)>(0x49ad60)(actor_id); });"""
+        [](int actor_id) -> const void* { return re::orig<void* __cdecl(int)>(0x49ad60)(actor_id); }, id, fw031::enabled());"""
     function("text_42.cpp", "42e260", [(old_return, new_return)])
 
     # Bind the freshly created actor before Soldier+0x40 is published. This
@@ -180,6 +180,7 @@ def apply_harness_upgrade(root: Path, change: Callable[[str, str, str], None]) -
     function("text_4f.cpp", "4f00e0", [
         ("        uint8_t* o = dispatch_113_49ade0(s, 0);\n        float buf[7];",
          "        uint8_t* o = dispatch_113_49ade0(s, 0);\n"
+         "        fw031::equipment::reset_trauma(u);\n"
          "        const fw031::harness_upgrade::Scope harness_scope(\n"
          "            reinterpret_cast<void*>(static_cast<uintptr_t>(mc)), u, o);\n"
          "        float buf[7];"),

@@ -6,6 +6,7 @@
 #include "fw_visual_texture.h"
 #include <fstream>
 #include <iterator>
+#include <optional>
 
 namespace fw031::hud_detail {
 namespace native=fw031::texture_hd;
@@ -15,6 +16,7 @@ struct Record {
     int width=0,height=0,factor=1,attempted_factor=0;
     bool generated_font=false,authored_rank=false,local_source=false,linear=true,failed=false;
     std::vector<Cell> cells;
+    CellClampCache clamps;
 };
 struct State {
     bool configured=false,enabled=true,catalog_ready=false,adaptive=true,reconstruct=true,briefing_precision=true;
@@ -25,6 +27,7 @@ struct State {
     std::string root;
     Catalog catalog;
     std::array<Record,512> records{};
+    std::array<std::size_t,256> hints{};
 };
 inline State& state() { static State s; return s; }
 inline void log(const char* event) noexcept {
@@ -144,7 +147,13 @@ inline bool generated_font(std::string_view path) {
 }
 inline Record* find(native::Surface source) {
     if(!source) return nullptr;
-    for(auto& record:state().records) if(record.source==source) return &record;
+    auto& s=state();
+    // The slot owns the lifetime. Collisions and released or recycled slots
+    // are harmless because every hint is checked against its live source.
+    auto& hint=s.hints[((source>>4)^(source>>12))&255u];
+    if(s.records[hint].source==source) return &s.records[hint];
+    for(std::size_t i=0;i<s.records.size();++i)
+        if(s.records[i].source==source) {hint=i;return &s.records[i];}
     return nullptr;
 }
 inline bool parse_generated_rgba(std::string_view bytes,int expected_width,int expected_height,pixels::Image& out) {
@@ -241,6 +250,7 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
            !reconstruct_source(2)||!make_surface(owner,result,record.enhanced)) return false;
         record.factor=2;record.bytes=result.pixels.size();
     }
+    record.clamps.prepare(record.cells.size());
     state().used+=record.bytes; ++state().uploaded;
     if(record.local_source) ++state().local_sources;
     if(font_refined) ++state().font_precision;
@@ -314,7 +324,7 @@ inline void* texture_entry(void* owner,std::uint32_t id) {
 class SamplerScope {
     native::Surface device_=0;
     std::array<DWORD,3> previous_{};
-    bool saved_=false;
+    unsigned changed_=0;
 public:
     SamplerScope()=default;
     SamplerScope(const SamplerScope&)=delete;
@@ -325,25 +335,27 @@ public:
         for(unsigned i=0;i<3;++i)
             if(native::method<HRESULT __stdcall(void*,DWORD,DWORD,DWORD*)>(device_,0x90)(device,0,16u+i,&previous_[i])<0)
                 return false;
-        saved_=true;
         constexpr std::array<DWORD,3> enhanced{2,2,1}; // LINEAR min/mag; no UI mipmaps.
-        for(unsigned i=0;i<3;++i)
+        for(unsigned i=0;i<3;++i) {
+            if(previous_[i]==enhanced[i]) continue;
+            changed_|=1u<<i;
             if(native::method<HRESULT __stdcall(void*,DWORD,DWORD,DWORD)>(device_,0x94)(device,0,16u+i,enhanced[i])<0) {
                 restore(); return false;
             }
+        }
         return true;
     }
     void restore() noexcept {
-        if(!saved_) return;
-        for(unsigned i=0;i<3;++i)
+        if(!changed_) return;
+        for(unsigned i=0;i<3;++i) if(changed_&(1u<<i))
             native::method<HRESULT __stdcall(void*,DWORD,DWORD,DWORD)>(device_,0x94)(reinterpret_cast<void*>(device_),0,16u+i,previous_[i]);
-        saved_=false;
+        changed_=0;
     }
     ~SamplerScope() { restore(); }
 };
 class DrawScope {
     native::Surface device_=0,original_=0;
-    bool bound_=false;
+    native::Surface bound_=0;
     SamplerScope sampler_;
 public:
     DrawScope(void* owner,void* feature,void* entry,bool permitted=true) noexcept {
@@ -361,7 +373,10 @@ public:
             native::method<HRESULT __stdcall(void*,DWORD,void*)>(device_,0x8c)(device,0,reinterpret_cast<void*>(original_));
             sampler_.restore(); ++state().sampler_failures; return;
         }
-        bound_=true;
+        bound_=record->enhanced;
+    }
+    bool reusable() const noexcept {
+        return bound_&&native::method<HRESULT __stdcall(void*)>(bound_,0x60)(reinterpret_cast<void*>(bound_))>=0;
     }
     DrawScope(const DrawScope&)=delete;
     DrawScope& operator=(const DrawScope&)=delete;
@@ -370,6 +385,18 @@ public:
         // binding. The renderer's t/tex cache can then skip SetTexture safely.
         if(bound_) native::method<HRESULT __stdcall(void*,DWORD,void*)>(device_,0x8c)(
             reinterpret_cast<void*>(device_),0,reinterpret_cast<void*>(original_));
+    }
+};
+// In 0x10009c80 adjacent fans often use the same atlas. Only DrawPrimitive
+// and list iteration occur between them. Keep one binding for the run, then
+// restore BEFORE the native texture switch, or on leaving the bucket.
+class FanRun {
+    std::optional<DrawScope> scope_;
+public:
+    void finish() noexcept {scope_.reset();}
+    void bind(void* owner,void* feature,void* entry) noexcept {
+        if(scope_&&scope_->reusable()) return;
+        scope_.emplace(owner,feature,entry);
     }
 };
 inline UvClamp prepare_polygon(void* owner,std::uint32_t id,const void* vertices,std::uint32_t count,std::uint32_t textures,
@@ -405,7 +432,7 @@ inline UvClamp prepare_polygon(void* owner,std::uint32_t id,const void* vertices
             max_u-min_u,max_v-min_v,drawn_width,drawn_height);
         record=ready(owner,entry,wanted);
         if(!record||record->generated_font||record->authored_rank) return {};
-        auto clamp=cell_uv_clamp(record->cells,record->width,record->height,record->factor,
+        auto clamp=record->clamps.get(record->cells,record->width,record->height,record->factor,
             min_u,min_v,max_u,max_v,drawn_width,drawn_height);
         if(!clamp.active) record->linear=false; // Unknown subrect retains POINT rather than crossing another cell.
         return clamp;

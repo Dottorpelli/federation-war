@@ -31,26 +31,27 @@ inline bool rank_asset_valid(const char* path) {
     std::fclose(file);
     return count==sizeof(header)&&std::memcmp(header,expected,sizeof(header))==0;
 }
-inline bool load_rank_picture(void* view,void* soldier,void* native_picture,RankPicture& pic,int size=12) {
+inline bool load_rank_picture(void* view,void* soldier,void* native_picture,RankPicture& pic,
+                              int size=12,RankStrip* strip=nullptr) {
     if(!view||!soldier||!enabled()) return false;
     const auto tile=rank_sample_tile(size,hud_detail_enabled()?
         hud_raster_percent_for_view(view):100);
     if(tile.size==0) return false;
     const int g=grade(runtime().rules,field<int>(soldier,0x54),field<int>(soldier,0x7c));
     if(g<0||g>=15) return false;
-    char path[128]{};
-    std::snprintf(path,sizeof(path),"FederationWar/ranks/grade%02d_v6.ppm",g);
     // Validate the pair once per process, not once per frame. The native
     // loader rewrites to _l in low-detail mode and registers even missing
     // paths, so its successful ID lookup alone is insufficient validation.
-    static std::array<int,15> valid_assets{};
-    auto& valid=valid_assets[static_cast<std::size_t>(g)];
-    if(valid==0) {
+    struct Asset {char path[128]{};int valid=0;};
+    static std::array<Asset,15> assets{};
+    auto& asset=assets[static_cast<std::size_t>(g)];
+    if(asset.valid==0) {
+        std::snprintf(asset.path,sizeof(asset.path),"FederationWar/ranks/grade%02d_v6.ppm",g);
         char low_path[128]{};
         std::snprintf(low_path,sizeof(low_path),"FederationWar/ranks/grade%02d_v6_l.ppm",g);
-        valid=rank_asset_valid(path)&&rank_asset_valid(low_path)?1:-1;
+        asset.valid=rank_asset_valid(asset.path)&&rank_asset_valid(low_path)?1:-1;
     }
-    if(valid!=1) return false;
+    if(asset.valid!=1) return false;
     void* display=field<void*>(view,0x50);
     if(!display) return false;
     if(native_picture) {
@@ -67,8 +68,9 @@ inline bool load_rank_picture(void* view,void* soldier,void* native_picture,Rank
     pic.du=pic.dv=static_cast<float>(tile.size)/rank_atlas_size;
     // Load through the current native display under a temporary preload scope.
     // An ID without a ready surface must keep the original rank picture.
-    if(!hud_get_texture_ready(display,path,pic.texture)) return false;
-    return true;
+    const auto resolve=[&](std::uint32_t& id) {return hud_get_texture_ready(display,asset.path,id);};
+    return strip?strip->texture(display,static_cast<std::size_t>(g),pic.texture,hud_texture_ready,resolve)
+                :resolve(pic.texture);
 }
 }
 

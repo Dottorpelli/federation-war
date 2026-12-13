@@ -1,9 +1,11 @@
 # Install Federation War
 
-**Use FW Updater 3.1.1 for v0.1.7 — Veteran Honors.** Replace an older public
-updater once: versions 3.0.1 and 3.1.0 do not recognise all twenty expansion
-medal paths. The updater cannot replace its own executable. Backup, rollback
-and preservation of personal files remain available.
+Use **FW Updater 3.1.3** for G7.3. Replace an older updater manually.
+Choose **OPEN LOCAL ZIP** to verify a downloaded `Federation-War-v0.1.9.zip`
+before installation. The public release list only displays published versions.
+The core works without the optional x64 renderer. If a separate renderer is
+already installed, set `DLSS=0` under `[Renderer]` in `FederationWar/visuals.ini`
+and restart to disable that stage.
 
 ## Requirements
 
@@ -20,12 +22,12 @@ established by this release. The mod does not supply the retail executable,
 
 ## Recommended: public updater
 
-1. Download `FW-Updater.exe` 3.1.1 from the
+1. Download `FW-Updater.exe` 3.1.3 from the
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest),
    replacing your older public updater executable.
 2. Use **BROWSE** to select your existing re-stta game installation.
-3. Use **REFRESH LIST** and choose **v0.1.7 — Veteran Honors**. Its runtime
-   revision is **3845047**.
+3. Use **REFRESH LIST** and choose **v0.1.9 — Federation War G7.3**. Its runtime
+   revision is **4ed5b65**.
 4. Use **VERIFY SELECTED** to download and validate that exact package.
 5. Close the game and launcher, review the changes and use **INSTALL SELECTED**.
    The updater backs up changed files and snapshots current campaign saves.
@@ -34,7 +36,6 @@ established by this release. The mod does not supply the retail executable,
 Refreshing the list, choosing a version and verifying a package do not install
 files. Changing the folder or selected version clears the prepared install.
 The public updater requires no GitHub login or private repository access.
-An earlier private development updater follows its own development feed.
 
 ## Settings and files
 
@@ -47,7 +48,7 @@ An earlier private development updater follows its own development feed.
 | `FederationWar/ui.ini` | Keep an existing file; install the default if absent. |
 | `FederationWar/enemies.ini` | Keep an existing file; install the default if absent. |
 | `FederationWar/visuals.ini` | Keep an existing file; install the default if absent. |
-| Rank/medal artwork and release documentation | Replace with the matching release files. |
+| Rank, medal and module artwork and release documentation | Replace with the matching release files. |
 
 Campaign saves, `sessione`, `portraits`, `launcher.ini`, original executables,
 original renderer files and existing unrelated game assets are outside the
@@ -78,12 +79,12 @@ Useful settings, applied after restarting the game:
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.7.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.9.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.7.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.9.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and

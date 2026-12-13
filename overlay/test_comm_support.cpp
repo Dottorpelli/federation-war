@@ -55,6 +55,21 @@ void test_accounting() {
         }
     }
 
+    for(int level=0;level<=2;++level) {
+        CHECK(comm::airstrike_remaining(3,3,level)==2*level);
+        CHECK(comm::airstrike_remaining(0,0,level)==0);
+        int stock=3;
+        for(int i=0;i<3+2*level;++i) CHECK(comm::try_consume_medevac(3,stock,level));
+        CHECK(stock==-2*level&&!comm::try_consume_medevac(3,stock,level));
+    }
+    CHECK(comm::airstrike_remaining(3,3,3)==0);
+    int upgraded_balance=-2;
+    CHECK(comm::medevac_remaining(3,upgraded_balance,2)==2);
+    CHECK(comm::try_consume_medevac(3,upgraded_balance,2)&&upgraded_balance==-3);
+    CHECK(!comm::try_consume_medevac(3,upgraded_balance,1));
+    CHECK(comm::try_consume_medevac(3,upgraded_balance,2)&&upgraded_balance==-4);
+    CHECK(!comm::try_consume_medevac(3,upgraded_balance,2));
+
     int balance = 3;
     for (int expected = 5; expected > 0; --expected) {
         CHECK(comm::medevac_remaining(3, balance, true) == expected);
@@ -175,7 +190,7 @@ int native_test_timers = 0;
 int native_test_bug_retrievals = 0;
 int native_test_airstrikes = 0;
 int native_test_logs = 0;
-bool native_test_comm = false;
+int native_test_comm = 0;
 bool native_test_owner_present = true;
 bool native_test_allocation_ok = true;
 bool native_test_bug_allowed = true;
@@ -278,7 +293,7 @@ template<class T> T& global(std::uintptr_t address) {
 }
 }
 namespace fw031::equipment_extensions {
-bool commander_has_comm() { return native_test_comm; }
+int commander_comm_level() { return native_test_comm; }
 }
 
 #include "fw_comm_support_native_extract.h"
@@ -363,8 +378,20 @@ void test_native_medevac() {
     CHECK(request_medevac(7) != 0 && request_medevac(8) != 0);
     CHECK(request_medevac(9) == 0 && at(native_test_bank.data(), 8) == -2);
 
+    reset_native(2,3);
+    native_test_comm=2;
+    CHECK(query_medevac()==7);
+    for(int id=1;id<=7;++id) {
+        CHECK(request_medevac(id)!=0);
+        CHECK(query_medevac()==7-id);
+    }
+    CHECK(at(native_test_bank.data(),8)==-4);
+    native_test_comm=0;CHECK(query_medevac()==0);
+    native_test_comm=1;CHECK(query_medevac()==0);
+    native_test_comm=2;CHECK(query_medevac()==0&&request_medevac(8)==0);
+
     reset_native(0, 0, 1);
-    native_test_comm = true;
+    native_test_comm = 2;
     CHECK(query_medevac() == 1); // Native medal retained; zero authored bonus.
     CHECK(request_medevac(1) != 0 && query_medevac() == 0);
     CHECK(request_medevac(2) == 0);
@@ -413,8 +440,17 @@ void test_native_airstrike() {
     CHECK(field_9c_minus_counter_clamped_4f22c0() == 0);
     CHECK(at(native_test_mission.data(), 0x9c) == 1);
 
+    reset_native(1);
+    native_test_comm=2;
+    CHECK(field_9c_minus_counter_clamped_4f22c0()==5);
+    for(int i=0;i<5;++i) confirm_airstrike();
+    CHECK(g_counter_5b8370==5&&native_test_airstrikes==5);
+    native_test_comm=0;confirm_airstrike();
+    native_test_comm=2;confirm_airstrike();
+    CHECK(g_counter_5b8370==5&&native_test_airstrikes==5);
+
     reset_native(0);
-    native_test_comm = true;
+    native_test_comm = 2;
     confirm_airstrike();
     CHECK(g_counter_5b8370 == 0 && native_test_airstrikes == 0);
 

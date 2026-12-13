@@ -4,13 +4,17 @@ from pathlib import Path
 from apply_hud_ranks import apply_hud_ranks
 from apply_hive_pressure import apply_hive_pressure
 from apply_hud_scale import apply_hud_scale
+from apply_frame_telemetry import apply_frame_telemetry
 from apply_visual_texture import apply_visual_texture
 from apply_visual_geometry import apply_visual_geometry
 from apply_visual_terrain import apply_visual_terrain
+from apply_visual_lighting import apply_visual_lighting
+from apply_contact_shadows import apply_contact_shadows
 from apply_hud_detail import apply_hud_detail
 from apply_hud_text import apply_hud_text
 from apply_platoon_core import apply_platoon_core
 from apply_platoon_campaign import apply_platoon_campaign
+from apply_operation_pilot import apply_operation_pilot
 from apply_platoon_formations import apply_platoon_formations
 from apply_platoon_ui import apply_platoon_ui
 from apply_platoon_debrief import apply_platoon_debrief
@@ -34,6 +38,8 @@ from apply_harness_upgrade import apply_harness_upgrade
 from apply_comm_support import apply_comm_support
 from apply_equipment_extensions_ui import apply_equipment_extensions_ui
 from apply_medal_profile_tests import apply_medal_profile_tests
+from apply_support_medals import apply_support_medals
+from apply_final_arsenal import apply_final_arsenal
 root=Path(sys.argv[1]).resolve()
 here=Path(__file__).resolve().parent
 pin="86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
@@ -48,6 +54,13 @@ def change(path, old, new):
     p.write_text(s.replace(old,new,1),encoding="utf-8",newline="\n")
 def copy(src,dst):
     (root/dst).write_text((here/src).read_text(encoding="utf-8"),encoding="utf-8",newline="\n")
+copy("fw_custom_mission.h","src/re/game/fw_custom_mission.h")
+copy("fw_doctrine.h","src/re/game/fw_doctrine.h")
+copy("fw_arsenal_upgrade.h","src/re/game/fw_arsenal_upgrade.h")
+copy("fw_arsenal_save.h","src/re/game/fw_arsenal_save.h")
+copy("fw_modules.h","src/re/game/fw_modules.h")
+copy("fw_modules_save.h","src/re/game/fw_modules_save.h")
+copy("fw_command.h","src/re/game/fw_command.h")
 copy("fw_career_rules.h","src/re/game/fw_career_rules.h")
 copy("fw_career_runtime.h","src/re/game/fw_career_runtime.h")
 copy("fw_platoon_layout.h","src/re/game/fw_platoon_layout.h")
@@ -55,16 +68,20 @@ copy("fw_medal_render.h","src/re/game/fw_medal_render.h")
 copy("fw_rank_render.h","src/re/game/fw_rank_render.h")
 copy("fw_rank_layout.h","src/re/game/fw_rank_layout.h")
 for f in ["text_4a.cpp","text_4b.cpp","text_42.cpp","text_51.cpp","text_52.cpp"]:
-    change("src/re/game/"+f,'#include "re.h"','#include "re.h"\n#include "fw_career_runtime.h"')
+    change("src/re/game/"+f,'#include "re.h"','#include "re.h"\n#include "fw_career_runtime.h"\n#include "fw_arsenal_upgrade.h"')
 apply_hud_ranks(root,change)
 apply_hive_pressure(root,change)
 apply_hud_scale(root,change)
+apply_frame_telemetry(root,change)
 apply_visual_texture(root,change)
 apply_visual_geometry(root,change)
 apply_visual_terrain(root,change)
+apply_visual_lighting(root,change)
+apply_contact_shadows(root,change)
 apply_hud_detail(root,change)
 apply_hud_text(root,change)
 e="src/re/game/text_42.cpp"
+change(e,'#include "fw_arsenal_upgrade.h"','#include "fw_arsenal_upgrade.h"\n#include "fw_command.h"')
 # Both native range gates are patched; no weapon attribute is overwritten.
 change(e,"int __cdecl range_flag_update_4235f0(void* p1, const float* p2, int p3, int p4, int p5, int p6) {",
 """// ---- Career weapon engagement helpers (pinned legacy v0.3.1) ----
@@ -86,46 +103,68 @@ void* fw_active_slot(void* platoon,int id) {
 bool fw_eligible_weapon(void* weapon) {
     return weapon&&fw031::infantry_weapon_type(at<int>(weapon,0x1c));
 }
-float fw_range_for_owner(void* actor,void* weapon,float native) {
-    if(!actor||!fw_eligible_weapon(weapon)||!fw031::enabled()||!(native>0.f)) return native;
-    if(list_first(static_cast<uint8_t*>(actor)+0xd0)!=weapon) return native;
-    void* s=fw_active_slot(fw_active_platoon(),at<int>(actor,0x10));
-    if(!s) return native;
-    return fw031::engagement_range(fw031::runtime().rules,at<int>(s,0x54),at<int>(s,0x7c),native,true);
+float fw_range_with_command(void* platoon,void* soldier,void* weapon,float native,
+                            const fw031::command::Bonus& command) {
+    return fw031::engagement_range(fw031::runtime().rules,at<int>(soldier,0x54),at<int>(soldier,0x7c),native,true,
+        fw031::extra::fire_range_bonus(fw031::equipment::read_word(soldier,fw031::extra::awards_offset)),
+        fw031::doctrine::fire_range(soldier,at<int>(weapon,0x1c)),fw031::arsenal::fire_range(platoon,soldier),
+        command.range);
 }
-float fw_range_for_attack(void* weapon,void* hint,float native) {
-    if(!fw_eligible_weapon(weapon)||!fw031::enabled()||!(native>0.f)) return native;
-    void* platoon=fw_active_platoon();
-    if(!platoon) return native;
+float fw_range_for_owner(void* actor,void* weapon,float native) {
+    if(!actor||!fw_eligible_weapon(weapon)||!(native>0.f)) return native;
+    if(list_first(static_cast<uint8_t*>(actor)+0xd0)!=weapon) return native;
     const auto lookup=re::orig<void* __cdecl(int)>(0x49ad60);
-    // p15 is a notification recipient; never assume that it owns the weapon.
-    // Use the hint only when the live ID and currently selected weapon agree.
+    const int id=at<int>(actor,0x10);
+    if(id<=0||lookup(id)!=actor) return native;
+    void* platoon=fw_active_platoon();
+    void* s=fw_active_slot(platoon,id);
+    if(!s) return native;
+    const auto resolved=fw031::command::resolved_lookup(id,actor,lookup);
+    const auto command=fw031::command::for_actor(fw031::runtime().rules,platoon,s,actor,resolved);
+    return fw_range_with_command(platoon,s,weapon,native,command);
+}
+struct FwAttackModifiers {float range,accuracy;};
+FwAttackModifiers fw_attack_modifiers(void* weapon,void* hint,float native,float accuracy) {
+    if(!fw_eligible_weapon(weapon)||!(native>0.f)) return {native,accuracy};
+    void* platoon=fw_active_platoon();
+    if(!platoon) return {native,accuracy};
+    const auto lookup=re::orig<void* __cdecl(int)>(0x49ad60);
+    auto evaluate=[&](void* soldier,void* actor,int id)->FwAttackModifiers {
+        const auto resolved=fw031::command::resolved_lookup(id,actor,lookup);
+        const auto command=fw031::command::for_actor(fw031::runtime().rules,platoon,soldier,actor,resolved);
+        const int stabilization=fw031::command::live_actor(soldier,resolved)==actor?
+            fw031::arsenal::stabilization_bonus(platoon,soldier,at<int>(weapon,0x1c)):0;
+        return {fw_range_with_command(platoon,soldier,weapon,native,command),
+                fw031::command::accuracy_input(accuracy,command.accuracy+stabilization)};
+    };
+    // Notification recipient is not necessarily the attacker. Only accept
+    // exact selected-weapon pointer identity and an authenticated roster ID.
     if(hint) {
         const int id=at<int>(hint,0x10);
         void* s=fw_active_slot(platoon,id);
-        if(s && lookup(id)==hint && list_first(static_cast<uint8_t*>(hint)+0xd0)==weapon)
-            return fw031::engagement_range(fw031::runtime().rules,at<int>(s,0x54),at<int>(s,0x7c),native,true);
+        if(s&&lookup(id)==hint&&list_first(static_cast<uint8_t*>(hint)+0xd0)==weapon)
+            return evaluate(s,hint,id);
     }
-    // Fall back to the original active strike-team roster; compare pointer
-    // identity to the selected weapon, never a shared weapon type or side.
     for(int i=0;i<fw031::platoon::deployed_count;++i) {
         void* s=at<void*>(platoon,0x1f4+4*i);
         if(!s||(at<uint8_t>(s,0x44)&2)) continue;
         const int id=at<int>(s,0x40);
         if(id<=0) continue;
         void* actor=lookup(id);
-        if(actor && at<int>(actor,0x10)==id &&
-           list_first(static_cast<uint8_t*>(actor)+0xd0)==weapon)
-            return fw031::engagement_range(fw031::runtime().rules,at<int>(s,0x54),at<int>(s,0x7c),native,true);
+        if(actor&&at<int>(actor,0x10)==id&&list_first(static_cast<uint8_t*>(actor)+0xd0)==weapon)
+            return evaluate(s,actor,id);
     }
-    return native;
+    return {native,accuracy};
 }
 }  // namespace
 int __cdecl range_flag_update_4235f0(void* p1, const float* p2, int p3, int p4, int p5, int p6) {""")
 change(e,"        const float r = at<float>(n, 0x88);",
 "        const float r = fw_range_for_owner(o,n,at<float>(n,0x88));")
 change(e,"    if (p1 > at<float>(p3, 0x88)) flags = 4;",
-"    if (p1 > fw_range_for_attack(p3,p15,at<float>(p3,0x88))) flags = 4;")
+"    const auto fw_mod=fw_attack_modifiers(p3,p15,at<float>(p3,0x88),p14);\n"
+"    if (p1 > fw_mod.range) flags = 4;")
+change(e,"    if (static_cast<int>(p14) + 0x28 < roll) {",
+"    if (static_cast<int>(fw_mod.accuracy) + 0x28 < roll) {")
 a="src/re/game/text_4a.cpp"
 change(a,"const char* __cdecl table_56cca8_by_threshold_4ae580(int x) {",
 """const char* __cdecl table_56cca8_by_threshold_4ae580(int x) {
@@ -181,6 +220,11 @@ change(b,"    return reinterpret_cast<int>(floats7_add_4b13e0(out, out, local));
     fw031::effective(a,out);
     return result;""")
 c="src/re/game/text_51.cpp"
+# Capture the actual surviving deployment loadout BEFORE native promotion
+# calls unit_reset_field4c_notify, which can reset the suit and weapons.
+change(c,"        const int* t0 = table_56cca8_by_threshold_4ae580(at(u, 0x7c));",
+         "        const auto fw_sortie_loadout=fw031::doctrine::loadout(u);\n"
+         "        const int* t0 = table_56cca8_by_threshold_4ae580(at(u, 0x7c));")
 change(c,"        const int a = *acc + 100;",
 "        const int a = *acc + (fw031::enabled()?fw031::runtime().rules.mission_xp:100);")
 change(c,"        if (at(u, 0xb4) == 2) at(u, 0xb4) = 1;",
@@ -191,12 +235,13 @@ change(c,"        if (at(u, 0xb4) == 2) at(u, 0xb4) = 1;",
             auto* member=at<uint8_t*>(base,0x1f4+4*(i+j));
             if(!member || (at<uint8_t>(member,0x44)&2)) section=false;
         }
-        fw031::settle_soldier(u,at<const char*>(at<uint8_t*>(p,0x14),4),acc[-1],section);""")
+        fw031::settle_soldier(u,at<const char*>(at<uint8_t*>(p,0x14),4),acc[-1],section,fw_sortie_loadout);""")
 change(c,"    const char* t = locale_text_1a7(at<int>(b, 0x54));",
 "    const char* t = fw031::enabled()?fw031::title(b,true):locale_text_1a7(at<int>(b, 0x54));")
 change(c,"    if (au == bu) return au;",
 """    if(fw031::enabled() && !(at<uint8_t>(a,0x44)&2) && at<int>(p,0x2f8)<0) {
-        const std::string earned=fw031::newly_earned(fw031::word(a),fw031::word(b));
+        std::string earned=fw031::newly_earned(fw031::word(a),fw031::word(b));
+        if(earned.empty()) earned=fw031::doctrine::newly_qualified(fw031::doctrine::word(a),fw031::doctrine::word(b));
         if(!earned.empty()) {
             uint8_t* const g=layout_w181(0x58afac);
             const float yy=static_cast<float>(at<int>(g,0x10));
@@ -227,7 +272,7 @@ change(d,"    quad_submit_rect_53aeb0(p1, e, static_cast<float>(x), static_cast<
     }
     quad_submit_rect_53aeb0(p1, e, static_cast<float>(x), static_cast<float>(y), 0x3fc00000, 0xffffffff);""")
 change(d,"    if (at<int>(p1, 0x20) >= 8) at<int>(p1, 0x20) = 7;",
-"""    const int fw_count=fw031::enabled()?8+static_cast<int>(fw031::medal_defaults.size()):8;
+"""    const int fw_count=fw031::enabled()?8+static_cast<int>(fw031::medal_defaults.size()+fw031::extra::defaults.size()):8;
     if (at<int>(p1, 0x20) >= fw_count) at<int>(p1, 0x20) = fw_count-1;""")
 change(d,"""        if (i < 8) {
             int cnt = 0;
@@ -249,13 +294,26 @@ change(d,"""        if (i < 8) {
             }
             r = fw_count;""")
 change(d,"        if (v != -1) quad(row, table_entry_4aeb90(at<void*>(at<uint8_t*>(p, 4), 0x1c), v));",
-"""        if (v>=0 && v<8) quad(row, table_entry_4aeb90(at<void*>(at<uint8_t*>(p, 4), 0x1c), v));
+"""        if(v>=0 && v<8) {
+            void* native=table_entry_4aeb90(at<void*>(at<uint8_t*>(p,4),0x1c),v);
+            // Historical medals are the original game atlas, always.
+            // No custom asset lookup or replacement, even with career enabled.
+            quad(row,native);
+        }
         else if(v>=8 && v<8+static_cast<int>(fw031::medal_defaults.size()) && fw031::enabled()) {
             const float x=static_cast<float>(at<int>(row,0xc));
             const float y=static_cast<float>(at<int>(row,0x10));
             void* native=table_entry_4aeb90(at<void*>(at<uint8_t*>(p,4),0x1c),0);
             if(!fw031::draw_medal(view,native,v-8,x,y))
                 string_draw_5386a0(view,font,fw031::medal_defaults[static_cast<std::size_t>(v-8)].abbr,
+                    x,y,1.f,0xffffd080);
+        }
+        else if(v>=28 && v<28+static_cast<int>(fw031::extra::defaults.size()) && fw031::enabled()) {
+            const float x=static_cast<float>(at<int>(row,0xc));
+            const float y=static_cast<float>(at<int>(row,0x10));
+            void* native=table_entry_4aeb90(at<void*>(at<uint8_t*>(p,4),0x1c),0);
+            if(!fw031::draw_extra_medal(view,native,v-28,x,y))
+                string_draw_5386a0(view,font,fw031::extra::defaults[static_cast<std::size_t>(v-28)].abbr,
                     x,y,1.f,0xffffd080);
         }""")
 change(d,"    head(0x58b514, locale_text_1b1(at<int>(u, 0x54)), 0xffcfe1ff);",
@@ -303,6 +361,17 @@ apply_harness_upgrade(root,change)
 apply_comm_support(root,change)
 apply_equipment_extensions_ui(root,change)
 apply_medal_profile_tests(root)
+apply_support_medals(root,change)
+apply_final_arsenal(root,change)
+apply_operation_pilot(root,change)
+from modern.apply_modern import apply_modern
+apply_modern(root,change)
+from modern.apply_raster import apply_raster
+apply_raster(root,change)
+from apply_frontend_display import apply_frontend_display
+apply_frontend_display(root,change)
+from apply_menu_pointer import apply_menu_pointer
+apply_menu_pointer(root,change)
 subprocess.run(["git","-C",str(root),"diff","--check"],check=True)
-print("0.3.1 cumulative overlay with Fleet Commlink, Combat Harness Mk II and Veteran Honors (28 medals) applied")
+print("0.3.1 cumulative overlay with Fleet Commlink, Combat Harness Mk II and Veteran Honors III (39 medals) applied")
 

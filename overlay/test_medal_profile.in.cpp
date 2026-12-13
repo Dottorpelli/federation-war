@@ -1,6 +1,8 @@
 // Actual production bodies are inserted by apply_medal_profile_tests.py.
 #include "fw_career_rules.h"
 #include "fw_platoon_layout.h"
+#include "fw_career_extra.h"
+#include "fw_equipment_layout.h"
 #include <algorithm>
 #include <array>
 #include <cstdarg>
@@ -166,39 +168,41 @@ void write_medal_metadata(void* f,void* pl) {
 
 void test_list() {
     alignas(8) std::array<std::uint8_t,0x40> panel{};
-    alignas(8) std::array<std::uint8_t,0xc8> soldier{};
+    alignas(8) std::array<std::uint8_t,fw031::extra::extended_size> soldier{};
     at<void*>(panel.data(),0x18)=arrows.data();
     at<std::uint32_t>(panel.data(),0x30)=0xa1b2c3d4u;
     for(int i=0;i<8;++i) at<int>(soldier.data(),0x98+i*4)=1;
     at<std::uint32_t>(soldier.data(),0xb8)=fw031::pack(0xfffffu,7);
+    at<std::uint32_t>(soldier.data(),fw031::extra::awards_offset)=fw031::extra::pack(fw031::extra::award_mask);
     const auto before=soldier;
     std::set<int> visible;
-    for(int start=0;start<28;++start) {
+    for(int start=0;start<39;++start) {
         at<int>(panel.data(),0x20)=start;
         list_slots_update_525a40(panel.data(),soldier.data());
         CHECK(at<int>(panel.data(),0x20)==start);
         for(int i=0;i<3;++i) {
             const int index=at<int>(panel.data(),0x24+i*4);
-            CHECK(index==(start+i<28?start+i:-1));
+            CHECK(index==(start+i<39?start+i:-1));
             if(index>=0) visible.insert(index);
         }
         CHECK(arrows[0].enabled==(start>0));
-        CHECK(arrows[1].enabled==(start<25));
+        CHECK(arrows[1].enabled==(start<36));
         CHECK(at<std::uint32_t>(panel.data(),0x30)==0xa1b2c3d4u);
     }
-    CHECK(visible.size()==28u&&*visible.begin()==0&&*visible.rbegin()==27);
+    CHECK(visible.size()==39u&&*visible.begin()==0&&*visible.rbegin()==38);
     CHECK(soldier==before);
     // Sparse awards at the final new index must remain reachable.
     for(int i=0;i<8;++i) at<int>(soldier.data(),0x98+i*4)=i==2?1:2;
-    at<std::uint32_t>(soldier.data(),0xb8)=fw031::pack((1u<<5)|(1u<<19),3);
+    at<std::uint32_t>(soldier.data(),0xb8)=fw031::pack((1u<<5),3);
+    at<std::uint32_t>(soldier.data(),fw031::extra::awards_offset)=fw031::extra::pack(1u<<10);
     at<int>(panel.data(),0x20)=-19;
     list_slots_update_525a40(panel.data(),soldier.data());
     CHECK(at<int>(panel.data(),0x20)==0);
-    CHECK(at<int>(panel.data(),0x24)==2&&at<int>(panel.data(),0x28)==13&&at<int>(panel.data(),0x2c)==27);
+    CHECK(at<int>(panel.data(),0x24)==2&&at<int>(panel.data(),0x28)==13&&at<int>(panel.data(),0x2c)==38);
     CHECK(arrows[1].enabled==0);
     at<int>(panel.data(),0x20)=1000000;
     list_slots_update_525a40(panel.data(),soldier.data());
-    CHECK(at<int>(panel.data(),0x20)==27&&at<int>(panel.data(),0x24)==27);
+    CHECK(at<int>(panel.data(),0x20)==38&&at<int>(panel.data(),0x24)==38);
     CHECK(at<int>(panel.data(),0x28)==-1&&at<int>(panel.data(),0x2c)==-1);
     // Classic mode uses only the native eight award words.
     career_enabled=false;
@@ -211,7 +215,7 @@ void test_list() {
     career_enabled=true;
     list_slots_update_525a40(panel.data(),nullptr);
     CHECK(at<int>(panel.data(),0x24)==-1&&at<int>(panel.data(),0x28)==-1&&at<int>(panel.data(),0x2c)==-1);
-    CHECK(!fw031::award_at(soldier.data(),28)&&!fw031::award_at(soldier.data(),-1)&&!fw031::award_at(nullptr,0));
+    CHECK(!fw031::award_at(soldier.data(),39)&&!fw031::award_at(soldier.data(),-1)&&!fw031::award_at(nullptr,0));
     CHECK(at<std::uint32_t>(panel.data(),0x30)==0xa1b2c3d4u);
 }
 
@@ -235,16 +239,32 @@ void test_renderer() {
         at<int>(panel.data(),0x28)=-1;
         at<int>(panel.data(),0x2c)=-1;
         draw_profile_medals(view.data(),panel.data());
-        CHECK(registered_paths.back()==std::string("FederationWar/medals/")+fw031::art_names[static_cast<std::size_t>(i)]+"_hd.ppm");
+        CHECK(registered_paths.back()==std::string("FederationWar/medals/classic-v3/")+fw031::art_names[static_cast<std::size_t>(i)]+"_v3_hd.ppm");
     }
     CHECK(custom_draws==20&&registered_paths.size()==20u&&native_draws.empty());
+    // Historical art must be the exact original native atlas index, not
+    // merely the same decoration bit. Never request a custom texture.
     for(int i=0;i<8;++i) {
         at<int>(panel.data(),0x24)=i;
         draw_profile_medals(view.data(),panel.data());
-        CHECK(native_draws.back()==i);
+        CHECK(native_draws.back()==i&&registered_paths.size()==20u);
     }
-    CHECK(native_draws.size()==8u);
-    // Missing art falls back to the correct final medal's abbreviation.
+    CHECK(custom_draws==20&&registered_paths.size()==20u&&native_draws.size()==8u);
+    // Eleven extra awards share the same 32x64 footprint without changing the
+    // old 28 native/extension indices.
+    for(int i=0;i<11;++i) {
+        at<int>(panel.data(),0x24)=28+i;
+        draw_profile_medals(view.data(),panel.data());
+        CHECK(registered_paths.back()==std::string("FederationWar/medals/classic-v3/")+
+            fw031::extra_art_names[static_cast<std::size_t>(i)]+"_v3_hd.ppm");
+    }
+    CHECK(custom_draws==31&&registered_paths.size()==31u&&native_draws.size()==8u);
+    // Native artwork never depends on the presence of custom files.
+    at<int>(panel.data(),0x24)=5;
+    file_exists=false;
+    draw_profile_medals(view.data(),panel.data());
+    CHECK(native_draws.size()==9u&&native_draws.back()==5&&registered_paths.size()==31u);
+    // Missing expansion art falls back to the correct final abbreviation.
     at<int>(panel.data(),0x24)=27;
     file_exists=false;
     draw_profile_medals(view.data(),panel.data());
@@ -252,15 +272,18 @@ void test_renderer() {
     file_exists=true;
     // Invalid indices and disabled career never touch native atlas out of range.
     const auto calls=registered_paths.size();
-    at<int>(panel.data(),0x24)=28;
+    at<int>(panel.data(),0x24)=39;
     at<int>(panel.data(),0x28)=-99;
     at<int>(panel.data(),0x2c)=100000;
     draw_profile_medals(view.data(),panel.data());
     career_enabled=false;
+    at<int>(panel.data(),0x24)=0;
+    draw_profile_medals(view.data(),panel.data());
+    CHECK(native_draws.size()==10u&&native_draws.back()==0); // Classic fallback.
     at<int>(panel.data(),0x24)=27;
     draw_profile_medals(view.data(),panel.data());
     career_enabled=true;
-    CHECK(registered_paths.size()==calls&&native_draws.size()==8u&&fallback_text.size()==1u);
+    CHECK(registered_paths.size()==calls&&native_draws.size()==10u&&fallback_text.size()==1u);
     CHECK(!fw031::draw_medal(view.data(),nullptr,-1,0,0));
     CHECK(!fw031::draw_medal(view.data(),nullptr,20,0,0));
     CHECK(!fw031::draw_medal(nullptr,nullptr,0,0,0));
@@ -277,7 +300,7 @@ void test_renderer() {
     CHECK(!fw031::draw_medal(view.data(),nullptr,19,0,0));
     texture_id=29;
     CHECK(fw031::draw_medal(view.data(),nullptr,19,0,0));
-    CHECK(custom_draws==21); // Fresh live table lookup after renderer reset.
+    CHECK(custom_draws==32); // 31 expansions + fresh renderer lookup; eight original atlas pictures.
 }
 
 #if INTPTR_MAX == INT32_MAX
@@ -294,7 +317,7 @@ void parse_ini(const std::string& data) {
 void test_save_roundtrip() {
     using namespace fw031;
     alignas(4) std::array<std::uint8_t,platoon::allocation_size+16> roster{};
-    alignas(4) std::array<std::array<std::uint8_t,0xc8>,5> soldiers{};
+    alignas(4) std::array<std::array<std::uint8_t,fw031::extra::extended_size>,5> soldiers{};
     constexpr int slots[5]={0,1,2,3,63};
     for(int i=0;i<5;++i) {
         at<void*>(roster.data(),platoon::slot_offset(slots[i]))=soldiers[static_cast<std::size_t>(i)].data();
@@ -350,7 +373,7 @@ int main() {
     test_renderer();
 #if INTPTR_MAX == INT32_MAX
     test_save_roundtrip();
-    std::puts("Medal profile: PASS (28-award native list, 20 textures, fallback, memory guards, production V2/V1 save/load)");
+    std::puts("Medal profile: PASS (39-award native list, 39 HD textures, V1/V2 persistence, fallback)");
 #else
     std::puts("Medal profile host checks: PASS (list/render); production pointer-layout save checks run in Win32 CI");
 #endif

@@ -24,7 +24,7 @@ public:
         if (!native_record || index < 0 || static_cast<std::size_t>(index) >= config_count)
             return native_record;
         const Mission* const mission = find_mission(name);
-        if (!mission || mission->tutorial) return native_record;
+        if ((!mission&&!custom_mission::parse(name).valid()) || (mission&&mission->tutorial)) return native_record;
         auto* const source = static_cast<std::uint8_t*>(native_record);
         std::int32_t ordinary = 0;
         std::int32_t specialists = 0;

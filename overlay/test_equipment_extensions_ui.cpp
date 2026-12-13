@@ -2,6 +2,7 @@
 // engine dispatch, widget ownership and drawing are the controlled boundaries.
 #include "fw_equipment_extensions_rules.h"
 #include "fw_harness_upgrade.h"
+#include "fw_modules.h"
 #include "fw_equipment_ui_rules.h"
 #include <array>
 #include <cstdint>
@@ -30,7 +31,7 @@ using Object=std::array<unsigned char,0x400>;
 alignas(4) Owner ui_test_owner{}, ui_test_preview{};
 alignas(4) Soldier ui_test_commander{}, ui_test_other{};
 alignas(4) Object ui_test_self{}, ui_test_instance{}, ui_test_panel{}, ui_test_controller{}, ui_test_control{}, ui_test_stock_record{}, ui_test_button{}, ui_test_source{};
-alignas(4) std::array<unsigned char,0x3878> ui_test_icons{};
+alignas(4) std::array<unsigned char,0x3948> ui_test_icons{};
 alignas(4) std::array<unsigned char,214*0x9c> ui_test_catalog{};
 alignas(4) std::array<std::array<int,0x9c/4>,3> ui_test_stock{};
 int ui_test_stock_calls=0, ui_test_stock_skip=-1, ui_test_refreshed=0, ui_test_parent_refreshed=0, ui_test_tips=0, ui_test_native_tips=0;
@@ -174,5 +175,120 @@ int main() {
     ui_test_at(ui_test_panel.data(),0x300)=1;
     ui::draw_upgrade(ui_test_control.data(),ui_test_panel.data(),ui_test_self.data(),0.f);
     CHECK(ui_test_button_enabled==1 && ui_test_drawn==4);
+    namespace ar=fw031::arsenal;
+    harness::write(ui_test_owner.data(),harness::flag_offset,1);
+    harness::write(ui_test_preview.data(),harness::flag_offset,1);
+    harness::write(ui_test_preview.data(),harness::points_offset,200);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x82e,ui_test_control.data()));
+    CHECK(ui_test_last_tip==ar::harness_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data()));
+    CHECK(ar::owns(ui_test_preview.data(),ar::Upgrade::harness)&&harness::read<int>(ui_test_preview.data(),0x158)==90);
+    CHECK(ui::item_tip(ui_test_preview.data(),203)==ar::harness_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data()));
+    CHECK(!ar::owns(ui_test_preview.data(),ar::Upgrade::harness)&&harness::read<int>(ui_test_preview.data(),0x158)==200);
+    ui_test_at(ui_test_control.data(),0x10)=ar::targeting_button_id;
+    CHECK(!ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data()));
+    const int target_flag=fw031::platoon::upgrade_offset+204*4;
+    harness::write(ui_test_owner.data(),target_flag,1);
+    harness::write(ui_test_preview.data(),target_flag,1);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x82e,ui_test_control.data())&&ui_test_last_tip==ar::targeting_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data()));
+    CHECK(ar::owns(ui_test_preview.data(),ar::Upgrade::targeting)&&harness::read<int>(ui_test_preview.data(),0x158)==110);
+    CHECK(ui::item_tip(ui_test_preview.data(),205)==ar::targeting_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data()));
+    CHECK(!ar::owns(ui_test_preview.data(),ar::Upgrade::targeting)&&harness::read<int>(ui_test_preview.data(),0x158)==200);
+    namespace mod=fw031::modules;
+    eq::write_word(ui_test_commander.data(),0x84,22);
+    eq::write_word(ui_test_other.data(),0x84,23);
+    eq::write_word(ui_test_commander.data(),0x48,122);
+    eq::write_word(ui_test_other.data(),0x48,123);
+    for(auto* s:{ui_test_commander.data(),ui_test_other.data()}) {
+        eq::write_word(s,0x4c,0xffffffffu);eq::write_word(s,0x50,0xffffffffu);
+    }
+    const int armour_flag=fw031::platoon::upgrade_offset+208*4;
+    const int mobility_flag=fw031::platoon::upgrade_offset+206*4;
+    for(const int flag:{armour_flag,mobility_flag}) {
+        harness::write(ui_test_owner.data(),flag,1);
+        harness::write(ui_test_preview.data(),flag,1);
+    }
+    ui_test_at(ui_test_control.data(),0x10)=0x2e;
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x82e,ui_test_control.data())&&ui_test_last_tip==mod::armour_purchase_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data())&&mod::owns(ui_test_preview.data(),mod::Kind::armour));
+    CHECK(harness::read<int>(ui_test_preview.data(),0x158)==120);
+    ui_test_at(ui_test_control.data(),0x10)=0x2d;
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data())&&mod::owns(ui_test_preview.data(),mod::Kind::mobility));
+    CHECK(harness::read<int>(ui_test_preview.data(),0x158)==55);
+    mod::state(ui_test_owner.data(),ui_test_preview.data(),mod::Kind::mobility,true);
+    harness::write(ui_test_owner.data(),fw031::platoon::modules_offset,3u);
+    CHECK(collect_entries_523cc0(nullptr,ui_test_owner.data(),ui_test_commander.data(),rows,3,0)==1);
+    CHECK(rows[0]==ui_test_pointer(ui::comm_record()));
+    CHECK(rows[2]==ui_test_pointer(ui::module_record(mod::Kind::armour)));
+    CHECK(rows[4]==ui_test_pointer(ui::module_record(mod::Kind::mobility)));
+    CHECK(rows[1]==0&&rows[3]==0&&rows[5]==0);
+    CHECK(ui::assign_virtual(ui_test_panel.data(),ui_test_commander.data(),0x92,mod::armour_token));
+    CHECK(ui::read_device(ui_test_commander.data(),2)==mod::armour_token);
+    CHECK(eq::read_device(ui_test_commander.data(),2)==-1);
+    CHECK(ui::record_for_loadout(ui_test_catalog.data(),ui_test_commander.data(),4)==ui::module_record(mod::Kind::armour));
+    CHECK(ui::extension_icon(ui_test_icons.data(),mod::armour_token)==ui_test_icons.data()+0x3878);
+    CHECK(ui::extension_icon(ui_test_icons.data(),mod::mobility_token)==ui_test_icons.data()+0x38ac);
+    CHECK(ui::item_tip(ui_test_owner.data(),mod::armour_token)==mod::armour_tip);
+    ui_test_at(ui_test_control.data(),0x10)=0x92;
+    CHECK(ui::editor_message(ui_test_self.data(),0x823,ui_test_control.data()));
+    CHECK(!eq::module_reserved(ui_test_commander.data(),2));
+    // The armour research row advances to trauma only after committed purchase.
+    harness::write(ui_test_preview.data(),fw031::platoon::modules_offset,3u);
+    harness::write(ui_test_preview.data(),harness::points_offset,150);
+    ui_test_at(ui_test_control.data(),0x10)=0x2e;
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x82e,ui_test_control.data())&&ui_test_last_tip==mod::trauma_purchase_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data())&&mod::owns(ui_test_preview.data(),mod::Kind::trauma));
+    CHECK(harness::read<int>(ui_test_preview.data(),0x158)==50);
+    harness::write(ui_test_owner.data(),fw031::platoon::modules_offset,7u);
+    CHECK(collect_entries_523cc0(nullptr,ui_test_owner.data(),ui_test_commander.data(),rows,3,1)==1);
+    CHECK(rows[4]==ui_test_pointer(ui::module_record(mod::Kind::trauma)));
+    CHECK(ui::assign_virtual(ui_test_panel.data(),ui_test_commander.data(),0x92,mod::trauma_token));
+    CHECK(ui::read_device(ui_test_commander.data(),2)==mod::trauma_token);
+    CHECK(ui::extension_icon(ui_test_icons.data(),mod::trauma_token)==ui_test_icons.data()+0x38e0);
+    CHECK(ui::item_tip(ui_test_owner.data(),mod::trauma_token)==mod::trauma_tip);
+    CHECK(ui::editor_message(ui_test_self.data(),0x823,ui_test_control.data())==false);
+    ui_test_at(ui_test_control.data(),0x10)=0x92;
+    CHECK(ui::editor_message(ui_test_self.data(),0x823,ui_test_control.data()));
+    CHECK(!eq::module_reserved(ui_test_commander.data(),2));
+    harness::write(ui_test_preview.data(),fw031::platoon::modules_offset,7u);
+    harness::write(ui_test_preview.data(),harness::points_offset,95);
+    ui_test_at(ui_test_control.data(),0x10)=0x2d;
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x82e,ui_test_control.data())&&ui_test_last_tip==mod::uplink_purchase_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data())&&mod::owns(ui_test_preview.data(),mod::Kind::uplink));
+    CHECK(harness::read<int>(ui_test_preview.data(),0x158)==0);
+    harness::write(ui_test_owner.data(),fw031::platoon::modules_offset,15u);
+    CHECK(collect_entries_523cc0(nullptr,ui_test_owner.data(),ui_test_commander.data(),rows,3,2)==1);
+    CHECK(rows[4]==ui_test_pointer(ui::module_record(mod::Kind::uplink)));
+    CHECK(ui::assign_virtual(ui_test_panel.data(),ui_test_commander.data(),0x92,mod::uplink_token));
+    CHECK(ui::read_device(ui_test_commander.data(),2)==mod::uplink_token);
+    CHECK(ui::extension_icon(ui_test_icons.data(),mod::uplink_token)==ui_test_icons.data()+0x3914);
+    CHECK(ui::item_tip(ui_test_owner.data(),mod::uplink_token)==mod::uplink_tip);
+    ui_test_at(ui_test_control.data(),0x10)=0x92;
+    CHECK(ui::editor_message(ui_test_self.data(),0x823,ui_test_control.data()));
+    CHECK(!eq::module_reserved(ui_test_commander.data(),2));
+    // Extend existing research rows only after the committed prerequisites.
+    harness::write(ui_test_preview.data(),fw031::platoon::modules_offset,15u);
+    harness::write(ui_test_preview.data(),harness::points_offset,205);
+    ui_test_at(ui_test_control.data(),0x10)=0x2d;
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x82e,ui_test_control.data())&&ui_test_last_tip==ar::fleet_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data())&&ar::owns(ui_test_preview.data(),ar::Upgrade::fleet));
+    CHECK(harness::read<int>(ui_test_preview.data(),0x158)==85);
+    CHECK(ui::item_tip(ui_test_preview.data(),214)==ar::fleet_tip);
+    harness::write(ui_test_owner.data(),fw031::platoon::arsenal_offset,2u);
+    harness::write(ui_test_preview.data(),fw031::platoon::arsenal_offset,6u);
+    ui_test_at(ui_test_control.data(),0x10)=ar::targeting_button_id;
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x82e,ui_test_control.data())&&ui_test_last_tip==ar::stabilization_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data())&&ar::owns(ui_test_preview.data(),ar::Upgrade::stabilization));
+    CHECK(harness::read<int>(ui_test_preview.data(),0x158)==0);
+    harness::write(ui_test_owner.data(),fw031::platoon::arsenal_offset,10u);
+    harness::write(ui_test_preview.data(),fw031::platoon::arsenal_offset,14u);
+    harness::write(ui_test_preview.data(),harness::points_offset,100);
+    ui_test_at(ui_test_control.data(),0x10)=ar::targeting_button_id;
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x82e,ui_test_control.data())&&ui_test_last_tip==ar::ammunition_tip);
+    CHECK(ui::upgrade_message(ui_test_self.data(),0x823,ui_test_control.data())&&ar::owns(ui_test_preview.data(),ar::Upgrade::ammunition));
+    CHECK(harness::read<int>(ui_test_preview.data(),0x158)==0);
     std::printf("Equipment extension UI: %d checks passed\n",ui_test_checks);
 }

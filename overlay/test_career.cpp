@@ -29,6 +29,11 @@ int main() {
     const auto one=bonus(r,0,0,0,1u<<3);
     if(one!=Stats{5,5,0,0,0,0,0} || armour_points(r,1u<<3)!=0) return 12;
     if(bonus(r,0,0,0,1u<<3)!=one) return 13;
+    for(unsigned bits=0;bits<256u;++bits) {
+        const unsigned padded=bits|0xffffff00u;
+        if(bonus(r,0,0,0,padded)!=bonus(r,0,0,0,bits)||
+           armour_points(r,padded)!=armour_points(r,bits)) return 37;
+    }
     for(std::size_t i=1;i<r.rank_bonus.size();++i) {
         const auto& g=grade_defaults[i];
         if(grade(r,g.family,g.xp)!=static_cast<int>(i)) return 15;

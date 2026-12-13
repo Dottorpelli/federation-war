@@ -36,6 +36,10 @@ var knownBuilds = []versionRecord{
 		PackageSHA: "dac0850323b1a8a2248d7f6fd249fe2b8a347ffc56a48dea4b85abfa61132954", ManifestSHA: "7d0e75390990e36d7fc3fdcc29be8ddd483abc1ecc63be28c08a202e35467ffb", Size: 6819545, Order: 80, SaveFamily: 2, PayloadFiles: 109},
 	{Tag: "v0.1.7", Commit: "384504793c45826e14791a06531e8275a18766d8", Name: "Veteran Honors", Summary: "Classic medal art, ten veteran awards, commander Fleet Commlink and Harness Mk II.",
 		PackageSHA: "33654f4da1e894e77580103db91b6aa726507d397d41d63022718c962604be00", ManifestSHA: "dc9a3bbef2d41dbb09176cb9d0ff4e9d647912f3f2198a6a4ad938996f763351", Size: 7902800, Order: 90, SaveFamily: 3, PayloadFiles: 139},
+	{Tag: "v0.1.8", Commit: "303a64648942070b43743c985192c382b0d4743c", Name: "Arsenal & Doctrine", Summary: "Military qualifications, research, new equipment, stronger hordes and advanced dossier.",
+		PackageSHA: "42a78c557f369f885fa4f67ad1e533ec01421f11c3ed4877cc697f7d680e2e83", ManifestSHA: "3b66c1ce25999c098f9607e1631d5fd098d88291059b055e3a5f1bcc71b05a9b", Size: 8165592, Order: 100, SaveFamily: 4, PayloadFiles: 185},
+	{Tag: "v0.1.9", Commit: "4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb", Name: "Operation Clear Sight", Summary: "Trooper profile tabs, medal tooltips, fullscreen pointer fixes and faster terrain shadows.",
+		PackageSHA: "e1792edb343a90b61bc005ed6aaf9e2449ec2a13dc9844d4fbf5b5f9b05e6b30", ManifestSHA: "ce3fc9555743f4edc2a92796b4ef5fcbd65108ede6576b3b2c2e1cc90f8c3199", Size: 8421145, Order: 110, SaveFamily: 4, PayloadFiles: 185},
 }
 
 type VersionChoice struct {
@@ -207,8 +211,13 @@ const veteranLegacyWarning = "Veteran Honors adds ten awards stored in [FWCareer
 	"Cumulative awards can be earned again after returning to Veteran Honors; Stormbreaker requires another winning 50-kill sortie. " +
 	"Current saves are preserved and backed up, but are not converted. Keep a Veteran Honors campaign checkpoint before playing an older version."
 
+const arsenalLegacyWarning = "Arsenal & Doctrine adds [FWCareerV3], [FWDoctrineV1], [FWArsenalV1] and [FWModulesV1] data. Older runtimes can discard new awards, research and equipment progress. The updater preserves saves but does not convert them. Keep a compatible checkpoint."
+
 func saveFamilyCompatibility(current, target int) string {
 	var notes []string
+	if current >= 4 && target < 4 {
+		notes = append(notes, arsenalLegacyWarning)
+	}
 	if current >= 3 && target < 3 {
 		notes = append(notes, veteranLegacyWarning)
 	}

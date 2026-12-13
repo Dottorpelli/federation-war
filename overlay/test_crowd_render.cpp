@@ -471,6 +471,80 @@ void retained_failed_cache() {
     }
 }
 
+void retry_compatible_cache() {
+    // The first fitting buffer is busy but the second is ready. Allocation
+    // would fail in this scenario, so reuse must occur before creating.
+    reset(); make_current();
+    auto* busy = make_batch(1000, 3000, true);
+    auto* small = make_batch(256, 768, true);
+    auto* ready = make_batch(1000, 3000, true);
+    auto* spare = make_batch(1000, 3000, true);
+    buffer_of(busy)->lock_result = crowd_failed_hresult;
+    at<std::uint32_t>(busy, 0x14) = 0x11223344;
+    at<std::uint32_t>(busy, 0x18) = 0x55667788;
+    clear_observations();
+    crowd_create_result = crowd_failed_hresult;
+    auto* result = node_acquire_vertex_batch_10009950(crowd_node.data(), 1000, 3000);
+    CHECK(result == ready);
+    CHECK(crowd_create_calls == 0 && crowd_heap_calls == 0);
+    CHECK(buffer_of(busy)->lock_calls == 1 && buffer_of(busy)->last_flags == 0x2800);
+    CHECK(buffer_of(ready)->lock_calls == 1 && buffer_of(ready)->last_flags == 0x2800);
+    CHECK(buffer_of(small)->lock_calls == 0 && buffer_of(spare)->lock_calls == 0);
+    CHECK(owned_by(free_head(), busy) && owned_by(free_head(), small) && owned_by(free_head(), spare));
+    CHECK(at<std::uint32_t>(busy, 0x14) == 0 && at<std::uint32_t>(busy, 0x18) == 0);
+    CHECK((crowd_events == std::vector<std::string>{"cached-lock", "cached-batch-lock-failed-retained",
+        "cached-lock", "old-unlock", "release-callback", "bind-callback"}));
+    check_published(result, 23, true);
+
+    // Probe cap includes compatible candidates only. Preserve every busy
+    // entry, then use the established fresh allocation/failure path.
+    for (bool fail_create : {false, true}) {
+        reset(); make_current();
+        std::array<std::uint8_t*, 5> cached{};
+        for (std::size_t i = 0; i < cached.size(); ++i) {
+            cached[i] = make_batch(1000, 3000, true);
+            if (i < 4) buffer_of(cached[i])->lock_result = crowd_failed_hresult;
+        }
+        const auto saved_node = crowd_node;
+        const int live_before = crowd_live_buffers;
+        clear_observations();
+        if (fail_create) crowd_create_result = crowd_failed_hresult;
+        result = node_acquire_vertex_batch_10009950(crowd_node.data(), 1000, 3000);
+        CHECK(crowd_create_calls == 1);
+        for (std::size_t i = 0; i < cached.size(); ++i) {
+            CHECK(owned_by(free_head(), cached[i]));
+            CHECK(buffer_of(cached[i])->lock_calls == (i < 4 ? 1 : 0));
+            CHECK(!buffer_of(cached[i])->released);
+        }
+        if (fail_create) {
+            CHECK(result == nullptr);
+            check_failed(saved_node, live_before);
+        } else {
+            CHECK(enough(result, 1000, 3000));
+            CHECK(buffer_of(result)->last_flags == 0x2801);
+            check_published(result, 23, true);
+        }
+    }
+
+    // Swarm-style repeated acquisitions: many free candidates, exactly one
+    // ready cached buffer after three busy candidates. No extra allocation
+    // or lost ownership, even with repeated driver-lock pressure.
+    for (int scenario = 0; scenario < 32; ++scenario) {
+        reset(); make_current();
+        std::array<std::uint8_t*, 4> candidates{};
+        for (std::size_t i = 0; i < candidates.size(); ++i) {
+            candidates[i] = make_batch(1000, 3000, true);
+            if (i < 3) buffer_of(candidates[i])->lock_result = crowd_failed_hresult;
+        }
+        clear_observations();
+        result = node_acquire_vertex_batch_10009950(crowd_node.data(), 1000, 3000);
+        CHECK(result == candidates.back() && crowd_create_calls == 0);
+        for (std::size_t i = 0; i < 3; ++i)
+            CHECK(owned_by(free_head(), candidates[i]) && buffer_of(candidates[i])->lock_calls == 1);
+        check_published(result, 23, true);
+    }
+}
+
 void fresh_failure_cleanup() {
     // Fail CreateVertexBuffer, index allocation, record allocation or fresh Lock.
     for (int failure = 0; failure != 4; ++failure) {
@@ -650,6 +724,7 @@ int main(int argc, char** argv) {
     previous_capacity_contract(false);
     capacity_selection();
     retained_failed_cache();
+    retry_compatible_cache();
     fresh_failure_cleanup();
     previous_index_contract(false);
     clipped_index_capacity();

@@ -1,0 +1,9 @@
+Federation War | Experimental D3D11 scene reconstruction
+This software contains source code provided by NVIDIA Corporation.
+NVIDIA DLSS Super Resolution uses NVIDIA NGX and the NVIDIA DLSS SDK.
+NVIDIA, GeForce RTX and DLSS are trademarks of NVIDIA Corporation.
+The included NVIDIA components remain subject to the NVIDIA RTX SDKs
+license in NVIDIA-DLSS-LICENSE.txt. Use them only with this application.
+Private development build. No endorsement by NVIDIA is implied.
+NGX SDK source and binary provenance
+https://github.com/NVIDIA/DLSS/tree/9981c6350dc58c0ce21f024fd65e31e851c31689

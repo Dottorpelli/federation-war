@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
+#include "fw_custom_mission.h"
 
 namespace fw_enemy {
 
@@ -15,6 +17,8 @@ inline constexpr int passive_interval_ms = 4000;
 inline constexpr int combat_interval_ms = 1000;
 inline constexpr int finite_budget_floor = 200;
 inline constexpr int live_bug_limit_floor = 160;
+inline constexpr int live_bug_limit_ceiling = 500;
+inline constexpr int final_stage = 19; // C1M2 through C3M7, ENDGAME retains final stage
 inline constexpr float feature_radius_floor = 225.0f;
 inline constexpr float dynamic_radius_floor = 150.0f;
 
@@ -22,6 +26,66 @@ inline constexpr float dynamic_radius_floor = 150.0f;
 // captive/tutorial/boss objects. A wall is an ordinary feature hole with a
 // different placement, so its 0x20000000 flag is deliberately included.
 inline constexpr std::uint32_t protected_designators = 0x1e000000u;
+
+// Mission identity comes from the current native Level record, never from
+// elapsed time or a save counter that might include repeated training.
+constexpr char upper(char c) noexcept { return c>='a'&&c<='z'?static_cast<char>(c-'a'+'A'):c; }
+constexpr bool same_mission(std::string_view a,std::string_view b) noexcept {
+    if(a.size()!=b.size()) return false;
+    for(std::size_t i=0;i<a.size();++i) if(upper(a[i])!=upper(b[i])) return false;
+    return true;
+}
+constexpr int campaign_stage(std::string_view name) noexcept {
+    if(same_mission(name,"ENDGAME")) return final_stage;
+    if(name.size()==4&&upper(name[0])=='C'&&upper(name[2])=='M') {
+        const int c=name[1]-'0',m=name[3]-'0';
+        if(c==1&&m>=2&&m<=7) return m-2;
+        if(c==2&&m>=1&&m<=7) return 6+m-1;
+        if(c==3&&m>=1&&m<=7) return 13+m-1;
+    }
+    const auto custom=fw031::custom_mission::parse(name);
+    if(custom.valid()) return (custom.stage*final_stage+3)/6;
+    // Tutorials, unknown missions and startup keep the existing baseline.
+    return 0;
+}
+constexpr int bounded_stage(int stage) noexcept {
+    return stage<0?0:stage>final_stage?final_stage:stage;
+}
+constexpr int interpolate(int first,int last,int stage) noexcept {
+    const int s=bounded_stage(stage);
+    return first+((last-first)*s+((last>=first)?final_stage/2:-final_stage/2))/final_stage;
+}
+struct Pressure {
+    int passive,alert,special,passive_ms,combat_ms,finite_budget,live_limit;
+};
+constexpr Pressure pressure(int stage) noexcept {
+    return {interpolate(passive_quota_floor,12,stage),
+            interpolate(alert_quota_floor,36,stage),
+            interpolate(special_quota_floor,36,stage),
+            interpolate(passive_interval_ms,2000,stage),
+            interpolate(combat_interval_ms,550,stage),
+            interpolate(finite_budget_floor,500,stage),
+            interpolate(live_bug_limit_floor,live_bug_limit_ceiling,stage)};
+}
+
+// 43ca20 marks directionless physical holes as Hopper Bughole. C1M5
+// (Fort Smith) sends 0x35b(1) to every open hole. Only this physical
+// Hopper subtype may ignore that scripted immunity in the damage query.
+inline constexpr std::uint32_t hopper_designator=0x100000u;
+inline constexpr std::uint32_t scripted_immunity=0x400000u;
+inline constexpr int hive_type=0x22;
+constexpr bool fort_smith_hopper(std::string_view mission,int kind,std::uint32_t flags) noexcept {
+    return same_mission(mission,"C1M5")&&(kind==0||kind==1)&&
+           (flags&hopper_designator)!=0&&(flags&protected_designators)==0;
+}
+constexpr bool override_immunity(std::string_view mission,int kind,int state,
+                                 std::uint32_t flags,bool on=true) noexcept {
+    return on&&state==2&&(flags&scripted_immunity)!=0&&fort_smith_hopper(mission,kind,flags);
+}
+constexpr bool block_destroyed_spawn(std::string_view mission,int kind,int state,
+                                     std::uint32_t flags,bool on=true) noexcept {
+    return on&&state==3&&fort_smith_hopper(mission,kind,flags);
+}
 
 struct HiveParameters {
     int kind = 0;                       // +0x10: feature 0, dynamic 1, spawn point 2
@@ -49,24 +113,25 @@ constexpr int quota_floor(int original, int floor) {
     return original >= 0 && original < floor ? floor : original;
 }
 
-constexpr HiveParameters tune(HiveParameters p, bool enabled = true) {
+constexpr HiveParameters tune(HiveParameters p, bool enabled = true,int stage=0) {
     if (!enabled || !eligible(p)) return p;
-    p.passive_quota = quota_floor(p.passive_quota, passive_quota_floor);
-    p.alert_quota = quota_floor(p.alert_quota, alert_quota_floor);
+    const auto target=pressure(stage);
+    p.passive_quota = quota_floor(p.passive_quota, target.passive);
+    p.alert_quota = quota_floor(p.alert_quota, target.alert);
     if (p.passive_ms >= 0 &&
-        (p.passive_ms == 0 || p.passive_ms > passive_interval_ms))
-        p.passive_ms = passive_interval_ms;
-    p.alert_ms = combat_interval_ms;
+        (p.passive_ms == 0 || p.passive_ms > target.passive_ms))
+        p.passive_ms = target.passive_ms;
+    p.alert_ms = target.combat_ms;
 
     // A positive special mode is another native combat-production mode.
     // Its zero quota is also used as a script-controlled off state and must
     // stay zero (including its original timer). The current mode is untouched.
     if (p.special_quota > 0) {
-        p.special_quota = quota_floor(p.special_quota, special_quota_floor);
-        p.special_ms = combat_interval_ms;
+        p.special_quota = quota_floor(p.special_quota, target.special);
+        p.special_ms = target.combat_ms;
     }
-    if (p.total_bugs > 0 && p.total_bugs < finite_budget_floor)
-        p.total_bugs = finite_budget_floor;
+    if (p.total_bugs > 0 && p.total_bugs < target.finite_budget)
+        p.total_bugs = target.finite_budget;
 
     // The invisible kind-2 points use scripted placement, not a physical
     // nest's influence/proximity radius. Keep those radii unchanged.
@@ -77,13 +142,24 @@ constexpr HiveParameters tune(HiveParameters p, bool enabled = true) {
     return p;
 }
 
-constexpr int tune_live_limit(int original, bool enabled = true) {
-    return enabled && original < live_bug_limit_floor ? live_bug_limit_floor : original;
+constexpr int tune_live_limit(int original, bool enabled = true,int stage=0) {
+    if(!enabled) return original;
+    const int floor=pressure(stage).live_limit;
+    // The limit counts registered native hive children, not every world
+    // object. Preserve a larger authored allowance up to the new ceiling.
+    return original>live_bug_limit_ceiling?live_bug_limit_ceiling:
+           original<floor?floor:original;
 }
 
 static_assert(passive_quota_floor <= native_child_limit);
 static_assert(alert_quota_floor <= native_child_limit);
 static_assert(special_quota_floor <= native_child_limit);
+static_assert(pressure(final_stage).alert<=native_child_limit);
+static_assert(pressure(final_stage).special<=native_child_limit);
+static_assert(pressure(0).live_limit==160&&pressure(final_stage).live_limit==500);
+static_assert(pressure(final_stage).passive_ms==2000&&pressure(final_stage).combat_ms==550);
+static_assert(campaign_stage("C1M2")==0&&campaign_stage("C1M5")==3);
+static_assert(campaign_stage("C2M1")==6&&campaign_stage("C3M7")==19);
 
 template <class T>
 inline T& native_field(void* p, int offset) {
@@ -92,7 +168,21 @@ inline T& native_field(void* p, int offset) {
 
 // The explicit switch keeps the memory adapter testable without a Windows
 // process. The one-argument runtime wrapper below reads the independent INI.
-inline void apply_loaded_hive(void* p, bool on) {
+inline bool may_damage_hopper(void* p,std::string_view mission,bool on) {
+    if(!p||!on) return false;
+    void* const unit=native_field<void*>(p,0);
+    return unit&&native_field<int>(unit,0x1c)==hive_type&&
+        override_immunity(mission,native_field<int>(p,0x10),native_field<int>(p,0xc),
+                          native_field<std::uint32_t>(p,0x18),on);
+}
+inline bool stop_destroyed_hopper(void* p,std::string_view mission,bool on) {
+    if(!p||!on) return false;
+    void* const unit=native_field<void*>(p,0);
+    return unit&&native_field<int>(unit,0x1c)==hive_type&&
+        block_destroyed_spawn(mission,native_field<int>(p,0x10),native_field<int>(p,0xc),
+                              native_field<std::uint32_t>(p,0x18),on);
+}
+inline void apply_loaded_hive(void* p, bool on,int stage=0) {
     if (!p || !on) return;
     void* const unit = native_field<void*>(p, 0);
     if (!unit) return;
@@ -107,7 +197,7 @@ inline void apply_loaded_hive(void* p, bool on) {
     before.alert_ms = native_field<int>(p, 0x1ec);
     before.special_ms = native_field<int>(p, 0x1f0);
     before.influence_radius = native_field<float>(unit, 0x88);
-    const HiveParameters after = tune(before);
+    const HiveParameters after = tune(before,on,stage);
     if (!eligible(before)) return;
 
     native_field<int>(p, 0x134) = after.passive_quota;
@@ -129,21 +219,28 @@ inline void apply_loaded_hive(void* p, bool on) {
 
 namespace fw_enemy {
 
-inline bool enabled() {
-    // Independent of Career and of the external mission-file editor. Resolve
-    // the INI first: WinAPI must not interpret a bare filename in WindowsDir.
-    static const bool on = [] {
+struct Settings {bool pressure=true,progressive=true,hopper=true;};
+inline const Settings& settings() {
+    // Independent of Career and of the external mission-file editor.
+    // Missing keys in previously installed INIs use the new defaults.
+    static const Settings value=[] {
         char path[4096]{};
-        const DWORD length = GetFullPathNameA(
-            "FederationWar\\enemies.ini", static_cast<DWORD>(sizeof(path)), path, nullptr);
-        if (length == 0 || length >= sizeof(path)) return false;
-        return GetPrivateProfileIntA("Enemies", "HivePressure", 1, path) != 0;
+        const DWORD length=GetFullPathNameA("FederationWar\\enemies.ini",
+            static_cast<DWORD>(sizeof(path)),path,nullptr);
+        if(length==0||length>=sizeof(path)) return Settings{false,false,false};
+        return Settings{
+            GetPrivateProfileIntA("Enemies","HivePressure",1,path)!=0,
+            GetPrivateProfileIntA("Enemies","ProgressivePressure",1,path)!=0,
+            GetPrivateProfileIntA("Enemies","FortSmithHopperDestructible",1,path)!=0};
     }();
-    return on;
+    return value;
 }
-
-inline void apply_loaded_hive(void* p) {
-    apply_loaded_hive(p, enabled());
+inline bool enabled() {return settings().pressure;}
+inline int stage_for(const char* mission) noexcept {
+    return settings().progressive&&mission?campaign_stage(mission):0;
+}
+inline std::string_view mission_name(const char* mission) noexcept {
+    return mission?std::string_view(mission):std::string_view{};
 }
 
 }  // namespace fw_enemy

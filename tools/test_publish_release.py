@@ -469,34 +469,47 @@ class ReleaseDirectoryTests(unittest.TestCase):
             release.verify_directory(fixture.assets)
 
     @unittest.skipUnless(os.environ.get("FW_PUBLIC_PACKAGE"), "FW_PUBLIC_PACKAGE not supplied")
-    def test_actual_veteran_honors_package_matches_reviewed_source(self):
+    def test_actual_g73_package_matches_reviewed_source(self):
+        for candidate in ("overlay/modern/unknown.cpp", "overlay/modern/nvsdk_ngx.h",
+                          "overlay/shadow-lab/test_shadow_gpu.cpp", "overlay/modern/nvngx_dlss.dll"):
+            self.assertFalse(release.reviewed_source_path(candidate, True))
+        import subprocess
+        import sys
         root = Path(__file__).resolve().parents[1]
         descriptor = release.strict_json((root / "fw-stable.json").read_bytes(), "candidate descriptor")
         metadata = release.strict_json((root / "release.json").read_bytes(), "candidate metadata")
-        data = Path(os.environ["FW_PUBLIC_PACKAGE"]).read_bytes()
-        manifest, files = release.verify_runtime(data, descriptor)
-        self.assertEqual(len(manifest["files"]), 139)
-        self.assertEqual(len(files), 140)
-        self.assertEqual(metadata["manifest_entries"], len(manifest["files"]))
-        self.assertEqual(metadata["package_entries"], len(files))
-        self.assertEqual(manifest["commit"], metadata["runtime_commit"])
-        self.assertEqual({entry["path"] for entry in manifest["files"] if entry["mode"] == "preserve"},
-                         {f"FederationWar/{name}.ini" for name in ("medals", "ui", "enemies", "visuals")})
-        masters = sorted((root / "overlay/artwork/hd").glob("*_hd.png"))
-        self.assertEqual(len(masters), 20)
-        expected_medals = set()
-        for master in masters:
-            name = "FederationWar/medals/" + master.name
-            self.assertEqual(files[name], master.read_bytes(), master.name)
-            expected_medals.update((name, name.removesuffix(".png") + ".ppm",
-                                   name.removesuffix(".png") + "_l.ppm"))
-        self.assertEqual({name for name in files if name.startswith("FederationWar/medals/")}, expected_medals)
-        ranks = {name for name in files if name.startswith("FederationWar/ranks/")}
-        self.assertEqual(len(ranks), 60)
-        self.assertTrue(all("_v6" in name for name in ranks))
-        self.assertEqual(metadata["artwork_files"], len(ranks) + len(expected_medals))
+        manifest, files = release.verify_runtime(Path(os.environ["FW_PUBLIC_PACKAGE"]).read_bytes(), descriptor)
+        self.assertEqual(len(manifest["files"]), 185)
+        self.assertEqual(descriptor["version"], "v0.1.9")
+        self.assertEqual(metadata["updater_validation"]["version"], "3.1.3")
+        self.assertEqual(metadata["optional_host_distributed_as"], "source only")
+        self.assertFalse(any(name.lower().endswith(".exe") or name.lower().startswith("federationwar/renderer/") for name in files))
+        self.assertEqual({name for name in files if name.lower().endswith(".dll")}, {"stta-re.dll", "D3D.dll"})
+        self.assertEqual(files["SHA256.txt"].decode("ascii").splitlines(),
+                         [release.digest(files[name]) + "  " + name for name in ("stta-re.dll", "D3D.dll")])
+        label = "Federation War G7.3  #" + str(metadata["accepted_windows_build"])
+        self.assertIn(label.encode("ascii"), files["stta-re.dll"])
         for name in ("stta-re.dll", "D3D.dll"):
-            self.assertEqual(metadata["dlls"][name], {"sha256": release.digest(files[name]), "size": len(files[name])})
+            self.assertIn(b"FWModernSceneV1", files[name])
+        for file in ("frame.h", "scene_pixels.h", "renderer.cpp", "ngx.cmake", "NOTICE.txt"):
+            path = "overlay/modern/" + file
+            self.assertTrue(release.reviewed_source_path(path, True) and (root / path).is_file())
+        self.assertEqual(len(files), 186)
+        self.assertEqual(manifest["commit"], metadata["runtime_commit"])
+        self.assertEqual({e["path"] for e in manifest["files"] if e["mode"] == "preserve"},
+                         {f"FederationWar/{name}.ini" for name in ("medals","ui","enemies","visuals")})
+        with tempfile.TemporaryDirectory() as out:
+            folder = Path(out)
+            for script in ("build-medal-art.py","build-rank-art.py","build-module-art.py"):
+                subprocess.run([sys.executable,str(root/"overlay"/script),out],check=True)
+            generated = {p.relative_to(folder).as_posix():p.read_bytes() for p in (folder/"FederationWar").rglob("*") if p.is_file()}
+            actual = {name: data for name,data in files.items() if name.startswith(("FederationWar/medals/","FederationWar/ranks/","FederationWar/modules/"))}
+            self.assertEqual(set(generated), set(actual))
+            self.assertEqual(len(actual), 165)
+            for name,data in actual.items():
+                self.assertEqual(generated[name], data, name)
+        for name in ("stta-re.dll","D3D.dll"):
+            self.assertEqual(metadata["dlls"][name], {"sha256":release.digest(files[name]),"size":len(files[name])})
 
 
 class ReleaseRemoteTests(unittest.TestCase):

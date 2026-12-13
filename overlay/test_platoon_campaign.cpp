@@ -1,5 +1,6 @@
 #include "fw_platoon_campaign.h"
 #include "fw_platoon_story_rules.h"
+#include "fw_operation_catalog.h"
 
 #include <array>
 #include <cstdint>
@@ -220,5 +221,61 @@ int main() {
         CHECK(gate.event(nullptr, 1) == SceneAction::ignore);
     }
 
-    std::printf("Platoon campaign: PASS (%d checks; 25 missions, config copies, no grants, C3M1 clearance/skip lifecycle)\n", checks);
+    {
+        namespace op=fw031::operations;
+        constexpr std::array<op::Operation,3> pilot{{
+            {"FW1K01","C1M2","FW1K02",12,0},
+            {"FW1K02","C1M3","FW2X01",12,0},
+            {"FW2X01","C1M4","",14,1}
+        }};
+        static_assert(op::valid_chain(pilot,"FW1K01"));
+        CHECK(op::valid_chain(pilot,"FW1K01"));
+        CHECK(!op::valid_chain(pilot,"FW1K02"));
+        CHECK(op::find(pilot,"fw1k02")==1&&op::find(pilot,"C1M3")==-1);
+        auto chain=pilot;
+        chain[2].next="FW1K01";CHECK(!op::valid_chain(chain,"FW1K01"));
+        chain=pilot;chain[0].next="";CHECK(!op::valid_chain(chain,"FW1K01"));
+        chain=pilot;chain[0].next="C1M3";CHECK(!op::valid_chain(chain,"FW1K01"));
+        chain=pilot;chain[1].id=chain[0].id;CHECK(!op::valid_chain(chain,"FW1K01"));
+        chain=pilot;chain[1].ordinary=13;CHECK(!op::valid_chain(chain,"FW1K01"));
+        chain=pilot;chain[1].specialists=1;CHECK(!op::valid_chain(chain,"FW1K01"));
+        chain=pilot;chain[0].donor="C1M1A";CHECK(!op::valid_chain(chain,"FW1K01"));
+        chain=pilot;chain[0].donor="C2M3";CHECK(!op::valid_chain(chain,"FW1K01"));
+        chain=pilot;chain[0].id="fw1k01";CHECK(!op::valid_chain(chain,"FW1K01"));
+        CHECK(!op::valid({"FW7K01","C2M5","",19,4})); // six story troopers need room
+        CHECK(op::valid({"FW7K01","C2M5","",18,4}));
+        CHECK(!op::valid({"FW7K01","C3M5","",24,4})); // story specialist
+        CHECK(op::valid({"FW7K01","C3M5","",24,3}));
+        CHECK(!op::valid({"FW7K01","ENDGAME","",24,4}));
+        CHECK(!op::valid({"FW7K00","C3M7","",24,4}));
+        for(const auto& item:pilot) {
+            op::NativeRecord donor{},out{};
+            donor.fill(0x5a);out.fill(0xa5);
+            op::put(donor,0,static_cast<std::uint32_t>(op::donor_script_class(item.donor)));
+            op::put(donor,op::name_offset,0x59647cu);
+            op::put(donor,op::ordinary_offset,18);
+            op::put(donor,op::specialist_offset,3);
+            op::put(donor,op::medevac_offset,0);
+            op::put(donor,op::airstrike_offset,2);
+            const auto donor_snapshot=donor;
+            CHECK(op::make_native_record(item,donor,0x12345678u,out));
+            CHECK(donor==donor_snapshot);
+            CHECK(op::word(out,op::name_offset)==0x12345678u);
+            CHECK(op::word(out,op::ordinary_offset)==static_cast<std::uint32_t>(item.ordinary));
+            CHECK(op::word(out,op::specialist_offset)==static_cast<std::uint32_t>(item.specialists));
+            CHECK(op::word(out,op::medevac_offset)==0&&op::word(out,op::airstrike_offset)==2);
+            for(std::size_t i=0;i<out.size();++i) {
+                if((i>=op::name_offset&&i<op::name_offset+4)||
+                   (i>=op::ordinary_offset&&i<op::specialist_offset+4)) continue;
+                CHECK(out[i]==donor_snapshot[i]);
+            }
+            const auto accepted=out;
+            CHECK(!op::make_native_record(item,donor,0,out)&&out==accepted);
+            CHECK(!op::make_native_record(item,donor,op::word(donor,op::name_offset),out)&&out==accepted);
+            op::put(donor,0,99);
+            CHECK(!op::make_native_record(item,donor,0x12345678u,out)&&out==accepted);
+        }
+    }
+
+    std::printf("Platoon campaign: PASS (%d checks; 25 missions, config copies, story lifecycle, separate operation catalog and donor record contract)\n", checks);
 }

@@ -44,10 +44,10 @@ struct Progression {
 
 constexpr Progression progression_for_mission(std::string_view name) noexcept {
     const auto* const mission = platoon_campaign::find_mission(name);
-    if (!mission || mission->tutorial) return {};
-    // The existing platoon progression reaches stage 3 at C2M1. This gives
-    // campaign one six optical devices, and campaigns two and three twelve.
-    const bool later_campaign = mission->stage >= 3;
+    const auto custom=custom_mission::parse(name);
+    if ((!mission&&!custom.valid()) || (mission&&mission->tutorial)) return {};
+    // The existing platoon progression reaches stage 3 at C2M1.
+    const bool later_campaign = (mission?mission->stage:custom.stage) >= 3;
     return {true, later_campaign ? 12 : 6, later_campaign ? 4 : 2};
 }
 

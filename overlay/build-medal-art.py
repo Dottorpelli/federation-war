@@ -1,15 +1,20 @@
 """Package full-colour medal portraits from the committed lossless PNGs.
-No palette, dithering, resampling, or colour quantization during packaging.
+Source PNG hashes are verified before assembly. Published portraits receive
+one consistent navy matte; no palette quantization or global recolouring.
 Legacy re-stta uses a P7 width/height/maxval header followed by raw RGBA.
 """
-import hashlib, json, shutil, sys
+import hashlib, json, shutil, sys, tempfile
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from PIL import Image
 
 root=Path(__file__).resolve().parent
 src=root/"artwork"/"hd"
-dst=Path(sys.argv[1])/"FederationWar"/"medals"
-dst.mkdir(parents=True,exist_ok=True)
+# Build the original artwork into a fresh staging directory first. Never
+# silently overwrite the approved source art or use existing installed files.
+output=Path(sys.argv[1])/"FederationWar"/"medals"/"classic-v3"
+stage=tempfile.TemporaryDirectory(prefix="fw-medals-")
+dst=Path(stage.name)
 W,H=128,256
 names=("00_SealOfReturn","01_FlintNeedle","02_WatchOrbit","03_CopperBreach",
        "04_BlackMeridian","05_BughouseI","06_KlendathuService","07_AssaultQualified",
@@ -47,4 +52,31 @@ for name in names:
         (dst/(stem+suffix+".ppm")).write_bytes(image)
     shutil.copyfile(p,dst/p.name)
     print(f"{name}: verified SHA256, 128x256 RGBA, {colours} distinct colours, bounds y={min(ys)}..{max(ys)}")
-print(f"FW medals: {len(names)} lossless HD PNGs and {2*len(names)} native P7 textures")
+# Historical medal IDs 0–7 always use the installed original game atlas.
+# Do not generate, package or normalize any replacement for those eight.
+# Veteran Honors III: fully packaged eleven additional portraits, not just
+# renderer identifiers. This runs in both CI pre-build validation and packaging.
+from build_next_medals import build as build_next
+extra=build_next(src,dst)
+if len(extra)!=11:
+    raise ValueError("Incomplete veteran/support medal art")
+if len(set(extra))!=11 or set(extra)&set(names):
+    raise ValueError("Duplicate veteran medal artwork")
+for name in extra:
+    file=dst/(name+"_hd.png")
+    with Image.open(file) as im:
+        im.load()
+        if im.size!=(W,H) or im.mode!="RGBA" or im.getchannel("A").getextrema()!=(255,255):
+            raise ValueError(f"{name}: invalid RGBA portrait")
+        if len(set(im.getdata()))<2048:
+            raise ValueError(f"{name}: portrait quantized unexpectedly")
+    for suffix in ("","_l"):
+        path=dst/(name+"_hd"+suffix+".ppm")
+        if len(path.read_bytes())!=131087:
+            raise ValueError(f"{name}: invalid P7 texture")
+if len(list(dst.glob("*.png")))!=31 or len(list(dst.glob("*.ppm")))!=62:
+    raise ValueError("Expected 31 expansion medal portraits and 62 native textures")
+normalizer=SourceFileLoader("fw_medal_matte",str(root/"normalize-medal-background.py")).load_module()
+normalizer.publish(dst,output,tuple(names)+tuple(extra))
+stage.cleanup()
+print("FW medals: 31 expansion HD PNGs and 62 native P7 textures; identical opaque navy matte; 8 original atlas medals untouched")

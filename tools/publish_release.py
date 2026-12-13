@@ -117,7 +117,7 @@ def read_file(path: Path, limit: int = MAX_ASSET) -> bytes:
     return data
 
 
-def zip_members(data: bytes, label: str) -> dict[str, bytes]:
+def zip_members(data: bytes, label: str, allowed_directories=()) -> dict[str, bytes]:
     out, seen, expanded = {}, set(), 0
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -128,6 +128,14 @@ def zip_members(data: bytes, label: str) -> dict[str, bytes]:
                 # Validate the actual stored name before either transformation
                 # can conceal a malformed archive entry.
                 name = entry.orig_filename
+                if entry.is_dir() and name in allowed_directories:
+                    check(name == entry.filename and entry.file_size == 0 and not entry.flag_bits & 1 and
+                          stat.S_IFMT(entry.external_attr >> 16) in {0, stat.S_IFDIR}, "Invalid reviewed directory marker")
+                    safe_relative(name[:-1])
+                    key = name.casefold()
+                    check(key not in seen, "Duplicate reviewed directory marker")
+                    seen.add(key)
+                    continue
                 safe_relative(name)
                 check(name == entry.filename, f"Archive path was normalized in {label}: {name!r}")
                 check(not entry.is_dir(), f"Directory entries are not needed in {label}")
@@ -159,6 +167,8 @@ def payload_modes() -> dict[str, str]:
               "15_IronVanguard", "16_CampaignLaureate", "17_Stormbreaker", "18_SteelGuardian", "19_FederationParagon"]
     for medal in medals:
         replace.update("federationwar/medals/" + medal.lower() + suffix for suffix in ("_hd.png", "_hd.ppm", "_hd_l.ppm"))
+    # Explicit reviewed Arsenal & Doctrine paths; old paths stay valid.
+    replace.update(['arsenal-doctrine.md', 'federationwar/medals/classic-v3/00_sealofreturn_v3_hd.png', 'federationwar/medals/classic-v3/00_sealofreturn_v3_hd.ppm', 'federationwar/medals/classic-v3/00_sealofreturn_v3_hd_l.ppm', 'federationwar/medals/classic-v3/01_flintneedle_v3_hd.png', 'federationwar/medals/classic-v3/01_flintneedle_v3_hd.ppm', 'federationwar/medals/classic-v3/01_flintneedle_v3_hd_l.ppm', 'federationwar/medals/classic-v3/02_watchorbit_v3_hd.png', 'federationwar/medals/classic-v3/02_watchorbit_v3_hd.ppm', 'federationwar/medals/classic-v3/02_watchorbit_v3_hd_l.ppm', 'federationwar/medals/classic-v3/03_copperbreach_v3_hd.png', 'federationwar/medals/classic-v3/03_copperbreach_v3_hd.ppm', 'federationwar/medals/classic-v3/03_copperbreach_v3_hd_l.ppm', 'federationwar/medals/classic-v3/04_blackmeridian_v3_hd.png', 'federationwar/medals/classic-v3/04_blackmeridian_v3_hd.ppm', 'federationwar/medals/classic-v3/04_blackmeridian_v3_hd_l.ppm', 'federationwar/medals/classic-v3/05_bughousei_v3_hd.png', 'federationwar/medals/classic-v3/05_bughousei_v3_hd.ppm', 'federationwar/medals/classic-v3/05_bughousei_v3_hd_l.ppm', 'federationwar/medals/classic-v3/06_klendathuservice_v3_hd.png', 'federationwar/medals/classic-v3/06_klendathuservice_v3_hd.ppm', 'federationwar/medals/classic-v3/06_klendathuservice_v3_hd_l.ppm', 'federationwar/medals/classic-v3/07_assaultqualified_v3_hd.png', 'federationwar/medals/classic-v3/07_assaultqualified_v3_hd.ppm', 'federationwar/medals/classic-v3/07_assaultqualified_v3_hd_l.ppm', 'federationwar/medals/classic-v3/08_fieldendurance_v3_hd.png', 'federationwar/medals/classic-v3/08_fieldendurance_v3_hd.ppm', 'federationwar/medals/classic-v3/08_fieldendurance_v3_hd_l.ppm', 'federationwar/medals/classic-v3/09_sectionleader_v3_hd.png', 'federationwar/medals/classic-v3/09_sectionleader_v3_hd.ppm', 'federationwar/medals/classic-v3/09_sectionleader_v3_hd_l.ppm', 'federationwar/medals/classic-v3/10_arachnidreaper_v3_hd.png', 'federationwar/medals/classic-v3/10_arachnidreaper_v3_hd.ppm', 'federationwar/medals/classic-v3/10_arachnidreaper_v3_hd_l.ppm', 'federationwar/medals/classic-v3/11_exterminationcross_v3_hd.png', 'federationwar/medals/classic-v3/11_exterminationcross_v3_hd.ppm', 'federationwar/medals/classic-v3/11_exterminationcross_v3_hd_l.ppm', 'federationwar/medals/classic-v3/12_veteranstar_v3_hd.png', 'federationwar/medals/classic-v3/12_veteranstar_v3_hd.ppm', 'federationwar/medals/classic-v3/12_veteranstar_v3_hd_l.ppm', 'federationwar/medals/classic-v3/13_masterofarms_v3_hd.png', 'federationwar/medals/classic-v3/13_masterofarms_v3_hd.ppm', 'federationwar/medals/classic-v3/13_masterofarms_v3_hd_l.ppm', 'federationwar/medals/classic-v3/14_livinglegend_v3_hd.png', 'federationwar/medals/classic-v3/14_livinglegend_v3_hd.ppm', 'federationwar/medals/classic-v3/14_livinglegend_v3_hd_l.ppm', 'federationwar/medals/classic-v3/15_ironvanguard_v3_hd.png', 'federationwar/medals/classic-v3/15_ironvanguard_v3_hd.ppm', 'federationwar/medals/classic-v3/15_ironvanguard_v3_hd_l.ppm', 'federationwar/medals/classic-v3/16_campaignlaureate_v3_hd.png', 'federationwar/medals/classic-v3/16_campaignlaureate_v3_hd.ppm', 'federationwar/medals/classic-v3/16_campaignlaureate_v3_hd_l.ppm', 'federationwar/medals/classic-v3/17_stormbreaker_v3_hd.png', 'federationwar/medals/classic-v3/17_stormbreaker_v3_hd.ppm', 'federationwar/medals/classic-v3/17_stormbreaker_v3_hd_l.ppm', 'federationwar/medals/classic-v3/18_steelguardian_v3_hd.png', 'federationwar/medals/classic-v3/18_steelguardian_v3_hd.ppm', 'federationwar/medals/classic-v3/18_steelguardian_v3_hd_l.ppm', 'federationwar/medals/classic-v3/19_federationparagon_v3_hd.png', 'federationwar/medals/classic-v3/19_federationparagon_v3_hd.ppm', 'federationwar/medals/classic-v3/19_federationparagon_v3_hd_l.ppm', 'federationwar/medals/classic-v3/20_scourgeofhive_v3_hd.png', 'federationwar/medals/classic-v3/20_scourgeofhive_v3_hd.ppm', 'federationwar/medals/classic-v3/20_scourgeofhive_v3_hd_l.ppm', 'federationwar/medals/classic-v3/21_eternalwatch_v3_hd.png', 'federationwar/medals/classic-v3/21_eternalwatch_v3_hd.ppm', 'federationwar/medals/classic-v3/21_eternalwatch_v3_hd_l.ppm', 'federationwar/medals/classic-v3/22_bastionterra_v3_hd.png', 'federationwar/medals/classic-v3/22_bastionterra_v3_hd.ppm', 'federationwar/medals/classic-v3/22_bastionterra_v3_hd_l.ppm', 'federationwar/medals/classic-v3/23_spearhead_v3_hd.png', 'federationwar/medals/classic-v3/23_spearhead_v3_hd.ppm', 'federationwar/medals/classic-v3/23_spearhead_v3_hd_l.ppm', 'federationwar/medals/classic-v3/24_klendathucross_v3_hd.png', 'federationwar/medals/classic-v3/24_klendathucross_v3_hd.ppm', 'federationwar/medals/classic-v3/24_klendathucross_v3_hd_l.ppm', 'federationwar/medals/classic-v3/25_fieldengineer_v3_hd.png', 'federationwar/medals/classic-v3/25_fieldengineer_v3_hd.ppm', 'federationwar/medals/classic-v3/25_fieldengineer_v3_hd_l.ppm', 'federationwar/medals/classic-v3/26_combatmedic_v3_hd.png', 'federationwar/medals/classic-v3/26_combatmedic_v3_hd.ppm', 'federationwar/medals/classic-v3/26_combatmedic_v3_hd_l.ppm', 'federationwar/medals/classic-v3/27_fieldengineerii_v3_hd.png', 'federationwar/medals/classic-v3/27_fieldengineerii_v3_hd.ppm', 'federationwar/medals/classic-v3/27_fieldengineerii_v3_hd_l.ppm', 'federationwar/medals/classic-v3/28_combatmedicii_v3_hd.png', 'federationwar/medals/classic-v3/28_combatmedicii_v3_hd.ppm', 'federationwar/medals/classic-v3/28_combatmedicii_v3_hd_l.ppm', 'federationwar/medals/classic-v3/29_fieldengineeriii_v3_hd.png', 'federationwar/medals/classic-v3/29_fieldengineeriii_v3_hd.ppm', 'federationwar/medals/classic-v3/29_fieldengineeriii_v3_hd_l.ppm', 'federationwar/medals/classic-v3/30_combatmediciii_v3_hd.png', 'federationwar/medals/classic-v3/30_combatmediciii_v3_hd.ppm', 'federationwar/medals/classic-v3/30_combatmediciii_v3_hd_l.ppm', 'federationwar/modules/emergency_trauma.png', 'federationwar/modules/emergency_trauma.ppm', 'federationwar/modules/emergency_trauma_l.ppm', 'federationwar/modules/powered_mobility.png', 'federationwar/modules/powered_mobility.ppm', 'federationwar/modules/powered_mobility_l.ppm', 'federationwar/modules/reactive_armor.png', 'federationwar/modules/reactive_armor.ppm', 'federationwar/modules/reactive_armor_l.ppm', 'federationwar/modules/tactical_uplink.png', 'federationwar/modules/tactical_uplink.ppm', 'federationwar/modules/tactical_uplink_l.ppm'])
     for version in (5, 6):
         for grade in range(15):
             replace.update(f"federationwar/ranks/grade{grade:02d}_v{version}{suffix}" for suffix in (".png", ".ppm", "_hd.png", "_l.ppm"))
@@ -186,7 +196,13 @@ def validate_descriptor(value: dict) -> str:
 def verify_runtime(data: bytes, descriptor: dict) -> tuple[dict, dict[str, bytes]]:
     package = descriptor["package"]
     check(len(data) == package["size"] and digest(data) == package["sha256"], "Runtime ZIP hash or size differs from the descriptor")
-    files = zip_members(data, package["name"])
+    # PowerShell emits one empty directory in these exact reviewed packages.
+    reviewed = {
+        ("303a64648942070b43743c985192c382b0d4743c", "42a78c557f369f885fa4f67ad1e533ec01421f11c3ed4877cc697f7d680e2e83"),
+        ("4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb", "e1792edb343a90b61bc005ed6aaf9e2449ec2a13dc9844d4fbf5b5f9b05e6b30"),
+    }
+    directories = ("FederationWar/medals/",) if (descriptor["commit"], package["sha256"]) in reviewed else ()
+    files = zip_members(data, package["name"], directories)
     check("fw-update.json" in files, "Runtime ZIP has no manifest")
     check(digest(files["fw-update.json"]) == descriptor["manifest_sha256"], "Runtime manifest SHA-256 differs from the descriptor")
     manifest = strict_json(files["fw-update.json"], "fw-update.json")
@@ -244,6 +260,31 @@ def reviewed_source_path(path: str, runtime_input: bool) -> bool:
     if runtime_input:
         # This authored native-editor fixture is included by the cumulative
         # equipment adapter. Do not admit unrelated .inc or original data files.
+        # Reviewed CPU shadow headers, Win32 bridge and optional host source only.
+        if path in {
+            "overlay/modern/CMakeLists.txt",
+            "overlay/modern/NOTICE.txt",
+            "overlay/modern/apply_modern.py",
+            "overlay/modern/apply_raster.py",
+            "overlay/modern/client_test.cpp",
+            "overlay/modern/frame.h",
+            "overlay/modern/legacy_scene.h",
+            "overlay/modern/modern_client.h",
+            "overlay/modern/ngx.cmake",
+            "overlay/modern/ngx_backend.cpp",
+            "overlay/modern/ngx_backend.h",
+            "overlay/modern/raster.h",
+            "overlay/modern/renderer.cpp",
+            "overlay/modern/scene_pixels.h",
+            "overlay/modern/temporal.h",
+            "overlay/shadow-lab/fw_shadow_batch.h",
+            "overlay/shadow-lab/fw_shadow_gpu_batch.h",
+            "overlay/shadow-lab/fw_shadow_map_reference.h",
+            "overlay/shadow-lab/fw_shadow_scene_wire.h",
+            "overlay/shadow-lab/fw_shared_shadow_fixtures.h",
+            "overlay/shadow-lab/fw_shared_shadow_scene.h",
+        }:
+            return True
         if path == "overlay/test_equipment_extensions_native_editor.inc":
             return True
         if len(parts) == 2 and parts[0] == "overlay" and Path(parts[1]).suffix in {".h", ".cpp", ".py"}:
@@ -579,7 +620,7 @@ def stage_release(kit: ReleaseKit, repository: str, target_commit: str, notes: s
         check(tag_commit(api, base, kit.tag) == target_commit, "Created version tag did not resolve to the requested commit")
     if release is None:
         release = api.json("POST", base + "/releases", {"tag_name": kit.tag, "target_commitish": target_commit,
-            "name": "Federation War " + kit.tag, "body": notes, "draft": True, "prerelease": False,
+            "name": "Federation War " + kit.tag + (" — " + kit.audit["name"] if kit.audit.get("name") else ""), "body": notes, "draft": True, "prerelease": False,
             "generate_release_notes": False})
         require_draft(release, kit.tag)
     upload_url = f"https://uploads.github.com{base}/releases/{release['id']}/assets"

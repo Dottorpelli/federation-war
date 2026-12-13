@@ -38,6 +38,7 @@ void __cdecl slot_icons_submit_4abdb0(int surf, int panel) {
     }
     void* const view=reinterpret_cast<void*>(surf);
     const float inset=re::global<float>(0x55c358);
+    fw031::RankStrip strip;
     for(int i=0;i<fw031::platoon::deployed_count;++i) {
         void* const soldier=at<void*>(owner,0x1f4+4*i);
         void* const node=at<void*>(panel,fw031::platoon_ui::mission_pointers_offset+4*i);
@@ -49,7 +50,7 @@ void __cdecl slot_icons_submit_4abdb0(int surf, int panel) {
         const int size=fw031::rank_size_for_portrait(
             10,at<int>(node,0x28),at<int>(node,0x2c));
         const bool custom=fw031::enabled()&&size>0&&
-            fw031::load_rank_picture(view,soldier,picture,rank_picture,size);
+            fw031::load_rank_picture(view,soldier,picture,rank_picture,size,&strip);
         if(custom) picture=&rank_picture;
         if(!picture) continue;
         float x=static_cast<float>(at<int>(node,0x28))+

@@ -1,5 +1,8 @@
 #pragma once
+#include "fw_custom_mission.h"
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -120,9 +123,12 @@ inline int armor_rule_family(const Rules& r,int family) {
 }
 // Only a positive native engagement distance of a verified roster weapon
 // is scaled. No change to projectile or damage-source attributes.
-inline float engagement_range(const Rules& r,int family,int xp,float native,bool verified) {
-    if(!r.enabled||!verified||family<0||family>8||!(native>0.f)) return native;
-    return native*(1.f+0.01f*static_cast<float>(r.fire_range[static_cast<std::size_t>(grade(r,family,xp))]));
+inline float engagement_range(const Rules& r,int family,int xp,float native,bool verified,int medal_fire_range=0,int doctrine_fire_range=0,int equipment_fire_range=0,int command_fire_range=0) {
+    if(!verified||family<0||family>8||!(native>0.f)) return native;
+    const int career_pct=r.enabled?r.fire_range[static_cast<std::size_t>(grade(r,family,xp))]+
+        std::clamp(medal_fire_range,0,25)+std::clamp(doctrine_fire_range,0,15):0;
+    const int total=std::clamp(career_pct+std::clamp(equipment_fire_range,0,15)+(r.enabled?std::clamp(command_fire_range,0,15):0),0,65);
+    return native*(1.f+0.01f*static_cast<float>(total));
 }
 inline bool infantry_weapon_type(int type) {
     // The pinned catalog has weapon types 143..200, with two technology entries.
@@ -159,12 +165,13 @@ inline bool eq(std::string_view a,std::string_view b) {
     return true;
 }
 inline bool campaign(std::string_view level) {
-    if(eq(level,"ENDGAME")) return true;
+    if(eq(level,"ENDGAME")||custom_mission::parse(level).valid()) return true;
     if(level.size()!=4 || (level[0]!='C'&&level[0]!='c') || (level[2]!='M'&&level[2]!='m')) return false;
     return level[1]>='1'&&level[1]<='3'&&level[3]>='1'&&level[3]<='7'&&!eq(level,"C1M1");
 }
 inline bool klendathu(std::string_view level) {
-    return eq(level,"C1M2")||eq(level,"C1M3")||eq(level,"C3M4")||eq(level,"C3M5")||eq(level,"C3M6")||eq(level,"C3M7");
+    const auto custom=custom_mission::parse(level);
+    return (custom.valid()&&custom.theatre=='K')||eq(level,"C1M2")||eq(level,"C1M3")||eq(level,"C3M4")||eq(level,"C3M5")||eq(level,"C3M6")||eq(level,"C3M7");
 }
 // The legacy record has eight original award words. Keep them untouched.
 // The optional extension stays entirely within the existing DWORD at +0xb8.
@@ -245,20 +252,30 @@ inline uint32_t settle(const Rules& r,uint32_t old,const Sortie& s) {
     }
     return pack(a,p);
 }
+// Iterate only present awards, in the same ascending order as the
+// full scans. Ignore bits outside each table, including native padding.
+template<std::size_t N,class F>
+inline void for_each_award(unsigned mask,F visit) noexcept {
+    static_assert(N>0&&N<32);
+    for(mask&=(1u<<N)-1u;mask;mask&=mask-1u)
+        visit(static_cast<std::size_t>(std::countr_zero(mask)));
+}
 inline Stats bonus(const Rules& r,int family,int xp,uint32_t w,unsigned native=0) {
     Stats out{};
     if(!r.enabled) return out;
     out=r.rank_bonus[static_cast<std::size_t>(grade(r,family,xp))];
-    for(std::size_t i=0;i<r.medals.size();++i) if(awards(w)&(1u<<i))
+    for_each_award<medal_defaults.size()>(awards(w),[&](std::size_t i) {
         for(std::size_t k=0;k<out.size();++k) out[k]+=r.medals[i].bonus[k];
-    for(std::size_t i=0;i<r.vanilla_bonus.size();++i) if(native&(1u<<i))
+    });
+    for_each_award<vanilla_defaults.size()>(native,[&](std::size_t i) {
         for(std::size_t k=0;k<out.size();++k) out[k]+=r.vanilla_bonus[i][k];
+    });
     return out;
 }
 inline int armour_points(const Rules& r,unsigned native,int family=0,int xp=0) {
     if(!r.enabled) return 0;
     int out=r.rank_armour[static_cast<std::size_t>(grade(r,family,xp))];
-    for(std::size_t i=0;i<r.vanilla_armour.size();++i) if(native&(1u<<i)) out+=r.vanilla_armour[i];
+    for_each_award<vanilla_armour_defaults.size()>(native,[&](std::size_t i) {out+=r.vanilla_armour[i];});
     return out;
 }
 inline unsigned native_mask(const std::array<int,8>& state) {

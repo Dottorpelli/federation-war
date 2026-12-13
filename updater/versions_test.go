@@ -167,7 +167,7 @@ func TestSelectVersionUsesExactTagAndExistingHashValidation(t *testing.T) {
 func TestVersionCatalogAliasesAndCompatibility(t *testing.T) {
 	seen := map[string]bool{}
 	for _, v := range knownBuilds {
-		if seen[v.Commit] || !commitPattern.MatchString(v.Commit) || !shaPattern.MatchString(v.PackageSHA) || !shaPattern.MatchString(v.ManifestSHA) || v.Size <= 0 || v.Name == "" || (v.PayloadFiles != 109 && v.PayloadFiles != 139) {
+		if seen[v.Commit] || !commitPattern.MatchString(v.Commit) || !shaPattern.MatchString(v.PackageSHA) || !shaPattern.MatchString(v.ManifestSHA) || v.Size <= 0 || v.Name == "" || (v.PayloadFiles != 109 && v.PayloadFiles != 139 && v.PayloadFiles != 185) {
 			t.Fatal(v)
 		}
 		seen[v.Commit] = true
@@ -224,4 +224,39 @@ func TestVeteranHonorsDowngradeWarningsDescribeActualSaveLoss(t *testing.T) {
 			t.Fatal("Compatible Veteran Honors target warned", got)
 		}
 	}
+}
+
+func TestArsenalDoctrineDowngrade(t *testing.T) {
+	const current = "303a64648942070b43743c985192c382b0d4743c"
+	const older = "384504793c45826e14791a06531e8275a18766d8"
+	if got := selectionCompatibility(State{Commit: current}, Run{HeadSHA: older}); got != arsenalLegacyWarning {
+		t.Fatal(got)
+	}
+	root := makeExistingInstallation(t, false)
+	put(t, root, "platoons/arsenal.plt", "[FWDoctrineV1]\nVersion=1\n")
+	note, err := installationCompatibility(root, State{}, Run{HeadSHA: older, Source: "public-stable"})
+	if err != nil || !strings.Contains(note, arsenalLegacyWarning) {
+		t.Fatal(note, err)
+	}
+	if note, err := installationCompatibility(root, State{}, Run{HeadSHA: current, Source: "public-stable"}); err != nil || note != "" {
+		t.Fatal(note, err)
+	}
+}
+
+func TestG73PublicCoreCompatibility(t *testing.T) {
+	const current = "4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb"
+	const veteran = "384504793c45826e14791a06531e8275a18766d8"
+	v, ok := knownBuild(current)
+	if !ok || v.Tag != "v0.1.9" || v.PayloadFiles != 185 || v.SaveFamily != 4 {
+		t.Fatal(v)
+	}
+	if selectionCompatibility(State{Commit: current}, Run{HeadSHA: veteran}) != arsenalLegacyWarning {
+		t.Fatal("Expected a save compatibility warning for earlier careers")
+	}
+	for _, pair := range knownRuntimePairs {
+		if pair.Commit == current && shaPattern.MatchString(pair.RuntimeSHA) && shaPattern.MatchString(pair.RendererSHA) {
+			return
+		}
+	}
+	t.Fatal("The paired DLL identity is missing")
 }

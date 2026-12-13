@@ -1,7 +1,24 @@
 #pragma once
 #include <array>
+#include <cstdint>
 
 namespace fw031 {
+// Stack-owned by one mission portrait strip, never retained across frames.
+// Grades can share the path lookup, but every draw checks surface readiness.
+struct RankStrip {
+    void* display=nullptr;
+    std::array<std::uint32_t,15> ids{};
+    std::array<bool,15> resolved{};
+    template<class Ready,class Resolve>
+    bool texture(void* current,std::size_t grade_index,std::uint32_t& id,Ready ready,Resolve resolve) {
+        if(!current||grade_index>=ids.size()) return false;
+        if(display!=current) {display=current;resolved.fill(false);}
+        if(resolved[grade_index]&&ready(current,ids[grade_index])) {id=ids[grade_index];return true;}
+        resolved[grade_index]=resolve(id);
+        if(resolved[grade_index]) ids[grade_index]=id;
+        return resolved[grade_index];
+    }
+};
 // Match build-rank-art.py. Logical badge dimensions preserve the accepted
 // portrait proportions; its source cell follows the physical HUD pixel size.
 constexpr int rank_atlas_size=512;

@@ -33,11 +33,19 @@ def apply_hud_detail(root, change):
 
     def fans(body):
         anchor = "        ++g_1003724c();"
-        if body.count(anchor) != 1:
+        start = "    uint32_t* head = &at<uint32_t>(bucket, 0x18);"
+        switch = "        if (t != tex && (g_render_state()[0] & 0x40000) == 0) {"
+        if any(body.count(item) != 1 for item in (anchor, start, switch)):
             raise RuntimeError("HUD detail native fan batch anchor mismatch")
+        body = body.replace(start,
+            "    fw031::hud_detail::FanRun fw_run;\n"
+            "    auto* const fw_feature = at<uint8_t*>(bucket, 0x14);\n"
+            "    const bool fw_hud = fw031::hud_detail::is_hud_feature(dev, fw_feature);\n" + start, 1)
+        body = body.replace(switch,
+            "        if (fw_hud && (t != tex || (g_render_state()[0] & 0x40000))) fw_run.finish();\n" + switch, 1)
         return body.replace(anchor,
-            "        fw031::hud_detail::DrawScope fw_detail_draw(dev, at<uint8_t*>(bucket, 0x14),\n"
-            "            fw031::hud_detail::texture_entry(dev, t), (g_render_state()[0] & 0x40000) == 0);\n" + anchor, 1)
+            "        if (fw_hud && (g_render_state()[0] & 0x40000) == 0)\n"
+            "            fw_run.bind(dev, fw_feature, fw031::hud_detail::texture_entry(dev, t));\n" + anchor, 1)
     function("10009c80", fans)
 
     def physical(body):

@@ -1,6 +1,9 @@
 #pragma once
 #include "fw_career_rules.h"
 #include "fw_platoon_layout.h"
+#include "fw_career_extra.h"
+#include "fw_equipment_layout.h"
+#include "fw_doctrine.h"
 #include "re.h"
 #include <windows.h>
 #include <cstdio>
@@ -100,10 +103,15 @@ inline const char* title(void* u,bool short_name) {
 inline bool award_at(void* u,int i) {
     if(!u||i<0) return false;
     if(i<8) return field<int>(u,0x98+i*4)==1;
-    return static_cast<std::size_t>(i-8)<medal_defaults.size() &&
-        (awards(word(u))&(1u<<static_cast<unsigned>(i-8)))!=0;
+    if(i-8<static_cast<int>(medal_defaults.size()))
+        return (awards(word(u))&(1u<<static_cast<unsigned>(i-8)))!=0;
+    const int extended=i-8-static_cast<int>(medal_defaults.size());
+    return extended>=0 && extended<static_cast<int>(extra::defaults.size()) &&
+        (extra::awards(equipment::read_word(u,extra::awards_offset)) &
+            (1u<<static_cast<unsigned>(extended)))!=0;
 }
-inline void settle_soldier(void* u,const char* level,int personal,bool section) {
+inline void settle_soldier(void* u,const char* level,int personal,bool section,
+                           const doctrine::Loadout& sortie_loadout) {
     if(!enabled()||!u||!level) return;
     auto& w=field<uint32_t>(u,0xb8);
     if(w!=0&&!valid_word(w)) { re::log("FW career: unrecognized soldier tail; awards skipped"); return; }
@@ -111,6 +119,27 @@ inline void settle_soldier(void* u,const char* level,int personal,bool section) 
                                               field<int>(u,0x7c)});
     const std::string names=newly_earned(w,next);
     w=next;
+    const auto old_extra=equipment::read_word(u,extra::awards_offset);
+    const auto old_progress=equipment::read_word(u,extra::progress_offset);
+    const auto old_doctrine=doctrine::word(u);
+    const auto new_doctrine=doctrine::settle(runtime().rules.enabled,old_doctrine,old_progress,
+        {level,field<int>(u,0x78),field<int>(u,0x80),personal,section,field<int>(u,0x7c)},
+        sortie_loadout,grade(runtime().rules,field<int>(u,0x54),field<int>(u,0x7c)));
+    if(new_doctrine!=old_doctrine) {
+        equipment::write_word(u,doctrine::offset,new_doctrine);
+        const auto qualified=doctrine::newly_qualified(old_doctrine,new_doctrine);
+        if(!qualified.empty()) re::log("FW qualification: %s: %s",static_cast<const char*>(u),qualified.c_str());
+    }
+    const auto new_extra=extra::settle(runtime().rules,old_extra,old_progress,
+        {level,field<int>(u,0x78),field<int>(u,0x80),personal,section,field<int>(u,0x7c)},
+        sortie_loadout.suit,planet_wins(next));
+    if(new_extra.word!=old_extra && extra::valid_award_word(old_extra)) {
+        const unsigned earned=extra::awards(new_extra.word)&~extra::awards(old_extra);
+        for(std::size_t i=0;i<extra::defaults.size();++i) if(earned&(1u<<i))
+            re::log("FW veteran award: %s: %s",static_cast<const char*>(u),extra::defaults[i].title);
+    }
+    equipment::write_word(u,extra::awards_offset,new_extra.word);
+    equipment::write_word(u,extra::progress_offset,new_extra.progress);
     if(!names.empty()) re::log("FW award: %s: %s",static_cast<const char*>(u),names.c_str());
 }
 inline void effective(void* u,float* out) {
@@ -120,7 +149,9 @@ inline void effective(void* u,float* out) {
     const unsigned earned=native_mask(native);
     const auto& rules=runtime().rules;
     const Stats b=bonus(rules,field<int>(u,0x54),field<int>(u,0x7c),word(u),earned);
-    for(std::size_t i=0;i<b.size();++i) out[i]*=1.f+0.01f*static_cast<float>(b[i]);
+    const Stats x=extra::bonus(equipment::read_word(u,extra::awards_offset));
+    const Stats d=doctrine::active_bonus(u,grade(rules,field<int>(u,0x54),field<int>(u,0x7c)));
+    for(std::size_t i=0;i<b.size();++i) out[i]*=1.f+0.01f*static_cast<float>(b[i]+x[i]+d[i]);
     out[6]+=static_cast<float>(armour_points(rules,earned,field<int>(u,0x54),field<int>(u,0x7c)));
 }
 inline void read_metadata(void* native_platoon,const char* path) {

@@ -36,7 +36,7 @@ inline Mask original_atlas() {
 struct Variant {
     std::array<Cell,256> cells{};
     std::string path;
-    FontTable draw;
+    DrawTable table;
     int dimension=512;
     bool available=false;
 };
@@ -177,9 +177,8 @@ inline std::uint8_t* draw_font(void* view,std::uint8_t* font,float scale=1.f) no
         // Ask the current display each time, so Options/display recreation
         // cannot reuse a stale texture ID from an earlier renderer instance.
         if(!hud_get_texture_ready(display,ready.path.c_str(),texture)) return font;
-        FontTable current;std::memcpy(&current,font,sizeof(current));
-        patch(ready.draw,current,ready.cells,texture,ready.dimension);
-        return reinterpret_cast<std::uint8_t*>(&ready.draw);
+        ready.table.update(font,state.original,ready.cells,texture,ready.dimension);
+        return reinterpret_cast<std::uint8_t*>(&ready.table.draw);
     } catch(const std::bad_alloc&) {return font;}
 }
 

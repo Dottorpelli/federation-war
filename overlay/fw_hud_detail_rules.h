@@ -2,7 +2,9 @@
 #include "fw_hud_detail_catalog.h"
 #include "fw_visual_texture_source.h"
 #include "fw_image_reconstruction.h"
+#include <bit>
 #include <cmath>
+#include <new>
 
 namespace fw031::hud_detail {
 namespace pixels=fw031::texture_hd;
@@ -263,4 +265,32 @@ inline UvClamp cell_uv_clamp(const std::vector<Cell>& cells,int width,int height
     result.top=result.min_v+inset_v; result.bottom=result.max_v-inset_v;
     return result;
 }
+// Owned by one immutable, prepared surface record. A density upgrade,
+// loss recovery or release replaces the record and discards these values.
+class CellClampCache {
+    struct Entry {
+        std::array<float,6> key{};
+        UvClamp result;
+    };
+    std::vector<Entry> slots_;
+public:
+    void prepare(std::size_t count) noexcept {
+        slots_.clear();
+        if(count<32) return;
+        try {slots_.resize(128);} catch(const std::bad_alloc&) {}
+    }
+    UvClamp get(const std::vector<Cell>& cells,int width,int height,int factor,
+                float u0,float v0,float u1,float v1,float w,float h) {
+        if(slots_.empty()) return cell_uv_clamp(cells,width,height,factor,u0,v0,u1,v1,w,h);
+        // Hash collisions are misses. Clipped rectangles and physical draw
+        // bounds must match as well, even when the atlas origin is identical.
+        const auto u=std::bit_cast<std::uint32_t>(u0),v=std::bit_cast<std::uint32_t>(v0);
+        auto& entry=slots_[(u*2654435761u+v*2246822519u)>>25];
+        const std::array<float,6> key{u0,v0,u1,v1,w,h};
+        if(entry.result.active&&entry.key==key) return entry.result;
+        entry.key=key;
+        entry.result=cell_uv_clamp(cells,width,height,factor,u0,v0,u1,v1,w,h);
+        return entry.result;
+    }
+};
 } // namespace fw031::hud_detail

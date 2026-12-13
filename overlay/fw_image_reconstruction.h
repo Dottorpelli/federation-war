@@ -60,6 +60,37 @@ inline Sample decode(std::uint32_t p) {
         result.premultiplied[channel]=result.color[channel]*result.alpha;
     return result;
 }
+// A 5-row ring covers the entire clamped source footprint. Each source
+// texel is unpacked and premultiplied once, rather than up to 25 times.
+struct DecodedPixel {
+    std::uint32_t packed=0;
+    Sample sample{};
+};
+class DecodedRows {
+public:
+    explicit DecodedRows(const pixels::Image& source):source_(source) {}
+    const DecodedPixel* row(int y) {
+        const auto slot=static_cast<std::size_t>(y)%rows_.size();
+        auto& data=rows_[slot];
+        if(tags_[slot]!=y) {
+            data.resize(source_.width);
+            for(unsigned x=0;x<source_.width;++x) {
+                const auto p=pixels::pixel(source_,x,static_cast<unsigned>(y));
+                data[x]={p,decode(p)};
+            }
+            tags_[slot]=y;
+        }
+        return data.data();
+    }
+private:
+    const pixels::Image& source_;
+    std::array<std::vector<DecodedPixel>,5> rows_{};
+    std::array<int,5> tags_{{-1,-1,-1,-1,-1}};
+};
+struct Neighborhood {
+    std::array<const Sample*,25> items{};
+    const Sample& operator[](std::size_t i) const noexcept {return *items[i];}
+};
 struct Phase { int first=0;std::array<double,4> weights{}; };
 inline Phase phase(int subpixel,int factor) {
     const double position=(static_cast<double>(subpixel)+.5)/factor-.5;
@@ -71,7 +102,8 @@ inline Phase phase(int subpixel,int factor) {
                    .5*t+2.*t2-1.5*t3,-.5*t2+.5*t3}};
 }
 struct Filtered {std::array<double,3> premultiplied{};double alpha=0;};
-inline std::array<Filtered,5> horizontal(const std::array<Sample,25>& samples,const Phase& phase) {
+template<class Samples>
+inline std::array<Filtered,5> horizontal(const Samples& samples,const Phase& phase) {
     std::array<Filtered,5> result{};
     for(unsigned y=0;y<5;++y) for(unsigned x=0;x<4;++x) {
         const auto& sample=samples[y*5u+static_cast<std::size_t>(phase.first+static_cast<int>(x)+2)];
@@ -81,7 +113,8 @@ inline std::array<Filtered,5> horizontal(const std::array<Sample,25>& samples,co
     }
     return result;
 }
-inline std::uint32_t reconstruct(const std::array<Sample,25>& samples,const std::array<Filtered,5>& rows,
+template<class Samples>
+inline std::uint32_t reconstruct(const Samples& samples,const std::array<Filtered,5>& rows,
                                  const Phase& xp,const Phase& yp,Alpha policy) {
     double coverage=0;
     std::array<double,3> weighted{};
@@ -161,30 +194,36 @@ inline bool upscale(const pixels::Image& source,int factor,pixels::Image& output
     for(int p=0;p<factor;++p) phases[static_cast<std::size_t>(p)]=detail::phase(p,factor);
     pixels::Image high{source.width*static_cast<unsigned>(factor),source.height*static_cast<unsigned>(factor),rgba8,{}};
     high.pixels.resize(pixels::byte_size(high.width,high.height,rgba8));
-    for(int y=0;y<height;++y) for(int x=0;x<width;++x) {
-        const auto center=pixels::pixel(*original,static_cast<unsigned>(x),static_cast<unsigned>(y));
-        std::array<std::uint32_t,25> neighborhood{};
-        bool uniform=true;
-        for(int dy=-2;dy<=2;++dy) for(int dx=-2;dx<=2;++dx) {
-            const int xx=std::clamp(x+dx,0,width-1),yy=std::clamp(y+dy,0,height-1);
-            const auto p=barriers.crosses(x,y,xx,yy)?center:
-                pixels::pixel(*original,static_cast<unsigned>(xx),static_cast<unsigned>(yy));
-            neighborhood[static_cast<std::size_t>(dy+2)*5u+static_cast<std::size_t>(dx+2)]=p;
-            uniform=uniform&&p==center;
-        }
-        if(uniform) {
-            for(int dy=0;dy<factor;++dy) for(int dx=0;dx<factor;++dx)
-                pixels::pixel(high,static_cast<unsigned>(x*factor+dx),static_cast<unsigned>(y*factor+dy),center);
-            continue;
-        }
-        std::array<detail::Sample,25> samples{};
-        for(std::size_t p=0;p<samples.size();++p) samples[p]=detail::decode(neighborhood[p]);
-        std::array<std::array<detail::Filtered,5>,4> rows{};
-        for(int p=0;p<factor;++p) rows[static_cast<std::size_t>(p)]=detail::horizontal(samples,phases[static_cast<std::size_t>(p)]);
-        for(int dy=0;dy<factor;++dy) for(int dx=0;dx<factor;++dx) {
-            const auto p=detail::reconstruct(samples,rows[static_cast<std::size_t>(dx)],phases[static_cast<std::size_t>(dx)],
-                                             phases[static_cast<std::size_t>(dy)],alpha);
-            pixels::pixel(high,static_cast<unsigned>(x*factor+dx),static_cast<unsigned>(y*factor+dy),p);
+    detail::DecodedRows decoded(*original);
+    for(int y=0;y<height;++y) {
+        std::array<const detail::DecodedPixel*,5> scan{};
+        for(int dy=-2;dy<=2;++dy)
+            scan[static_cast<std::size_t>(dy+2)]=decoded.row(std::clamp(y+dy,0,height-1));
+        for(int x=0;x<width;++x) {
+            const auto& center=scan[2][x];
+            detail::Neighborhood samples;
+            bool uniform=true;
+            for(int dy=-2;dy<=2;++dy) for(int dx=-2;dx<=2;++dx) {
+                const int xx=std::clamp(x+dx,0,width-1),yy=std::clamp(y+dy,0,height-1);
+                const auto& p=barriers.crosses(x,y,xx,yy)?center:
+                    scan[static_cast<std::size_t>(dy+2)][xx];
+                samples.items[static_cast<std::size_t>(dy+2)*5u+static_cast<std::size_t>(dx+2)]=&p.sample;
+                uniform=uniform&&p.packed==center.packed;
+            }
+            if(uniform) {
+                for(int dy=0;dy<factor;++dy) for(int dx=0;dx<factor;++dx)
+                    pixels::pixel(high,static_cast<unsigned>(x*factor+dx),
+                                 static_cast<unsigned>(y*factor+dy),center.packed);
+                continue;
+            }
+            std::array<std::array<detail::Filtered,5>,4> rows{};
+            for(int p=0;p<factor;++p)
+                rows[static_cast<std::size_t>(p)]=detail::horizontal(samples,phases[static_cast<std::size_t>(p)]);
+            for(int dy=0;dy<factor;++dy) for(int dx=0;dx<factor;++dx) {
+                const auto p=detail::reconstruct(samples,rows[static_cast<std::size_t>(dx)],
+                    phases[static_cast<std::size_t>(dx)],phases[static_cast<std::size_t>(dy)],alpha);
+                pixels::pixel(high,static_cast<unsigned>(x*factor+dx),static_cast<unsigned>(y*factor+dy),p);
+            }
         }
     }
     output=std::move(high);

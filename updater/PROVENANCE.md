@@ -49,3 +49,8 @@ new awards after saving in an older runtime. The real-package gates cover the
 accepted 139-file package while retaining the reviewed 109-file predecessors.
 No authentication, transaction, backup, preservation or rollback mechanism
 changes are included.
+
+Version 3.1.3 extends the 3.1.2 English release updater with the reviewed
+G7.3 archive and DLL-pair identities. It keeps the 185-path package policy,
+anonymous public feed, installer journal and campaign compatibility checks.
+The game ZIP, optional renderer and updater executable remain separate.

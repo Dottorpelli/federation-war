@@ -509,6 +509,257 @@ static void run_all() {
 }
 } // namespace runtime_test
 #endif
+
+namespace reconstruction=fw031::image_reconstruction;
+
+// The previous gather-and-decode loop is retained as a test-only oracle.
+// Both paths use the same cubic arithmetic; only decoded sample reuse differs.
+static hd::Image reference_reconstruction(const hd::Image& source,int factor,
+        reconstruction::Alpha alpha,const std::vector<reconstruction::Cell>& cells) {
+    namespace detail=reconstruction::detail;
+    namespace pixels=fw031::texture_hd;
+    detail::Barriers barriers;
+    const int width=static_cast<int>(source.width),height=static_cast<int>(source.height);
+    check(barriers.build(width,height,cells),"Reference cell bounds rejected");
+    const auto* original=&source;
+    std::array<detail::Phase,4> phases{};
+    for(int p=0;p<factor;++p) phases[static_cast<std::size_t>(p)]=detail::phase(p,factor);
+    hd::Image high{source.width*static_cast<unsigned>(factor),
+                   source.height*static_cast<unsigned>(factor),reconstruction::rgba8,{}};
+    high.pixels.resize(hd::byte_size(high.width,high.height,high.format));
+    for(int y=0;y<height;++y) for(int x=0;x<width;++x) {
+        const auto center=pixels::pixel(*original,static_cast<unsigned>(x),static_cast<unsigned>(y));
+        std::array<std::uint32_t,25> neighborhood{};
+        bool uniform=true;
+        for(int dy=-2;dy<=2;++dy) for(int dx=-2;dx<=2;++dx) {
+            const int xx=std::clamp(x+dx,0,width-1),yy=std::clamp(y+dy,0,height-1);
+            const auto p=barriers.crosses(x,y,xx,yy)?center:
+                pixels::pixel(*original,static_cast<unsigned>(xx),static_cast<unsigned>(yy));
+            neighborhood[static_cast<std::size_t>(dy+2)*5u+static_cast<std::size_t>(dx+2)]=p;
+            uniform=uniform&&p==center;
+        }
+        if(uniform) {
+            for(int dy=0;dy<factor;++dy) for(int dx=0;dx<factor;++dx)
+                pixels::pixel(high,static_cast<unsigned>(x*factor+dx),static_cast<unsigned>(y*factor+dy),center);
+            continue;
+        }
+        std::array<detail::Sample,25> samples{};
+        for(std::size_t p=0;p<samples.size();++p) samples[p]=detail::decode(neighborhood[p]);
+        std::array<std::array<detail::Filtered,5>,4> rows{};
+        for(int p=0;p<factor;++p) rows[static_cast<std::size_t>(p)]=detail::horizontal(samples,phases[static_cast<std::size_t>(p)]);
+        for(int dy=0;dy<factor;++dy) for(int dx=0;dx<factor;++dx) {
+            const auto p=detail::reconstruct(samples,rows[static_cast<std::size_t>(dx)],phases[static_cast<std::size_t>(dx)],
+                                             phases[static_cast<std::size_t>(dy)],alpha);
+            pixels::pixel(high,static_cast<unsigned>(x*factor+dx),static_cast<unsigned>(y*factor+dy),p);
+        }
+    }
+    return high;
+}
+static void reconstruction_reuse_tests() {
+    std::uint32_t rng=0x5a17cd03u;
+    std::uint64_t compared=0;
+    for(const auto dims:{std::array<unsigned,2>{1,1},{1,9},{9,1},{2,3},{4,4},{7,11},{11,7},{16,16},{37,9},{9,37},{64,64}}) {
+        for(unsigned pattern=0;pattern<4;++pattern) {
+            hd::Image source{dims[0],dims[1],reconstruction::rgba8,{}};
+            source.pixels.resize(hd::byte_size(source.width,source.height,source.format));
+            for(unsigned y=0;y<source.height;++y) for(unsigned x=0;x<source.width;++x) {
+                rng=rng*1664525u+1013904223u;
+                const auto packed=pattern==0?0xff428e19u:
+                    pattern==1?(rng|0xff000000u):
+                    pattern==2?(rng&0x00ffffffu)|(((x+y)%3u==0?0u:255u)<<24u):rng;
+                hd::pixel(source,x,y,packed);
+            }
+            const auto original=source.pixels;
+            std::vector<std::vector<reconstruction::Cell>> grids(1);
+            if(source.width>=4&&source.height>=4) {
+                const int w=static_cast<int>(source.width),h=static_cast<int>(source.height);
+                grids.push_back({{0,0,w/2,h},{w/2,0,w-w/2,h}});
+                grids.push_back({{0,0,w,h},{1,1,w-2,h-2},{0,h/2,w,h-h/2}});
+            }
+            for(const auto& cells:grids) for(int factor:{2,4})
+                for(auto alpha:{reconstruction::Alpha::reconstruct,reconstruction::Alpha::preserve_parent}) {
+                    auto expected=reference_reconstruction(source,factor,alpha,cells);
+                    hd::Image actual;
+                    check(reconstruction::upscale(source,factor,actual,alpha,cells),"Cached reconstruction failed");
+                    check(actual.width==expected.width&&actual.height==expected.height&&
+                          actual.format==expected.format&&actual.pixels==expected.pixels,
+                          "Cached reconstruction differs from previous output bytes");
+                    compared+=static_cast<std::uint64_t>(actual.width)*actual.height;
+                }
+            check(source.pixels==original,"Cached reconstruction changed source bytes");
+        }
+    }
+    std::cout<<"Decoded-row reconstruction: "<<compared<<" output pixels identical to previous loop\n";
+}
+
+static void smoke_alpha_tests() {
+    const auto smoke=hd::asset_policy("sprites/effects/","AlphaSmoke2_l.ppm");
+    check(smoke.eligible&&smoke.filter&&smoke.effect&&smoke.smooth_smoke&&
+          smoke.grid==hd::CellGrid{4,4},"Verified smoke policy was not selected");
+    for(const auto name:{"Effects.ppm","fx_01.ppm","LIGHTING1.ppm","world_bugs.ppm","unknown_l.ppm"})
+        check(!hd::asset_policy("sprites/effects/",name).smooth_smoke,"Unreviewed effect selected for alpha grading");
+    check(!hd::asset_policy("export/pows/tsource/","AlphaSmoke2.ppm").smooth_smoke,
+          "Model material selected for alpha grading");
+    auto original=image(16,hd::source_rgba8,0);
+    // Each 4x4 atlas cell has a distinct color and partial opacity ramp.
+    for(unsigned y=0;y<16;++y) for(unsigned x=0;x<16;++x) {
+        const unsigned cell=x/4u+(y/4u)*4u;
+        const unsigned alpha=((x%4u)+4u*(y%4u))*17u;
+        const unsigned rgb=cell%2u?0x00ff0000u:0x000000ffu;
+        hd::pixel(original,x,y,(alpha<<24u)|rgb);
+    }
+    const auto native=original;
+    const std::vector<hd::Image> chain{native,image(8,hd::source_rgba8,0x33778899u),
+                                      image(4,hd::source_rgba8,0x11887766u)};
+    for(unsigned factor:{2u,4u}) {
+        std::vector<hd::Image> classic,soft;
+        check(hd::upgrade_quality_chain(chain,true,classic,smoke,true,&original,nullptr,nullptr,factor,false),
+              "Prior smoke path rejected");
+        check(hd::upgrade_quality_chain(chain,true,soft,smoke,true,&original,nullptr,nullptr,factor,true),
+              "Soft smoke path rejected");
+        unsigned changed=0;
+        for(unsigned y=0;y<16;++y) for(unsigned x=0;x<16;++x) {
+            const unsigned parent=hd::pixel(native,x,y)>>24u;
+            unsigned sum=0;
+            for(unsigned yy=0;yy<factor;++yy) for(unsigned xx=0;xx<factor;++xx) {
+                const auto p=hd::pixel(soft[0],x*factor+xx,y*factor+yy);
+                const auto old=hd::pixel(classic[0],x*factor+xx,y*factor+yy);
+                const unsigned a=p>>24u;
+                check((p&0xffffffu)==(old&0xffffffu),"Smoke alpha grade changed existing RGB");
+                check(a<=parent+hd::smoke_alpha_delta&&parent<=a+hd::smoke_alpha_delta,
+                      "Smoke alpha exceeded bounded variation");
+                if(parent==0u||parent==255u) check(a==parent,"Smoke endpoint coverage changed");
+                sum+=a;changed+=static_cast<unsigned>(p!=old);
+            }
+            check(sum==parent*factor*factor,"Smoke parent mean alpha changed");
+        }
+        check(changed>0,"Smoke alpha reconstruction produced no local variation");
+        const auto prefix_count=factor==4u?2u:1u;
+        for(std::size_t level=0;level<chain.size();++level)
+            check(soft[level+prefix_count].pixels==chain[level].pixels,"Smoke changed native mip bytes");
+        if(factor==4u) {
+            std::vector<hd::Image> direct;
+            check(hd::upgrade_quality_chain(chain,true,direct,smoke,true,&original,nullptr,nullptr,2u,true),
+                  "Direct 2x smoke chain rejected");
+            for(std::size_t level=0;level<direct.size();++level)
+                check(direct[level].pixels==soft[level+1u].pixels,"Prepared 2x smoke fallback differs");
+        }
+        auto unreviewed=smoke;unreviewed.smooth_smoke=false;
+        std::vector<hd::Image> other;
+        check(hd::upgrade_quality_chain(chain,true,other,unreviewed,true,&original,nullptr,nullptr,factor,true)&&
+              other[0].pixels==classic[0].pixels,"Unreviewed atlas alpha changed");
+        auto low=native_copy(original,{16,0xf00,0xf0,0xf,0xf000});
+        std::vector<hd::Image> low_before,low_after;
+        check(hd::upgrade_quality_chain({low},false,low_before,smoke,true,&original,nullptr,nullptr,factor,false)&&
+              hd::upgrade_quality_chain({low},false,low_after,smoke,true,&original,nullptr,nullptr,factor,true)&&
+              low_before[0].pixels==low_after[0].pixels,"Low-precision alpha changed");
+        check(!hd::upgrade_quality_chain(chain,true,other,smoke,false,&original,nullptr,nullptr,factor,true),
+              "Disabled alpha policy was bypassed");
+    }
+    auto master=image(32,hd::source_rgba8,0);
+    for(unsigned y=0;y<32;++y) for(unsigned x=0;x<32;++x)
+        hd::pixel(master,x,y,(((x+y)%16u)*17u<<24u)|0x00336699u);
+    std::vector<hd::Image> enhanced;
+    check(hd::upgrade_quality_chain(chain,true,enhanced,smoke,true,&original,&master,nullptr,4u,true),
+          "Soft smoke master path rejected");
+    check(enhanced[1].pixels==master.pixels,"Authored 2x smoke master was changed");
+    for(unsigned y=0;y<32;++y) for(unsigned x=0;x<32;++x) {
+        unsigned sum=0;
+        for(unsigned yy=0;yy<2;++yy) for(unsigned xx=0;xx<2;++xx)
+            sum+=hd::pixel(enhanced[0],x*2u+xx,y*2u+yy)>>24u;
+        check(sum==4u*(hd::pixel(master,x,y)>>24u),"Smoke master parent mean changed");
+    }
+    std::cout<<"Smoke alpha: verified atlas, exact parent coverage sums, bounded variation, native fallback\n";
+}
+
+static void independent_effect_frame_tests() {
+    namespace reconstruction=fw031::image_reconstruction;
+    unsigned different=0;
+    for(const auto name:{"Effects.ppm","FX_01_l.PPM"}) {
+        const auto policy=hd::asset_policy("sprites/effects/",name);
+        check(policy.eligible&&policy.effect&&policy.filter&&policy.independent_effect_frames,
+              "Verified effect atlas lacks standalone frame policy");
+        const auto grid=policy.grid;
+        check(grid==hd::CellGrid{4,4}||grid==hd::CellGrid{2,2},"Unexpected effect grid");
+        auto original=image(16,hd::source_rgba8,0);
+        const auto cw=original.width/grid.columns,ch=original.height/grid.rows;
+        for(unsigned y=0;y<original.height;++y) for(unsigned x=0;x<original.width;++x) {
+            const unsigned localx=x%cw,localy=y%ch;
+            const unsigned cell=x/cw+(y/ch)*grid.columns;
+            const unsigned a=(localx*31u+localy*17u+37u)%256u;
+            const unsigned v=(localx*41u+localy*29u+13u)%256u;
+            const unsigned rgb=cell%2u?(v<<16u):v;
+            hd::pixel(original,x,y,(a<<24u)|rgb);
+        }
+        const auto before=original.pixels;
+        const std::vector<hd::Image> chain{original,image(8,hd::source_rgba8,0x33778899u),
+                                         image(4,hd::source_rgba8,0x11887766u)};
+        for(unsigned factor:{2u,4u}) {
+            hd::Image isolated;
+            check(hd::reconstruct_effect_frames(original,factor,grid,isolated),
+                  "Standalone frame reconstruction rejected");
+            for(unsigned row=0;row<grid.rows;++row) for(unsigned col=0;col<grid.columns;++col) {
+                hd::Image frame{cw,ch,hd::source_rgba8,{}};
+                frame.pixels.resize(hd::byte_size(cw,ch,frame.format));
+                for(unsigned y=0;y<ch;++y) for(unsigned x=0;x<cw;++x)
+                    hd::pixel(frame,x,y,hd::pixel(original,col*cw+x,row*ch+y));
+                const auto expected=reference_reconstruction(frame,static_cast<int>(factor),
+                    reconstruction::Alpha::preserve_parent,{});
+                for(unsigned y=0;y<ch*factor;++y) for(unsigned x=0;x<cw*factor;++x)
+                    check(hd::pixel(isolated,col*cw*factor+x,row*ch*factor+y)==hd::pixel(expected,x,y),
+                          "Atlas tile differs from independent legacy reference reconstruction");
+            }
+            std::vector<hd::Image> old,enhanced;
+            check(hd::upgrade_quality_chain(chain,true,old,policy,true,&original,nullptr,nullptr,factor,false,false)&&
+                  hd::upgrade_quality_chain(chain,true,enhanced,policy,true,&original,nullptr,nullptr,factor,false,true),
+                  "Effect chain failed");
+            check(enhanced[0].pixels==isolated.pixels,"Runtime chain did not use standalone frame result");
+            for(unsigned y=0;y<isolated.height;++y) for(unsigned x=0;x<isolated.width;++x) {
+                const auto p=hd::pixel(isolated,x,y);
+                check((p>>24u)==(hd::pixel(original,x/factor,y/factor)>>24u),
+                      "Standalone frame changed native alpha");
+                different+=static_cast<unsigned>(p!=hd::pixel(old[0],x,y));
+            }
+            const auto prefix_count=factor==4u?2u:1u;
+            for(std::size_t level=0;level<chain.size();++level)
+                check(enhanced[level+prefix_count].pixels==chain[level].pixels,"Standalone frames changed native mips");
+            if(factor==4u) {
+                std::vector<hd::Image> direct;
+                check(hd::upgrade_quality_chain(chain,true,direct,policy,true,&original,nullptr,nullptr,2u,false,true),
+                      "Standalone 2x chain rejected");
+                for(std::size_t level=0;level<direct.size();++level)
+                    check(direct[level].pixels==enhanced[level+1u].pixels,"Standalone mip fallback differs");
+            }
+            const auto packed=native_copy(original,{16,0xf00,0xf0,0xf,0xf000});
+            std::vector<hd::Image> low;
+            check(hd::upgrade_quality_chain({packed},false,low,policy,true,&original,nullptr,nullptr,factor,false,true),
+                  "Packed effect reconstruction failed");
+            for(unsigned y=0;y<low[0].height;++y) for(unsigned x=0;x<low[0].width;++x)
+                check((hd::pixel(low[0],x,y)&0xf000u)==(hd::pixel(packed,x/factor,y/factor)&0xf000u),
+                      "Packed effect alpha changed");
+        }
+        auto master=image(32,hd::source_rgba8,0x88443322u);
+        std::vector<hd::Image> master_chain;
+        check(hd::upgrade_quality_chain(chain,true,master_chain,policy,true,&original,&master,nullptr,4u,false,true),
+              "Standalone master reconstruction failed");
+        check(master_chain[1].pixels==master.pixels,"Exact effect master was rewritten");
+        check(original.pixels==before,"Standalone effect frames changed original");
+        hd::Image rejected;
+        check(!hd::reconstruct_effect_frames(original,4u,{3,3},rejected)&&rejected.pixels.empty(),
+              "Unverified grid accepted");
+        check(!hd::reconstruct_effect_frames(original,3u,grid,rejected)&&rejected.pixels.empty(),
+              "Invalid factor accepted");
+    }
+    check(different>0,"Standalone frame fixture did not exercise the changed edge sampling");
+    for(const auto name:{"AlphaSmoke2.ppm","LIGHTING1.ppm","LIGHTING2.ppm","LIGHTING3.ppm",
+                         "world_target.ppm","unknown_l.ppm"})
+        check(!hd::asset_policy("sprites/effects/",name).independent_effect_frames,
+              "Standalone frame policy extended to an unreviewed sprite");
+    check(!hd::asset_policy("export/pows/tsource/","Effects.ppm").independent_effect_frames,
+          "Model material received effect frame policy");
+    std::cout<<"Standalone effect frames: "<<different<<" changed edge pixels, reference isolation and native alpha/mips preserved\n";
+}
+
 static void quality_rule_tests() {
     check(hd::quality_factor(2,true,128,64)==4u,"Quality preset did not promote the distributed 2x setting");
     check(hd::quality_factor(2,false,128,64)==2u,"Legacy texture setting was not retained");
@@ -563,6 +814,16 @@ static void quality_rule_tests() {
         hd::DetailSource used=hd::DetailSource::Native;
         check(hd::upgrade_quality_chain(chain,true,result,world,true,&original,&master,&used,4u)&&
               used==hd::DetailSource::Master&&result[0].width==16u,"4x authored master recovery failed");
+        std::vector<hd::Image> direct_two;
+        check(hd::upgrade_quality_chain(chain,true,direct_two,world,true,&original,&master,nullptr,2u),
+              "Direct 2x master chain rejected");
+        check(direct_two.size()+1u==result.size(),"4x chain does not contain a complete 2x chain");
+        for(std::size_t level=0;level<direct_two.size();++level)
+            check(direct_two[level].width==result[level+1u].width&&
+                  direct_two[level].height==result[level+1u].height&&
+                  direct_two[level].format==result[level+1u].format&&
+                  direct_two[level].pixels==result[level+1u].pixels,
+                  "Reusable mip chain differs from direct 2x master reconstruction");
         const auto packed_master=native_copy(master,format);
         for(unsigned y=0;y<8u;++y) for(unsigned x=0;x<8u;++x)
             check(hd::pixel(result[1],x,y)==(hd::pixel(packed_master,x,y)|reserved),
@@ -587,6 +848,9 @@ static void quality_rule_tests() {
 int main() {
     source_rule_tests();
     quality_rule_tests();
+    reconstruction_reuse_tests();
+    smoke_alpha_tests();
+    independent_effect_frame_tests();
     constexpr hd::Format rgb565{16,0xf800,0x7e0,0x1f,0};
     constexpr hd::Format rgba1555{16,0x7c00,0x3e0,0x1f,0x8000};
     constexpr hd::Format rgba4444{16,0xf00,0xf0,0xf,0xf000};

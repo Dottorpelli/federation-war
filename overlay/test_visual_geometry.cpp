@@ -1,4 +1,8 @@
-#include "fw_visual_geometry_rules.h"
+#include "fw_visual_geometry_cache.h"
+#include "fw_model_focus.h"
+#include "fw_model_capture_wire.h"
+#include "fw_model_replacement_wire.h"
+#include "fw_remastered_models.h"
 #include <bit>
 #include <cstdio>
 #include <cstdlib>
@@ -184,6 +188,266 @@ void geometry_tests() {
     corner.faces[1]=face(corner.vertices,0,2,3);
     require(refine(corner).faces.empty(),"sharp or open corners retain native geometry");
 }
+void cache_tests() {
+    // All keys and data are synthetic. A cache hit must not invoke the
+    // expensive reconstruction path, even when the result is native-only.
+    const auto source=sphere();
+    const auto detail=refine(source);
+    require(!detail.faces.empty(),"cache fixture has refined geometry");
+    const auto bytes=detail.vertices.size()*sizeof(Vertex)+detail.faces.size()*sizeof(Face);
+    int keys[4]{};
+    const SourceIdentity identity{source.vertices.data(),source.faces.data(),
+        static_cast<std::uint32_t>(source.vertices.size()),static_cast<std::uint32_t>(source.faces.size())};
+    unsigned builds=0;
+    const auto build=[&] {++builds;return detail;};
+    const auto empty=[&] {++builds;return Mesh{};};
+    MeshCache cache(bytes*2,4);
+    const auto* first=cache.get(&keys[0],identity,build);
+    require(first&&builds==1&&cache.bytes()==bytes,"first draw builds once");
+    for(int draw=0;draw<10000;++draw)
+        require(cache.get(&keys[0],identity,build)==first,"repeated draws use stable refined data");
+    require(builds==1,"10000 cached draws require zero extra refinements");
+    require(cache.get(&keys[1],identity,build)!=nullptr&&builds==2,"second surface cached");
+    require(cache.bytes()==bytes*2&&cache.size()==2,"byte and node accounting");
+    cache.erase(&keys[1]);
+    require(cache.get(&keys[0],identity,build)==first&&builds==2,
+            "individual node invalidation preserves other surface");
+    require(cache.get(&keys[1],identity,empty)==nullptr&&builds==3,"native fallback is cached");
+    require(cache.get(&keys[1],identity,empty)==nullptr&&builds==3,"native fallback not rebuilt");
+    auto replaced=identity;replaced.face_count+=1;
+    require(cache.get(&keys[1],replaced,build)!=nullptr&&builds==4,"changed source identity rebuilds");
+    require(cache.bytes()==bytes*2,"identity replacement accounts for new mesh once");
+    cache.clear();
+    require(cache.bytes()==0&&cache.size()==0,"global lifetime reset releases all data");
+    require(cache.get(&keys[0],identity,build)!=nullptr&&builds==5,"same addresses after reset rebuild");
+
+    // With less than one mesh left, reject once and reuse the budget
+    // decision until reclamation creates enough room.
+    MeshCache bounded(bytes+bytes/2,4);
+    require(bounded.get(&keys[0],identity,build)!=nullptr,"bounded first mesh");
+    require(bounded.get(&keys[1],identity,build)==nullptr,"budget rejects second mesh");
+    const unsigned blocked_builds=builds;
+    for(int draw=0;draw<1000;++draw)
+        require(bounded.get(&keys[1],identity,build)==nullptr,"budget fallback retained");
+    require(builds==blocked_builds&&bounded.bytes()==bytes&&bounded.size()==2,
+            "budget rejection avoids repeated reconstruction without charging bytes");
+    bounded.erase(&keys[0]);
+    require(bounded.get(&keys[1],identity,build)!=nullptr&&builds==blocked_builds+1,
+            "previously blocked surface retries when enough space is available");
+    MeshCache capped(bytes*4,1);
+    require(capped.get(&keys[0],identity,empty)==nullptr&&capped.size()==1,"native entries count toward node cap");
+    const unsigned capped_builds=builds;
+    require(capped.get(&keys[1],identity,build)==nullptr&&builds==capped_builds,
+            "node cap rejects before construction");
+    capped.erase(&keys[0]);
+    require(capped.get(&keys[1],identity,build)!=nullptr,"node slot reusable after erasure");
+}
+void focus_tests() {
+    const ModelFocus normal;
+    require(!normal.active()&&normal.passes_for(2,"anything")==2,"default keeps existing model policy");
+    const ModelFocus selected{"Test Trooper",1,false};
+    require(selected.active()&&selected.passes_for(2,"test trooper")==1,"exact case-insensitive model override");
+    require(selected.passes_for(2,"Test Trooper XL")==2,"prefix is not a match");
+    const ModelFocus isolated{"Test Trooper",2,true};
+    require(isolated.passes_for(1,"Test Trooper")==2&&isolated.passes_for(2,"Other")==0,
+            "focus-only comparison isolates exact model");
+    const ModelFocus classic{"Test Trooper",0,false};
+    require(classic.passes_for(2,"Test Trooper")==0&&classic.passes_for(2,"Other")==2,
+            "selected model can retain native geometry");
+    for(const auto name:{""," invalid","invalid ","bad=name","bad;name","bad\"name","012345678901234567890"}) {
+        const ModelFocus invalid{name,2,true};
+        require(!invalid.active()&&invalid.passes_for(2,"Other")==2,
+                "invalid focus cannot disable existing geometry");
+    }
+    const ModelFocus invalid_passes{"Test Trooper",3,true};
+    require(!invalid_passes.active()&&invalid_passes.passes_for(2,"Other")==2,"invalid passes keep default");
+    const std::array<char,20> field{{'1','2','3','4','5','6','7','8','9','0',
+                                     '1','2','3','4','5','6','7','8','9','0'}};
+    require(model_name(field.data())=="12345678901234567890","full native field is bounded");
+    require(model_name("short")=="short"&&model_name(nullptr).empty(),"native name termination");
+    const ModelFocus max_name{model_name(field.data()),2,true};
+    require(max_name.active()&&max_name.passes_for(1,model_name(field.data()))==2,
+            "maximum native name accepted");
+    auto source=sphere();
+    const auto detail=refine(source);
+    MeshCache cache;
+    int key=0,builds=0;
+    SourceIdentity identity{source.vertices.data(),source.faces.data(),
+        static_cast<std::uint32_t>(source.vertices.size()),static_cast<std::uint32_t>(source.faces.size()),1};
+    const auto build=[&]{++builds;return detail;};
+    require(cache.get(&key,identity,build)&&builds==1,"first focus policy cached");
+    require(cache.get(&key,identity,build)&&builds==1,"same policy cache reused");
+    identity.passes=2;
+    require(cache.get(&key,identity,build)&&builds==2,"policy change cannot reuse incompatible mesh");
+}
+
+void capture_wire_tests() {
+    const auto mesh=sphere();
+    std::vector<std::uint8_t> bytes;
+    require(capture::encode("Synthetic Trooper",7,mesh,bytes),"local snapshot encoding");
+    require(bytes.size()==capture::header_bytes+mesh.vertices.size()*sizeof(Vertex)+
+            mesh.faces.size()*sizeof(Face),"snapshot has only bounded surface records");
+    require(std::equal(capture::magic.begin(),capture::magic.end(),bytes.begin()),"snapshot magic");
+    require(std::memcmp(bytes.data()+8,"Synthetic Trooper",17)==0&&bytes[25]==0,
+            "snapshot name and zero padding");
+    require(bytes[28]==7&&bytes[29]==0&&bytes[30]==0&&bytes[31]==0,"little-endian node identity");
+    const auto vb=mesh.vertices.size()*sizeof(Vertex);
+    require(std::memcmp(bytes.data()+capture::header_bytes,mesh.vertices.data(),vb)==0,
+            "native vertex records exact");
+    require(std::memcmp(bytes.data()+capture::header_bytes+vb,mesh.faces.data(),
+                        mesh.faces.size()*sizeof(Face))==0,"native face records exact");
+    const auto before=bytes;
+    require(!capture::encode("Invalid;name",7,mesh,bytes)&&bytes==before,
+            "invalid capture name cannot publish output");
+    require(!capture::encode("Synthetic Trooper",capture::max_nodes,mesh,bytes)&&bytes==before,
+            "out-of-range capture node rejected");
+    auto invalid=mesh;invalid.faces[0].index[0]=100000;
+    require(!capture::encode("Synthetic Trooper",7,invalid,bytes)&&bytes==before,
+            "invalid source surface cannot publish output");
+}
+
+std::vector<std::uint8_t> replacement_fixture(const Mesh& donor,const Mesh& candidate,
+                                                const std::vector<replacement::Triangle>& triangles) {
+    std::vector<std::uint8_t> bytes(replacement::header_bytes,0);
+    std::copy(replacement::magic.begin(),replacement::magic.end(),bytes.begin());
+    constexpr char name[]="Synthetic Trooper";
+    std::memcpy(bytes.data()+8,name,sizeof(name)-1u);
+    capture::put_u32(bytes,28,7);
+    capture::put_u32(bytes,32,static_cast<std::uint32_t>(donor.vertices.size()));
+    capture::put_u32(bytes,36,static_cast<std::uint32_t>(donor.faces.size()));
+    capture::put_u32(bytes,40,static_cast<std::uint32_t>(candidate.vertices.size()));
+    capture::put_u32(bytes,44,static_cast<std::uint32_t>(triangles.size()));
+    const auto append=[&](const auto& records) {
+        const auto* begin=reinterpret_cast<const std::uint8_t*>(records.data());
+        bytes.insert(bytes.end(),begin,begin+records.size()*sizeof(records[0]));
+    };
+    append(donor.vertices);append(donor.faces);append(candidate.vertices);append(triangles);
+    return bytes;
+}
+void replacement_tests() {
+    Mesh source;
+    source.vertices={vertex({0,0,0}),vertex({1,0,0}),vertex({1,1,0}),vertex({0,1,0})};
+    for(auto& v:source.vertices) v.normal={0,0,1};
+    source.faces={face(source.vertices,0,1,2),face(source.vertices,0,2,3)};
+    source.faces[0].material=7;source.faces[0].flags=1;
+    source.faces[1].material=9;source.faces[1].flags=2;
+    Mesh candidate=source;
+    candidate.vertices.push_back(vertex({.5f,.5f,0}));
+    candidate.vertices.back().normal={0,0,1};
+    const std::vector<replacement::Triangle> tris{{0,{0,1,4}},{0,{1,2,4}},
+                                                 {1,{0,4,3}},{1,{4,2,3}}};
+    const auto bytes=replacement_fixture(source,candidate,tris);
+    Mesh live=source;
+    live.faces[0].material=101;live.faces[1].material=203;
+    const auto original=live;
+    Mesh output;
+    require(replacement::decode_and_bind(bytes,"synthetic trooper",7,live,{4096,4096},output),
+            "replacement accepts exact geometry with new session materials");
+    require(output.vertices.size()==5&&output.faces.size()==4&&output.faces[0].material==101&&
+            output.faces[3].material==203&&output.faces[3].flags==2,
+            "replacement binds current material and original flags");
+    require(std::memcmp(live.faces.data(),original.faces.data(),live.faces.size()*sizeof(Face))==0,
+            "replacement never mutates live faces");
+    const auto saved=output;
+    const auto reject=[&](const std::vector<std::uint8_t>& data,const Mesh& current,
+                          std::string_view model="Synthetic Trooper",unsigned node=7,Limits limits={4096,4096}) {
+        require(!replacement::decode_and_bind(data,model,node,current,limits,output),"incompatible replacement rejected");
+        require(output.vertices.size()==saved.vertices.size()&&output.faces.size()==saved.faces.size()&&
+                std::memcmp(output.faces.data(),saved.faces.data(),saved.faces.size()*sizeof(Face))==0,
+                "rejection leaves prior output unchanged");
+    };
+    reject(bytes,live,"Other");reject(bytes,live,"Synthetic Trooper",8);
+    reject(bytes,live,"Synthetic Trooper",7,{4,4096});
+    auto bad=bytes;bad.pop_back();reject(bad,live);
+    bad=bytes;bad.push_back(0);reject(bad,live);
+    bad=bytes;bad[0]=0;reject(bad,live);
+    bad=bytes;capture::put_u32(bad,40,4097);reject(bad,live);
+    auto changed=live;changed.vertices[0].u=.25f;reject(bytes,changed);
+    changed=live;changed.faces[0].flags=4;reject(bytes,changed);
+    changed=live;changed.faces[1].material=101;reject(bytes,changed);
+    auto edited=candidate;edited.vertices[4].position.x=2.f;
+    reject(replacement_fixture(source,edited,tris),live);
+    edited=candidate;edited.vertices[4].normal={0,0,0};
+    reject(replacement_fixture(source,edited,tris),live);
+    auto invalid=tris;invalid[0].donor=20;reject(replacement_fixture(source,candidate,invalid),live);
+    invalid=tris;std::swap(invalid[0].index[0],invalid[0].index[1]);
+    reject(replacement_fixture(source,candidate,invalid),live);
+    invalid=tris;invalid[0].index[0]=100;reject(replacement_fixture(source,candidate,invalid),live);
+    invalid=tris;invalid.push_back(invalid.front());reject(replacement_fixture(source,candidate,invalid),live);
+    invalid=tris;invalid.resize(2);reject(replacement_fixture(source,candidate,invalid),live);
+    MeshCache cache;
+    int key=0,builds=0;
+    SourceIdentity id{live.vertices.data(),live.faces.data(),4,2,2,false};
+    const auto build=[&]{++builds;return saved;};
+    require(cache.get(&key,id,build)&&builds==1,"native policy cached");
+    id.replacement=true;
+    require(cache.get(&key,id,build)&&builds==2,"authored policy has separate cache identity");
+}
+
+void remastered_tests() {
+    namespace r=fw_visual::geometry::remastered;
+    require(r::family("tcapmamanims")==r::Family::cap_trooper&&
+            r::family("TCAPFEMANIMS")==r::Family::cap_trooper&&
+            r::family("tcapmahsetup")==r::Family::cap_trooper&&
+            r::family("tcapfehsetup")==r::Family::cap_trooper,"exact Cap Trooper keys");
+    require(r::family("cwarm")==r::Family::warrior&&r::family("Tanker")==r::Family::tanker,
+            "exact reviewed bug keys");
+    for(auto name:{"","tcap","tcapmamanims_extra","crwarm","tanker_gib","h1_wlr1m","hopper","cwarm2"})
+        require(r::family(name)==r::Family::none,"unreviewed model key has old behavior");
+    require(r::selected(true,false,2,"cwarm")==r::Family::warrior,"HD profile selects target");
+    require(r::selected(false,false,2,"cwarm")==r::Family::none&&
+            r::selected(true,true,2,"cwarm")==r::Family::none&&
+            r::selected(true,false,1,"cwarm")==r::Family::none,"Classic and explicit focus/pass settings retain prior path");
+    const auto source=sphere();
+    const auto first=refine(source),baseline=refine(first);
+    require(!baseline.faces.empty(),"synthetic donor baseline valid");
+    const auto repeat=refine(first,{4096,4096},CurvePolicy{});
+    require(repeat.vertices.size()==baseline.vertices.size()&&repeat.faces.size()==baseline.faces.size()&&
+            std::memcmp(repeat.vertices.data(),baseline.vertices.data(),baseline.vertices.size()*sizeof(Vertex))==0&&
+            std::memcmp(repeat.faces.data(),baseline.faces.data(),baseline.faces.size()*sizeof(Face))==0,
+            "default policy retains previous refinement path");
+    for(const auto family:{r::Family::cap_trooper,r::Family::warrior,r::Family::tanker}) {
+        const auto candidate=r::extra(baseline,source.faces.size(),family,{4096,4096});
+        require(!candidate.faces.empty()&&candidate.faces.size()>baseline.faces.size(),
+                "targeted final pass produces additional curved triangles");
+        require(candidate.faces.size()<=source.faces.size()*r::multiplier(family)&&
+                candidate.vertices.size()<=4096u&&candidate.faces.size()<=4096u,
+                "targeted face multiplier and original absolute driver caps");
+        require(std::memcmp(candidate.vertices.data(),baseline.vertices.data(),baseline.vertices.size()*sizeof(Vertex))==0,
+                "all source and preceding refined vertices stay exact");
+        std::map<EdgeKey,unsigned> uses;
+        for(const auto& f:candidate.faces) {
+            require(dot(f.normal,(candidate.vertices[f.index[0]].position+
+                candidate.vertices[f.index[1]].position+candidate.vertices[f.index[2]].position)*(1.f/3.f))>0.f,
+                "new triangle retains outward orientation");
+            for(unsigned j=0;j<3u;++j)
+                ++uses[edge_key(candidate.vertices[f.index[j]].position,
+                    candidate.vertices[f.index[(j+1u)%3u]].position)];
+        }
+        for(const auto& [key,count]:uses) {(void)key;require(count==2,"no cracks at split UV seams");}
+        for(const auto& v:candidate.vertices)
+            require(dot(v.position,v.position)<=1.00001f&&std::abs(v.position.x)<=1&&
+                    std::abs(v.position.y)<=1&&std::abs(v.position.z)<=1,"native sphere and box bounds");
+        require(r::extra(baseline,source.faces.size(),family,{4096,baseline.faces.size()}).faces.empty(),
+                "no extra pass when existing triangle cap is reached");
+        auto protected_faces=baseline;
+        for(std::size_t j=0;j<protected_faces.faces.size();++j)
+            protected_faces.faces[j].reserved=static_cast<std::uint32_t>(j);
+        require(r::extra(protected_faces,source.faces.size(),family,{4096,4096}).faces.empty(),
+                "final pass preserves reserved-word seams");
+    }
+    require(r::extra(baseline,source.faces.size(),r::Family::none,{4096,4096}).faces.empty(),
+            "unreviewed assets do not receive a targeted final pass");
+    MeshCache cache;
+    int node=0,builds=0;
+    SourceIdentity id{source.vertices.data(),source.faces.data(),
+        static_cast<std::uint32_t>(source.vertices.size()),static_cast<std::uint32_t>(source.faces.size()),2,false};
+    const auto builder=[&]{++builds;return baseline;};
+    require(cache.get(&node,id,builder)&&builds==1,"baseline cached");
+    id.remastered_family=static_cast<unsigned>(r::Family::warrior);
+    require(cache.get(&node,id,builder)&&builds==2,"family identity invalidates incompatible cache entry");
+}
+
 void header_tests() {
     std::array<std::uint8_t,0x7c> original{},copy{};
     for(std::size_t i=0;i<original.size();++i) original[i]=static_cast<std::uint8_t>(i);
@@ -203,7 +467,7 @@ void header_tests() {
 }
 }
 int main() {
-    quality_policy_tests();geometry_tests();header_tests();
+    quality_policy_tests();geometry_tests();cache_tests();focus_tests();capture_wire_tests();replacement_tests();remastered_tests();header_tests();
     std::printf("Visual geometry: %d invariant checks passed.\n",checks);
     return 0;
 }
