@@ -1,159 +1,37 @@
-name: Publish Operation Clear Sight
+name: Introduce Federation War in the public release notes
 on:
   push:
     branches: [main]
     paths: ['.github/workflows/operation-clear-sight.yml']
-
 permissions:
   contents: write
-
-concurrency:
-  group: publish-stable-release
-  cancel-in-progress: false
-
 jobs:
-  validate-and-publish:
-    runs-on: windows-2022
-    timeout-minutes: 45
-    env:
-      FW_VERSION: v0.1.9
-      GOOS: windows
-      GOARCH: '386'
-      CGO_ENABLED: '0'
-      GOTOOLCHAIN: local
+  introduction:
+    runs-on: ubuntu-latest
     steps:
-      - name: Check out the reviewed public commit
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: 18851946981d0c848dc59f069877def2ea7e8ba2
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-go@v5
-        with:
-          go-version: '1.27.5'
-          cache: false
-      - name: Fetch and verify the draft assets
+      - name: Add an introduction without replacing any changelog entries
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          python tools/publish_release.py download-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory candidate --source-root .
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $descriptor = Get-Content candidate/fw-stable.json -Raw | ConvertFrom-Json
-          $package = (Resolve-Path (Join-Path candidate $descriptor.package.name)).Path
-          "FW_PUBLIC_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "FW_LOCAL_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          $preview = Join-Path $env:GITHUB_WORKSPACE 'updater-preview'
-          "FW_UI_ARTIFACTS=$preview" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Test release preparation and publication constraints
-        shell: pwsh
-        run: |
-          python -m pip install Pillow==11.3.0
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -m unittest discover -s tools -p 'test_publish_release.py' -v 2>&1 | Tee-Object -FilePath publisher-windows-tests.log
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Compile the matching source and run all native regressions
-        shell: pwsh
-        run: |
-          python -m pip install Pillow==11.3.0
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # Recognize Windows CRLF in generated CMake lines while checking trailing spaces.
-          $env:GIT_CONFIG_COUNT = '1'
-          $env:GIT_CONFIG_KEY_0 = 'core.whitespace'
-          $env:GIT_CONFIG_VALUE_0 = 'cr-at-eol'
-          python tools/build_runtime.py --work build-release-validation 2>&1 | Tee-Object -FilePath native-windows-tests.log
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Verify the optional D3D11 host and Win32 transport without the NVIDIA SDK
-        shell: pwsh
-        run: |
-          cmake -S overlay/modern -B build-warp -G "Visual Studio 17 2022" -A x64 -DFW_ENABLE_NGX=OFF
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build build-warp --config Release --target fw_renderer_check 2>&1 | Tee-Object -FilePath host-warp-tests.log
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Validate the candidate through the shipped updater policy
-        working-directory: updater
-        shell: pwsh
-        run: |
-          go vet ./...
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          go test -count=1 -v ./... | Tee-Object -FilePath ../updater-windows-tests.log
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Reproduce the separate English updater
-        working-directory: updater
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force ../review-updater | Out-Null
-          $linkFlags = '-H=windowsgui -s -w -X main.publicRepository=' + $env:GITHUB_REPOSITORY
-          go build -trimpath -buildvcs=false -ldflags $linkFlags -o ../review-updater/FW-Updater.exe .
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Bind the native and updater evidence to the reviewed candidate
-        shell: pwsh
-        run: |
-          $gate = @'
-          import hashlib
-          import json
-          from pathlib import Path
-          import re
-
-          def read_json(path):
-              return json.loads(Path(path).read_text(encoding="utf-8-sig"))
-
-          def require(value, message):
-              if not value:
-                  raise SystemExit(message)
-
-          def sha(path):
-              return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-          source = read_json("source-inputs.json")
-          metadata = read_json("release.json")
-          audit = read_json("candidate/release-audit.json")
-          built = read_json("build-release-validation/build-validation.json")
-          programs = metadata["test_programs"]
-          require(built["windows_build_completed"] is True, "Native Windows compilation did not finish")
-          require(built["runtime_commit"] == metadata["runtime_commit"] == source["runtime_commit"], "Runtime source identities differ")
-          require(built["upstream_commit"] == metadata["upstream_commit"] == source["upstream_commit"], "Upstream source identities differ")
-          require(built["source_inputs_sha256"] == metadata["source_inputs_sha256"] == sha("source-inputs.json"), "Runtime inputs differ from tested sources")
-          require(len(source["files"]) == audit["source_files"], "Runtime source inventory count differs")
-          require(len(programs) == len(set(programs)) == metadata["windows_runtime_test_programs"] and built["passed_test_programs"] == programs, "Native regression inventory is incomplete")
-          native = Path("native-windows-tests.log").read_text(encoding="utf-8-sig")
-          require(re.search(r"(?im)\b(?:warning|error) (?:C|LNK)\d+|fatal error|##\[error\]", native) is None, "Native compiler warnings or errors were reported")
-          publisher = Path("publisher-windows-tests.log").read_text(encoding="utf-8-sig")
-          require(re.search(r"(?m)^test_actual_g73_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
-          updater = Path("updater-windows-tests.log").read_text(encoding="utf-8-sig")
-          passed = re.findall(r"(?m)^--- PASS: (\w+) \(", updater)
-          required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock", "TestG73PublicCoreCompatibility"}
-          require(required <= set(passed), "Actual package, rollback or native updater tests were skipped")
-          exe = Path("review-updater/FW-Updater.exe")
-          require(metadata["updater_validation"]["binary"] == {"name": "FW-Updater.exe", "sha256": sha(exe), "size": exe.stat().st_size}, "Reproduced updater differs from reviewed metadata")
-          report = {"version": metadata["version"], "runtime_commit": metadata["runtime_commit"], "source_inputs_sha256": sha("source-inputs.json"), "runtime_inputs": len(source["files"]), "native_programs": len(programs), "passed_test_programs": programs, "updater_version": metadata["updater_validation"]["version"], "updater_test_names": passed, "all_prepublication_gates_passed": True, "interactive_gameplay_tested": False}
-          Path("public-validation-gates.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-          print(f"Public gates passed: {len(programs)} native programs, {len(source['files'])} runtime inputs and {len(passed)} Windows updater tests")
-          '@
-          $gate | python -
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Publish the verified draft as the latest stable release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          python tools/publish_release.py publish-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory candidate --source-root . --expected-updater review-updater/FW-Updater.exe
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Retain the validation evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: stable-release-validation-v0.1.9
-          path: |
-            build-release-validation/build-validation.json
-            native-windows-tests.log
-            publisher-windows-tests.log
-            host-warp-tests.log
-            updater-windows-tests.log
-            public-validation-gates.json
-            review-updater/FW-Updater.exe
-            updater-preview/*
-            candidate/*
-          if-no-files-found: warn
+          python3 - <<'PY'
+          import json,subprocess,pathlib
+          def release():
+              return json.loads(subprocess.check_output(['gh','release','view','v0.1.9','--json','body,targetCommitish,name']))
+          r=release()
+          assert r['targetCommitish']=='18851946981d0c848dc59f069877def2ea7e8ba2'
+          original=pathlib.Path('RELEASE_NOTES.md').read_text()
+          assert r['body'].replace('\r\n','\n').strip()==original.strip()
+          intro="""Federation War is a Windows campaign expansion for **Starship Troopers: Terran Ascendancy**.<br>
+          Your troopers carry their experience, skills and medal bonuses from one mission to the next.<br>
+          New equipment and research expand your loadout choices, while the updated HUD makes squad progress easier to follow.<br>
+          The mod requires the original game data and an existing [re-stta 0.3.1 installation](https://github.com/maluramichael/re-stta/releases/tag/v0.3.1)."""
+          body=original.replace('\n\n','\n\n'+intro+'\n\n## Changelog\n\n',1)
+          pathlib.Path('notes.md').write_text(body)
+          subprocess.run(['gh','release','edit','v0.1.9','--notes-file','notes.md'],check=True)
+          assert release()['body'].replace('\r\n','\n').strip()==body.strip()
+          print('Verified the introduction and full changelog on GitHub.')
+          PY
