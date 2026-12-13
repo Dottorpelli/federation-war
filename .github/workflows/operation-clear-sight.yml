@@ -1,0 +1,275 @@
+name: Publish Operation Clear Sight
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/operation-clear-sight.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-stable-release
+  cancel-in-progress: false
+
+jobs:
+  validate-and-publish:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      FW_VERSION: v0.1.9
+      GOOS: windows
+      GOARCH: '386'
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+    steps:
+      - name: Check out the reviewed public commit
+        uses: actions/checkout@v4
+        with:
+          ref: 18851946981d0c848dc59f069877def2ea7e8ba2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Stage the reviewed v0.1.9 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          @'
+          import base64, json, os, hashlib, subprocess, zipfile, io, time
+          from pathlib import Path
+          from concurrent.futures import ThreadPoolExecutor
+          refs = '''
+          12cff42bae55efa1b06c286e551dad768702f20c
+          867144a16e161c81ffe3455671317ecbd7ad9e66
+          9c3789cad412ad2383c9c279d034039afee4683d
+          9d829e092a9486207bcfd1e97ad834dfd32f2404
+          ec69ea7446e86a02d09ae6e5b52555e55e9d5362
+          30036b981e7b597b6167029a2dfc33cb00b9bbe7
+          1993cc2fdaaffcb42027789cc99f9bff05cef9c6
+          6c131dcc5cf37c04638ee191461c52b2768a25e6
+          15cc854c157ade96d6eb4a362f31f53edc7137e7
+          fe50c6c1296a5559faa2364c57f6ce63fb110a55
+          2048a7bf2d9e9af112decc8ae449705815efeb1d
+          aa16f6bff0500dd617cc89921c8a118d4107fa77
+          d01c10b554c3b814427d206d406ca4145610dd25
+          bc7b068e0bc8abe5d160ae9960084da020fb4eb4
+          785839faea48f70cccd183a7b0acbf0c61ebda34
+          d5841891035eb0717ffe92934c8a4dfe76b0be0c
+          8fa8b531a0147cab0a3381cd4fbbde701462a376
+          25caccc0ff50b1408ccb5cf05c029925dfdddae4
+          3ae9266b4fcb706168552649429db1e97be53f12
+          526bbf0fce45c8745fa50f8f5a30a1d18b0f65e1
+          877a05e05fec2003eee8862e0c40db176ba44e2b
+          69e128a45774cc6ecc0b5984e75535199302dd82
+          bdac4508f12358874962ef03eef586322049edc4
+          4320fdfa3f33d7864934f57f47bf24b2f2c4d64a
+          c81bea036634105d13fc01b9b7aa91319ed3c861
+          d35359cf764f5d8fe1f1ed449c0ede2c9a57aa8b
+          7a99126633deb3604c3a264b92cccd5c97d55504
+          9ee3b4729dc31de8a3aeff02ef320dda58161120
+          5e5df099891ac2eda67ec12b4b52757132bebd25
+          98278ad235ac616311d8fb64773b53fbce65e772
+          96435807c175db28385426bdd7f8d0d8529633aa
+          55d44e23535c7416b9256f6d73542f8a33100041
+          420c8a7d88a1ffa3e0dcf832c6ea26d303745ae0
+          d2c6df7c00a39ca61c1a3c8029f49e744c154bd2
+          325f71427844b1fdcf4c6d9d0ab89795c55aa9a0
+          33f6f9185b39121b902518669a9c33ac60e7a4dc
+          20d3fe7a2c4ef02f48d5b36f32d531b8636dc081
+          546f1ff7c141d8cc6c51bedc43710ebb3ec901de
+          d4176e241806ec47fb9a272982cb07789a13f7a1
+          c5d83527810475cc023198fb5d6f3f396e8cda63
+          936a3493d802193cabe6ac8d3f832df56e4f3e76
+          46df6c5a1cd9711b7ce91701029947caf6b25b8b
+          717428dec1e3c691f2d1223202e4dbd0fd7a8b90
+          590e8ab1044500f107ae697acb670f01b4491bf2
+          5646c3f7453f8bd98e983f57bd2fea7e9b0f710c
+          92013a7eb96f78ca562bf2ca4730bbb7b6ce1188
+          3cc039a0f810b97218dddedb1b701b20d83e6266
+          204539b5e90c20bace87bec5b26251f4e81cbaa8
+          45073fa2627aa08fabf34244d06207df1e0ed4e5
+          e30849b0e518929bf98fce20cf8ba82405796518
+          ed3c58ef1edefcfe5f241339e02950ca06ba89b9
+          aa4dc63690c6927b83c4c55b4bd1a77c76b124f9
+          acb42bdde560d21808b5949a141869ababdd6941
+          2dad871fed61dc38293064098e5fccb325c0678b
+          7a1d35532e88b04143a70c9c706249d837979c24
+          b3db81bd4e37d2087c8c34987e02335d4a5b09c5
+          0be895584f5bc4ee1b9d44efde14f901d2a7d061
+          af2dbe723723bd419865158a94d61f1f46b63186
+          4bc9d277968f2e803ce40e9d1d301c694fb95d66
+          cbfb8ddcc41b1f0be9f995fa2613c91d1eb89904
+          898cc8de0a57e9104258387d97d45111e31f04c6
+          f4da91331552ad5d7a41477b88a1e36e08e39790
+          354bb404ad6f688846d3ba254b28d5667da1662d
+          c4622da97c3d9c9a0f28f8ef2163ea57722efc61
+          20c951d3b3cc65e62c63b2bea072d231c1ce406b
+          80f08c18524e446fc8920717789f9bbb8ea8c1e6
+          72ae38ca923a7e8a120f842cd9a4f19e4eaf4f6b
+          0ab3c07ec062b7d30c9432628a5c7a927a86e1de
+          603005163b84fa80655437212f7f2829d7ae7159
+          31a5ebbec60ecc8341c25c882398d7f09a583f5c
+          f165f00df83859bfb9eccd77fdc8ce718709606b
+          91956a45b8dd68fb0f722ff2fea362fd230efa16
+          1261613eed20e8a7d525a2bfb6d5c67ddfa7a11c
+          e4c4275909459a48104eef360ccafb8c736bd946
+          e319ace1282e13c7de989c766faa4e70754288a3
+          c61233be20952c8b974d5c429d5f31bcda254de0
+          0101439e41349846dbf9ec11b29b5ebe6ab7a848
+          39edc853d69c2f765cf4dcf44394da6ce007482f
+          76a137abf9b7fac5d5f96110d172925039d14c5e
+          fc16dace3af01e10d604beb836d253b550e1865f
+          831c25c66157af5fa7ccd84ebf798abdf6302823
+          e8f612f1197e1774a6d9d127aec96c6931aba3fc
+          30c5d5af2be7a4c3671aeb23e24bfd9a3e2dd095
+          f296a0b680635076de42c1e50370907e1ffa429d
+          741f2b799362b3558b955a216f838092524a4fee
+          ee06c626afcae46657b2c47597532819cf01fb05
+          7a21f1ff8e71ed87c51490ae559abc2e26740d77
+          f91ffa1e77aba6567166d7dd8bd7b53b41b4a8c4
+          a26f733f097a333d24a661d98cdec2c03c7a50c5
+          de6e955d70a4bd3fefab7d71834705d11a86d010
+          f4208d04e4e2c9153092ae350731844ab0e799c2
+          '''.split()
+          def fetch(sha):
+              for attempt in range(4):
+                  try:
+                      blob=json.loads(subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/git/blobs/'+sha]))
+                      if blob['sha']!=sha: raise ValueError(sha)
+                      return base64.b64decode(blob['content'])
+                  except Exception:
+                      if attempt==3: raise
+                      time.sleep(2**attempt)
+          with ThreadPoolExecutor(4) as pool:
+              data=b''.join(pool.map(fetch,refs))
+          if hashlib.sha256(data).hexdigest()!='c22c1103979ba2e1d6f2dd49dabaa0da8516faffa63841ed26344d4f4a2c3576': raise SystemExit('Incorrect release bundle digest')
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              z.extractall(Path(os.environ['RUNNER_TEMP'])/'approved')
+          '@ | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/publish_release.py stage "$env:RUNNER_TEMP/approved" --repository $env:GITHUB_REPOSITORY --target-commit 18851946981d0c848dc59f069877def2ea7e8ba2 --source-root . --notes RELEASE_NOTES.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Fetch and verify the draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python tools/publish_release.py download-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory candidate --source-root .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $descriptor = Get-Content candidate/fw-stable.json -Raw | ConvertFrom-Json
+          $package = (Resolve-Path (Join-Path candidate $descriptor.package.name)).Path
+          "FW_PUBLIC_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "FW_LOCAL_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $preview = Join-Path $env:GITHUB_WORKSPACE 'updater-preview'
+          "FW_UI_ARTIFACTS=$preview" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Test release preparation and publication constraints
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tools -p 'test_publish_release.py' -v 2>&1 | Tee-Object -FilePath publisher-windows-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Compile the matching source and run all native regressions
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/build_runtime.py --work build-release-validation 2>&1 | Tee-Object -FilePath native-windows-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify the optional D3D11 host and Win32 transport without the NVIDIA SDK
+        shell: pwsh
+        run: |
+          cmake -S overlay/modern -B build-warp -G "Visual Studio 17 2022" -A x64 -DFW_ENABLE_NGX=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-warp --config Release --target fw_renderer_check 2>&1 | Tee-Object -FilePath host-warp-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Validate the candidate through the shipped updater policy
+        working-directory: updater
+        shell: pwsh
+        run: |
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 -v ./... | Tee-Object -FilePath ../updater-windows-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Reproduce the separate English updater
+        working-directory: updater
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ../review-updater | Out-Null
+          $linkFlags = '-H=windowsgui -s -w -X main.publicRepository=' + $env:GITHUB_REPOSITORY
+          go build -trimpath -buildvcs=false -ldflags $linkFlags -o ../review-updater/FW-Updater.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Bind the native and updater evidence to the reviewed candidate
+        shell: pwsh
+        run: |
+          $gate = @'
+          import hashlib
+          import json
+          from pathlib import Path
+          import re
+
+          def read_json(path):
+              return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+          def require(value, message):
+              if not value:
+                  raise SystemExit(message)
+
+          def sha(path):
+              return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+          source = read_json("source-inputs.json")
+          metadata = read_json("release.json")
+          audit = read_json("candidate/release-audit.json")
+          built = read_json("build-release-validation/build-validation.json")
+          programs = metadata["test_programs"]
+          require(built["windows_build_completed"] is True, "Native Windows compilation did not finish")
+          require(built["runtime_commit"] == metadata["runtime_commit"] == source["runtime_commit"], "Runtime source identities differ")
+          require(built["upstream_commit"] == metadata["upstream_commit"] == source["upstream_commit"], "Upstream source identities differ")
+          require(built["source_inputs_sha256"] == metadata["source_inputs_sha256"] == sha("source-inputs.json"), "Runtime inputs differ from tested sources")
+          require(len(source["files"]) == audit["source_files"], "Runtime source inventory count differs")
+          require(len(programs) == len(set(programs)) == metadata["windows_runtime_test_programs"] and built["passed_test_programs"] == programs, "Native regression inventory is incomplete")
+          native = Path("native-windows-tests.log").read_text(encoding="utf-8-sig")
+          require(re.search(r"(?im)\b(?:warning|error) (?:C|LNK)\d+|fatal error|##\[error\]", native) is None, "Native compiler warnings or errors were reported")
+          publisher = Path("publisher-windows-tests.log").read_text(encoding="utf-8-sig")
+          require(re.search(r"(?m)^test_actual_g73_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
+          updater = Path("updater-windows-tests.log").read_text(encoding="utf-8-sig")
+          passed = re.findall(r"(?m)^--- PASS: (\w+) \(", updater)
+          required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock", "TestG73PublicCoreCompatibility"}
+          require(required <= set(passed), "Actual package, rollback or native updater tests were skipped")
+          exe = Path("review-updater/FW-Updater.exe")
+          require(metadata["updater_validation"]["binary"] == {"name": "FW-Updater.exe", "sha256": sha(exe), "size": exe.stat().st_size}, "Reproduced updater differs from reviewed metadata")
+          report = {"version": metadata["version"], "runtime_commit": metadata["runtime_commit"], "source_inputs_sha256": sha("source-inputs.json"), "runtime_inputs": len(source["files"]), "native_programs": len(programs), "passed_test_programs": programs, "updater_version": metadata["updater_validation"]["version"], "updater_test_names": passed, "all_prepublication_gates_passed": True, "interactive_gameplay_tested": False}
+          Path("public-validation-gates.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(f"Public gates passed: {len(programs)} native programs, {len(source['files'])} runtime inputs and {len(passed)} Windows updater tests")
+          '@
+          $gate | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Publish the verified draft as the latest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python tools/publish_release.py publish-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory candidate --source-root . --expected-updater review-updater/FW-Updater.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Retain the validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stable-release-validation-v0.1.9
+          path: |
+            build-release-validation/build-validation.json
+            native-windows-tests.log
+            publisher-windows-tests.log
+            host-warp-tests.log
+            updater-windows-tests.log
+            public-validation-gates.json
+            review-updater/FW-Updater.exe
+            updater-preview/*
+            candidate/*
+          if-no-files-found: warn
