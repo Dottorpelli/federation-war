@@ -16,7 +16,7 @@ import (
 // Explicit local ZIP imports use the same payload policy without a network feed.
 var publicRepository = "Dottorpelli/federation-war"
 
-const updaterVersion = "3.3.0"
+const updaterVersion = "3.4.0"
 const stableDescriptorName = "fw-stable.json"
 
 var repositoryPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$`)
@@ -250,6 +250,11 @@ func resolveRelease(c *http.Client, release publicRelease) (Run, Artifact, error
 	packageSHA, _ := digestSHA(packageAsset.Digest)
 	if packageAsset.Size != descriptor.Package.Size || packageSHA != descriptor.Package.SHA256 {
 		return run, art, errors.New("The package metadata does not match the stable descriptor")
+	}
+	if usesCatalog(release.Tag) {
+		if e := loadTaggedBuild(c, descriptor); e != nil {
+			return run, art, e
+		}
 	}
 	name, summary := versionIdentity(release.Tag, descriptor.Commit, release.Name)
 	run = Run{ID: release.ID, HeadSHA: descriptor.Commit, Tag: release.Tag, HTMLURL: release.HTMLURL, Name: name, Summary: summary, Source: "public-stable"}

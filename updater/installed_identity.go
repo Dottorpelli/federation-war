@@ -18,6 +18,7 @@ import (
 type runtimePair struct{ Commit, RuntimeSHA, RendererSHA string }
 
 var knownRuntimePairs = []runtimePair{
+	{hiveCommit, hivePins["stta-re.dll"], hivePins["D3D.dll"]},
 	{serviceCommit, "6dd5abd4b242289a1b2700a404c719d9f6edc63a9c023e9b130edbc95423edc1", "eb3c2256a9b417cc986ea6cf7ab3c66086a0c01b14a75fdef27cddf74dbe0747"},
 	{"d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5", "6467a69967b71d3f8fa97cb0635967b3cb8b00c138b77cf4e43f55a59b84c489", "4f4a648b4d66916f590a5ac37dfc0db15adfeec6d3fc6a0cc33dfda368ca8adc"},
 	{"f523bc0121303c6ccb3ce4c0d1f6ee855a580d62", "2193451a847aa5a30b552f4b607d8c2097c7d51b84ceaa4a1d8414cabff02bd9", "3072676eabfcbcef55b30c47a4a9056c9f5a725f574abe754e7f3fe94f99a4e7"},
@@ -68,7 +69,7 @@ func observedInstalledState(root string, st State) (State, error) {
 		return st, e
 	}
 	recordedPairKnown := false
-	for _, pair := range knownRuntimePairs {
+	for _, pair := range runtimePairs() {
 		if pair.Commit == st.Commit {
 			recordedPairKnown = true
 		}
