@@ -1,0 +1,473 @@
+name: Publish Operation Hive Surge
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/operation-hive-surge.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-stable-release
+  cancel-in-progress: false
+
+jobs:
+  validate-and-publish:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      FW_VERSION: v0.1.13
+      GOOS: windows
+      GOARCH: '386'
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+    steps:
+      - name: Check out the reviewed public commit
+        uses: actions/checkout@v4
+        with:
+          ref: c9b8bdcbe39e145f30a38c4014dd965bece48b63
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Verify the reviewed v0.1.13 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          @'
+          import base64, json, os, hashlib, subprocess, zipfile, io, time
+          from pathlib import Path
+          from concurrent.futures import ThreadPoolExecutor
+          chunks = [
+            [
+              "Federation-War-v0.1.13.zip",
+              "9c4e1f1e215f3f4a7208dc349e866c9f7275c0cd3ddba9ad9d9059e9c4a04984",
+              [
+                "0f8bfd5140191b136eaa26cdec99854c3d21b154",
+                "64b702cc5f1292e4300f6f848bfc65237c1fbe4c",
+                "3c799f49a59778a5788b28075592c14bb0df2bc3",
+                "d2085bdd0787754fcb13a285e107bba46a2525e0",
+                "96c10e2ffda684a6a88f075bc77c7062fd720b71",
+                "fe4b8810cbff3da016ec511d5572c12cf4030296",
+                "59f87a9ee08bf352e03bf2e87b853d6b47823cee",
+                "91669f2c645e98bf8c6761e39a6933958602721b",
+                "89dd5498e1b3fec1a70da31570bd211905a35578",
+                "d2c198014dd8b1a18c08f61a4c45e7224104b42a",
+                "c9dcacb210fccbe72f8427ff34f02610cbf44fdf",
+                "ffdb5d8985f77014197cfdf81a18cd5b1ecd646d",
+                "95d9f9b272546b3b591502681d67e2df4e6d7f97",
+                "0804d19b1ffdf9e9bc2d0397e677f1873c149191",
+                "b1e5ba39814aa31d68764e3db8c0fb735adffed8",
+                "a4a3bee01d35de67e2438e2a523da64522fa70ac",
+                "5f688171d979e16add121ccd16301879cafc6b6e",
+                "3d2a3928af67a3d682516ac2c4758f3235096b38",
+                "c4f25d9ff3e38aa6f13238bda53c4a9152f4bc3b",
+                "4a52ccf7e29fb784227a4244fcfd6e28cd646e84",
+                "e41389cb4fb46f91c6ada7db29013c4a385b626e",
+                "c0c73c7a71295983227e09d127010a8de9186265",
+                "cacc035d8bea80b45a6d67037cab4f80a47317d4",
+                "4ec3631b49b9a7dd14eb13d88f198ada1101437f",
+                "925f0c44557cdb6429ba43a639228067869b33dd",
+                "67e9844276df22d2dd82faaf87a490a2d507247c",
+                "e9aa9b0e0ea70f6ae469a45cd72f1730fa0cdcbe",
+                "9ad45b37d1f48a72af94e7c851d537dfdd472834",
+                "6d225e397e9869cddff22bfbfe841921ad3f9115",
+                "6c7ec22eac62a580d6e65389d9e1c1e78b26b96d",
+                "e3746b3d54179fe32be4262770ce73ab4a28f973",
+                "794856b1b98743813fafc80233b94c2c27dc3ce3",
+                "e023f63cd9b1cefcb6708456c2aef701f6d13cf9",
+                "59d00c9c4707457186522ea5492e6dcf09b70cb7",
+                "2843479f0a9be036604ad7e3ae536631bf058236",
+                "39779d03783237e2747580a1b27e38211d33bc62",
+                "e9d61d3b3dcd66b55801424178843a1902833673",
+                "7b06c8b24b706c4c3754f21b34c33d74d89c9443",
+                "2d38764b0505d60bd7bb26c4f4925c81adf52448",
+                "8d2e7460a09cf7c8760ba580669bc57e0b15311e",
+                "dda449d9052f02317f86a3c7ad0cd89a4db149c8",
+                "a8ebee0b2d917e82197955665f2a9ea9bbf3633f",
+                "3f01cf0e9ac1f11758bc352cfee24a51df2732c6",
+                "06e736e962f14b71d67d70aef1b350df04cab2e7",
+                "f59b6060d2f8c55347dbff85401336b1194de9d6",
+                "3cd69095904494bc331a3850bad3962a047c9a29",
+                "6bc85011566f4318eaad9b8e237800e680cad42c",
+                "0a7a66b2c3b019b04c62957a993eacfef185f1a2",
+                "bd185e00af8e74d4537ead31bdd2c147c1da051c",
+                "d9cc9892b2b821523776855cf5a6b4370849475b",
+                "aa1e7917af222f2b80c3f8168309541e4bcc7f3a",
+                "c78796068f9394f7c8c3ee6eb03bc7220d8ca038",
+                "2b5bd872d965542eeb7f115388684949c9e6489b",
+                "84b85498c50d1e7b40ee61d5db4cf7f829aec5d4",
+                "36d3b1b8bc3581324821a810d7b095ed58cc158e",
+                "6b3c793c8697717f66225ab7130280938d6c7dda",
+                "26fed09cacbed678d1213a8f11ada69c31f9b135",
+                "c8cb0f7587eede8b7a99961b828bdb9afc7b1e0d",
+                "3a95e7ae4b50636328db6e09ac5dcd952cfc7ac2",
+                "359919c179a5e61adcd3226d14efd49b8619f4b1",
+                "2efdf31f04b126da5532a846212f276a75cea5b8",
+                "8cbf244ecc9922eb1f5af9ca1963aeee12363753",
+                "73b612faf4def667d15d1edd57dffac88f600816",
+                "1a4428f632014e8939217ef48cef832e3794116b",
+                "68346341ff6da4d7a5d3a52e7925fc3cb85612a8",
+                "55044bdd6e6c3341b9c357d718facaa2420b17ba",
+                "bf11204066dd859a0d025b19ebed2b6a08f087af",
+                "1f827665080d6c8afa9aeb161115fdab3008cf31",
+                "19fef0eee156ebe5997800b30c1f77015b69781b",
+                "ee63598689453c36158cd7dab6c732a5c793dc62",
+                "1a31e182d06e00080640fdcb22c80a4ca35f157e",
+                "956b07e8c1baca65150a076b0a6b3879194bdd17",
+                "4f39512254712fef0d3f14af0e5b7909b947a8b1",
+                "93a31fccbd83c498baf57ef9765baca9d7532b14",
+                "8106fa45885d44f0204e6d5875d27b4a479a4e0d",
+                "74ca66808f399008a2fb917b83dff520f881bc62",
+                "3c81a39137849046a49fc31327022e65a5189898",
+                "a579b80058728e11f11b54b228404b6d19822b86"
+              ]
+            ],
+            [
+              "Federation-War-v0.1.13-symbols.zip",
+              "3b2b28713327e2527262203d26cb905a1d0c9e62f1c32a75f3a1c4ef1271b17e",
+              [
+                "2f1a82426bd3f612e591ce68b8f5a8a33489c244",
+                "ae0b11a4d22bbd1ec012208c14a7aeb0ff34c7a0",
+                "7de6bb6800000df30ed68dfa2c2b9ed2e9cdd867",
+                "872707a020943de543e75fba0e677e10771fd055",
+                "d26f49ee827bac35c9d8f4793a8c8279cae32e37",
+                "d579fa75b2197d6147ac6e36dbd4821732549fc0",
+                "664bde17bd508d19cd3fe602805019bb6d115fb1",
+                "bbe994472cae5783dd594f9b3bf1c68141d52927",
+                "c3f2c1d3b32f2f0813a4f377522494e2ec696095",
+                "117173c818e0c7fac4b7886d4493f9713b0eee4c",
+                "c9a1379da2b33f4231387e15feb605832f4b29f1",
+                "c28c5e13da6d9730307c84c400dce83e6f4b7842",
+                "6ea93d7ba043883d7c8786024e3a86cfeafa5d2c",
+                "bc993a5e3fbc84d1e509b4b4e9d4793432a4afe1",
+                "68d86d847c900e0a9bf57552f76c6d35cc09493c",
+                "48861c06b7fc340d9d9a3bc095cb7f468f8914b3",
+                "7568be1a3b6773822ee9c6890f0dfbd09ffedbb7",
+                "75a0d535d5e03de48c1e5d40aec03244bb434c2e",
+                "55c32be3e264402cedb6232df4a419f572a80a9f",
+                "87732e279a9da1ef9c05a968a2373609f3a4d162"
+              ]
+            ],
+            [
+              "extras.zip",
+              "c3ccaa6ab5dc57bb2eb718ffec5aade0c9dd230cd99692b65d9d2d0a4ebb0f2d",
+              [
+                "24344f1e455738198e967e8b899bee5ef8e91d02",
+                "4b756a6bcbaba62402b853b413792776faab6de0",
+                "0323e9af4af62884f1764672d95c94441536fa8a",
+                "e3cdee7322ced0f4b9d2c0010416f03613745935",
+                "150fa35d62f1ee5dab7fef3489ee4dcae45ad61a",
+                "55556576f166086cb067acf1eb30df288d1ea97d",
+                "aae16cea6025f5e4649e5d5b5250ece857a67d04",
+                "b342e9e1b02e081fffd5354e2833ef72c58f73e5",
+                "f3c57fb858efab2463f53b3dfcc29935ffd31e3c",
+                "a589b23b8d48eeb748157b320eb3042c214dc627",
+                "c9c45d4f899aa8aa87daef18ce4e415b999be47b",
+                "27ec91a406ca88ff4c2559e6b53bbc624977b110",
+                "e3fa807fd79dba31f9b38b71ab9c8664fcf4f53e",
+                "7f4903a5c776560cb47d5f5204e7cfeca994111b",
+                "fc1fd54b771d3171e77fff02e352e22ed939dd46",
+                "49484b7c0816a967be6860a84c1963963bc95e20",
+                "38856976accd763e8a03fef62cfa29c6d011ab56"
+              ]
+            ]
+          ]
+          def fetch(sha):
+              for attempt in range(4):
+                  try:
+                      blob=json.loads(subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/git/blobs/'+sha]))
+                      if blob['sha']!=sha: raise ValueError(sha)
+                      return base64.b64decode(blob['content'])
+                  except Exception:
+                      if attempt==3: raise
+                      time.sleep(2**attempt)
+          approved = Path(os.environ["RUNNER_TEMP"])/"approved"
+          approved.mkdir()
+          with ThreadPoolExecutor(4) as pool:
+              for name, digest, refs in chunks:
+                  data = b''.join(pool.map(fetch,refs))
+                  if hashlib.sha256(data).hexdigest()!=digest:
+                      raise SystemExit('Incorrect release digest for '+name)
+                  if name == 'extras.zip':
+                      with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                          for entry in archive.namelist():
+                              if Path(entry).name != entry: raise ValueError(entry)
+                              (approved/entry).write_bytes(archive.read(entry))
+                  else:
+                      (approved/name).write_bytes(data)
+                  print('Verified',name,digest)
+          '@ | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/publish_release.py verify "$env:RUNNER_TEMP/approved" --source-root .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item -Recurse "$env:RUNNER_TEMP/approved" candidate
+          $descriptor = Get-Content candidate/fw-stable.json -Raw | ConvertFrom-Json
+          $package = (Resolve-Path (Join-Path candidate $descriptor.package.name)).Path
+          "FW_PUBLIC_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "FW_LOCAL_PACKAGE=$package" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $preview = Join-Path $env:GITHUB_WORKSPACE 'updater-preview'
+          "FW_UI_ARTIFACTS=$preview" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Test release preparation and publication constraints
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m unittest discover -s tools -p 'test_publish_release.py' -v 2>&1 | Tee-Object -FilePath publisher-windows-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Compile the matching source and run all native regressions
+        shell: pwsh
+        run: |
+          python -m pip install Pillow==11.3.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Generated CMake lines can use CRLF on a Windows checkout.
+          $env:GIT_CONFIG_COUNT = '1'
+          $env:GIT_CONFIG_KEY_0 = 'core.whitespace'
+          $env:GIT_CONFIG_VALUE_0 = 'cr-at-eol'
+          python tools/build_runtime.py --work build-release-validation 2>&1 | Tee-Object -FilePath native-windows-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify the included D3D11 host and Win32 transport without the NVIDIA SDK
+        shell: pwsh
+        run: |
+          cmake -S overlay/modern -B build-warp -G "Visual Studio 17 2022" -A x64 -DFW_ENABLE_NGX=OFF
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-warp --config Release --target fw_renderer_check 2>&1 | Tee-Object -FilePath host-warp-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Validate the candidate through the shipped updater policy
+        working-directory: updater
+        shell: pwsh
+        run: |
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test -count=1 -v ./... | Tee-Object -FilePath ../updater-windows-tests.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Reproduce the separate English updater
+        working-directory: updater
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ../review-updater | Out-Null
+          $linkFlags = '-H=windowsgui -s -w -X main.publicRepository=' + $env:GITHUB_REPOSITORY
+          go build -trimpath -buildvcs=false -ldflags $linkFlags -o ../review-updater/FW-Updater.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Bind the native and updater evidence to the reviewed candidate
+        shell: pwsh
+        run: |
+          $gate = @'
+          import hashlib
+          import json
+          from pathlib import Path
+          import re
+
+          def read_json(path):
+              return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+          def require(value, message):
+              if not value:
+                  raise SystemExit(message)
+
+          def sha(path):
+              return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+          source = read_json("source-inputs.json")
+          metadata = read_json("release.json")
+          audit = read_json("candidate/release-audit.json")
+          built = read_json("build-release-validation/build-validation.json")
+          programs = metadata["test_programs"]
+          require(built["windows_build_completed"] is True, "Native Windows compilation did not finish")
+          require(built["runtime_commit"] == metadata["runtime_commit"] == source["runtime_commit"], "Runtime source identities differ")
+          require(built["upstream_commit"] == metadata["upstream_commit"] == source["upstream_commit"], "Upstream source identities differ")
+          require(built["source_inputs_sha256"] == metadata["source_inputs_sha256"] == sha("source-inputs.json"), "Runtime inputs differ from tested sources")
+          require(len(source["files"]) == audit["source_files"], "Runtime source inventory count differs")
+          require(len(programs) == len(set(programs)) == metadata["windows_runtime_test_programs"] and built["passed_test_programs"] == programs, "Native regression inventory is incomplete")
+          native = Path("native-windows-tests.log").read_text(encoding="utf-8-sig")
+          require(re.search(r"(?im)\b(?:warning|error) (?:C|LNK)\d+|fatal error|##\[error\]", native) is None, "Native compiler warnings or errors were reported")
+          require("FW stable display tests passed:" in native, "Stable display regression did not run")
+          require("FW animation tracks: two channels, rewind and invalid references, 0 failures." in native, "Animation sampling regression did not pass")
+          publisher = Path("publisher-windows-tests.log").read_text(encoding="utf-8-sig")
+          require(re.search(r"(?m)^test_actual_g814_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
+          updater = Path("updater-windows-tests.log").read_text(encoding="utf-8-sig")
+          passed = re.findall(r"(?m)^--- PASS: (\w+) \(", updater)
+          require("G8.2 WARP 2560x1440 native raster" in Path("host-warp-tests.log").read_text(encoding="utf-8-sig"), "QHD renderer check missing")
+          required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock", "TestG73PublicCoreCompatibility", "TestG76PublicCoreCompatibility", "TestG82PublicCoreCompatibility", "TestG810PublicCoreCompatibility", "TestFutureStableCatalog", "TestActualStableUpgradeFrom158", "TestInstalledDisplayLauncher", "TestDisplayLauncherProcess"}
+          require(required <= set(passed), "Actual package, rollback or native updater tests were skipped")
+          exe = Path("review-updater/FW-Updater.exe")
+          require(metadata["updater_validation"]["binary"] == {"name": "FW-Updater.exe", "sha256": sha(exe), "size": exe.stat().st_size}, "Reproduced updater differs from reviewed metadata")
+          report = {"version": metadata["version"], "runtime_commit": metadata["runtime_commit"], "source_inputs_sha256": sha("source-inputs.json"), "runtime_inputs": len(source["files"]), "native_programs": len(programs), "passed_test_programs": programs, "updater_version": metadata["updater_validation"]["version"], "updater_test_names": passed, "all_prepublication_gates_passed": True, "interactive_gameplay_tested": False}
+          Path("public-validation-gates.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          print(f"Public gates passed: {len(programs)} native programs, {len(source['files'])} runtime inputs and {len(passed)} Windows updater tests")
+          '@
+          $gate | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Stage the validated release under its immutable tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python tools/publish_release.py stage "$env:RUNNER_TEMP/approved" --repository $env:GITHUB_REPOSITORY --target-commit c9b8bdcbe39e145f30a38c4014dd965bece48b63 --source-root . --notes RELEASE_NOTES.md
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Check every draft asset and publish the verified stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python tools/publish_release.py download-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory reviewed-draft --source-root .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/publish_release.py publish-draft $env:FW_VERSION --repository $env:GITHUB_REPOSITORY --directory reviewed-draft --source-root . --expected-updater review-updater/FW-Updater.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Retain the validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stable-release-validation-v0.1.13
+          path: |
+            build-release-validation/build-validation.json
+            native-windows-tests.log
+            publisher-windows-tests.log
+            host-warp-tests.log
+            updater-windows-tests.log
+            public-validation-gates.json
+            review-updater/FW-Updater.exe
+            updater-preview/*
+            candidate/*
+          if-no-files-found: warn
+  public-downloads:
+    needs: validate-and-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c9b8bdcbe39e145f30a38c4014dd965bece48b63
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Check anonymous public discovery and download both packages with the shipped updater code
+        working-directory: updater
+        shell: bash
+        run: |
+          cat > live_test.go <<'EOF'
+          package main
+
+          import (
+              "encoding/json"
+              "fmt"
+              "os"
+              "strings"
+              "testing"
+              "time"
+          )
+
+          func TestPublishedHiveSurge(t *testing.T) {
+              const tag = "v0.1.13"
+              const commit = "121cc639c6e86b8dd4872db5b13e7fc5198d8333"
+              const exeSHA = "5f51c3ece875b0241aee0527282d8540d402b30c5c4040d0102c511682eecd97"
+              known, ok := knownBuild(commit)
+              if !ok {
+                  t.Fatal("missing catalog record")
+              }
+              c := client()
+              check := func() error {
+                  v, e := listVersions(c)
+                  if e != nil {
+                      return e
+                  }
+                  if len(v) == 0 || v[0].Tag != tag || v[0].Name != known.Name {
+                      return fmt.Errorf("waiting for public list refresh")
+                  }
+                  r, a, e := selectVersion(c, tag)
+                  if e != nil {
+                      return e
+                  }
+                  l, la, e := latest(c)
+                  if e != nil {
+                      return e
+                  }
+                  if r.HeadSHA != commit || l.HeadSHA != commit || l.Tag != tag || a.Digest != "sha256:"+known.PackageSHA || a != la {
+                      return fmt.Errorf("waiting for latest and tag consistency")
+                  }
+                  data, e := get(c, a.DownloadURL, maxDownload)
+                  if e != nil {
+                      return e
+                  }
+                  if hash(data) != known.PackageSHA {
+                      return fmt.Errorf("unexpected ZIP digest")
+                  }
+                  files, e := payload(data, r, a)
+                  if e != nil {
+                      return e
+                  }
+                  if len(files) != known.PayloadFiles {
+                      return fmt.Errorf("wrong file count")
+                  }
+                  b, e := get(c, canonicalAssetURL(tag, "FW-Updater.exe"), 16<<20)
+                  if e != nil {
+                      return e
+                  }
+                  if hash(b) != exeSHA {
+                      return fmt.Errorf("unexpected updater digest")
+                  }
+                  b, e = get(c, "https://api.github.com/repos/"+publicRepository+"/releases/tags/"+tag, 4<<20)
+                  if e != nil {
+                      return e
+                  }
+                  var detail struct {
+                      Body   string
+                      Name   string
+                      Assets []releaseAsset
+                  }
+                  if e = json.Unmarshal(b, &detail); e != nil {
+                      return e
+                  }
+                  if !strings.Contains(detail.Name, known.Name) || len(detail.Assets) != 15 {
+                      return fmt.Errorf("name or asset inventory mismatch")
+                  }
+                  notes, e := os.ReadFile("../RELEASE_NOTES.md")
+                  if e != nil {
+                      return e
+                  }
+                  if strings.TrimSpace(strings.ReplaceAll(detail.Body, "\r\n", "\n")) != strings.TrimSpace(strings.ReplaceAll(string(notes), "\r\n", "\n")) {
+                      return fmt.Errorf("notes mismatch")
+                  }
+                  // Repeat discovery without the offline build record. This models
+                  // a client shipped before the selected package was released.
+                  original := knownBuilds
+                  defer func() { knownBuilds = original }()
+                  knownBuilds = nil
+                  for _, build := range original {
+                      if build.Commit != commit {
+                          knownBuilds = append(knownBuilds, build)
+                      }
+                  }
+                  remote, checked, e := selectVersion(c, tag)
+                  if e != nil { return e }
+                  entry, learned := onlineBuild(commit)
+                  if !learned || entry.build.PackageSHA != known.PackageSHA || len(entry.pins) != 9 || remote != r || checked != a {
+                      return fmt.Errorf("online catalog did not supply the complete release")
+                  }
+                  if _, e = payload(data, remote, checked); e != nil { return e }
+                  t.Log("Verified online discovery and payload without the built-in version record")
+                  t.Log("Anonymous list, latest and tag verified", r.HTMLURL, r.Name, r.HeadSHA)
+                  t.Log("Downloaded and verified", len(files), "files and updater", updaterVersion, "with", len(detail.Assets), "public assets and complete changelog")
+                  return nil
+              }
+              for n := 0; n < 10; n++ {
+                  if e := check(); e == nil {
+                      return
+                  } else {
+                      t.Log(e)
+                  }
+                  time.Sleep(15 * time.Second)
+              }
+              t.Fatal("Public feed validation failed")
+          }
+          EOF
+          go test -count=1 -run '^TestPublishedHiveSurge$' -v .
