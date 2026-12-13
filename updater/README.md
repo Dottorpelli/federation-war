@@ -1,14 +1,21 @@
-# Federation War Updater 3.1.4
+# Federation War Updater 3.2.0
 
 A native English Windows updater with a named version selector, local package
 import and the Federation eagle in its header and window icon. It requires an
 existing working re-stta 0.3.1 installation and the owner's original game data.
 It uses only Go's standard library and native Windows controls.
 
-Version 3.1.4 recognizes the G7.6 Win32 core, including both DLLs and all
-185 reviewed installed files. If you have the release game ZIP already,
-choose **OPEN LOCAL ZIP**. The optional x64 program is outside the updater
-payload. Updating the game keeps user settings, saves and backup history.
+Version 3.2.0 installs the matching G8.2 game DLLs and x64 D3D11 renderer
+together. The 189 files include the runtime, notice and license. Use this
+updater for v0.1.11. Older versions do not recognize the new renderer paths.
+For offline installation use **OPEN LOCAL ZIP** with the whole game ZIP.
+
+The game requests DLAA automatically at 2560×1440 on compatible RTX PCs.
+Existing graphics preferences take priority. Review the [NVIDIA RTX SDKs
+license](https://github.com/NVIDIA/DLSS/blob/9981c6350dc58c0ce21f024fd65e31e851c31689/LICENSE.txt)
+before installation. The proprietary components are only for use with this
+application on supported NVIDIA systems. Close the game and renderer before
+installation or rollback.
 
 ## Choose a version
 
@@ -70,7 +77,7 @@ convert another re-stta engine version.
 
 | Files | Behavior |
 |---|---|
-| Matching game DLLs, authored art and shipped documentation | Replace after backup |
+| Matching game DLLs, x64 renderer and its license files, authored art and shipped documentation | Replace after backup |
 | `FederationWar/ranks.ini` and `progression.ini` | Replace after backup |
 | `medals.ini`, `ui.ini`, `enemies.ini` and `visuals.ini` | Preserve existing files; add only when absent |
 | Saves, platoons, sessione, portraits and launcher settings | Preserve; snapshot campaign files before installation |
@@ -142,7 +149,7 @@ user-supplied feed can redirect the updater to another repository.
 
 The Windows workflow uses Go 1.27.5, GOOS=windows, GOARCH=386 and CGO_ENABLED=0.
 It runs `go vet` and the complete test suite, including the actual reviewed
-G7.6 archive, native UI selection and generated visual evidence.
+G8.2 archive, native UI selection and generated visual evidence.
 
 Build from this directory:
 

@@ -125,7 +125,7 @@ func safePath(p string) error {
 	case ".fw-updater", ".git", "platoons", "sessione", "portraits", "saves", "savegames", "sttafix-backup":
 		return fail("Protected game path: %s", p)
 	}
-	if strings.HasSuffix(l, ".plt") || strings.HasSuffix(l, ".sav") || strings.HasSuffix(l, ".fw") || last == "launcher.ini" || last == "restta.ini" || strings.HasSuffix(last, ".exe") || last == "d3d_orig.dll" || last == "d3d.dll.original" || last == "stta-d3d-image.bin" || last == "stta-image.bin" {
+	if strings.HasSuffix(l, ".plt") || strings.HasSuffix(l, ".sav") || strings.HasSuffix(l, ".fw") || last == "launcher.ini" || last == "restta.ini" || (strings.HasSuffix(last, ".exe") && p != "FederationWar/Renderer/FW-Renderer.exe") || last == "d3d_orig.dll" || last == "d3d.dll.original" || last == "stta-d3d-image.bin" || last == "stta-image.bin" {
 		return fail("Protected or incompatible file: %s", p)
 	}
 	return nil
@@ -222,6 +222,9 @@ func payload(data []byte, run Run, art Artifact) ([]Payload, error) {
 			return nil, fail("Package file hash mismatch: %s", f.Path)
 		}
 		out = append(out, Payload{f, b})
+	}
+	if err := validateRenderer(out, run.HeadSHA, art); err != nil {
+		return nil, err
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out, nil
@@ -388,6 +391,9 @@ func restore(root, id string, force bool) error {
 	return os.Remove(filepath.Join(root, app, "pending"))
 }
 func install(root string, ps []Payload, run Run, art Artifact, st State) error {
+	if err := validateRenderer(ps, run.HeadSHA, art); err != nil {
+		return err
+	}
 	if source := runSource(run); source != "public-stable" && source != "local-verified" && source != "local-package" {
 		return errors.New("Unknown update source")
 	}
@@ -528,7 +534,7 @@ func gameClosed() error {
 		return errors.New("Unable to check running processes. Close the game and try again")
 	}
 	s := strings.ToLower(string(out))
-	for _, name := range []string{"starshiptroopers.exe", "starshiptroopers.orig.exe", "restta.exe", "fw-engine.exe", "stta.exe", "restta-launcher.exe"} {
+	for _, name := range []string{"starshiptroopers.exe", "starshiptroopers.orig.exe", "restta.exe", "fw-engine.exe", "stta.exe", "restta-launcher.exe", "fw-renderer.exe"} {
 		if strings.Contains(s, "\""+name+"\"") {
 			return fail("Close %s before updating", name)
 		}

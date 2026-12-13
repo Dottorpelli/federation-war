@@ -167,7 +167,7 @@ func TestSelectVersionUsesExactTagAndExistingHashValidation(t *testing.T) {
 func TestVersionCatalogAliasesAndCompatibility(t *testing.T) {
 	seen := map[string]bool{}
 	for _, v := range knownBuilds {
-		if seen[v.Commit] || !commitPattern.MatchString(v.Commit) || !shaPattern.MatchString(v.PackageSHA) || !shaPattern.MatchString(v.ManifestSHA) || v.Size <= 0 || v.Name == "" || (v.PayloadFiles != 109 && v.PayloadFiles != 139 && v.PayloadFiles != 185) {
+		if seen[v.Commit] || !commitPattern.MatchString(v.Commit) || !shaPattern.MatchString(v.PackageSHA) || !shaPattern.MatchString(v.ManifestSHA) || v.Size <= 0 || v.Name == "" || (v.PayloadFiles != 109 && v.PayloadFiles != 139 && v.PayloadFiles != 185 && v.PayloadFiles != 189) {
 			t.Fatal(v)
 		}
 		seen[v.Commit] = true
@@ -270,6 +270,25 @@ func TestG76PublicCoreCompatibility(t *testing.T) {
 	}
 	if compareVersions(v.Tag, "v0.1.9") <= 0 ||
 		selectionCompatibility(State{Commit: previous, Release: "v0.1.9"}, Run{HeadSHA: current, Tag: v.Tag, Source: "public-stable"}) != "" {
+		t.Fatal("The stable update should preserve the last save family")
+	}
+	for _, pair := range knownRuntimePairs {
+		if pair.Commit == current && shaPattern.MatchString(pair.RuntimeSHA) && shaPattern.MatchString(pair.RendererSHA) {
+			return
+		}
+	}
+	t.Fatal("The paired DLL identity is missing")
+}
+
+func TestG82PublicCoreCompatibility(t *testing.T) {
+	const current = "d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5"
+	const previous = "f523bc0121303c6ccb3ce4c0d1f6ee855a580d62"
+	v, ok := knownBuild(current)
+	if !ok || v.Tag != "v0.1.11" || v.PayloadFiles != 189 || v.SaveFamily != 4 || v.Name != "Operation Clear Horizon" {
+		t.Fatal(v)
+	}
+	if compareVersions(v.Tag, "v0.1.10") <= 0 ||
+		selectionCompatibility(State{Commit: previous, Release: "v0.1.10"}, Run{HeadSHA: current, Tag: v.Tag, Source: "public-stable"}) != "" {
 		t.Fatal("The stable update should preserve the last save family")
 	}
 	for _, pair := range knownRuntimePairs {

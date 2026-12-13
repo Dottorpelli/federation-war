@@ -168,6 +168,9 @@ var stablePayloadModes = func() map[string]string {
 			}
 		}
 	}
+	for path := range rendererPins {
+		modes[strings.ToLower(path)] = "replace"
+	}
 	return modes
 }()
 

@@ -42,6 +42,8 @@ var knownBuilds = []versionRecord{
 		PackageSHA: "e1792edb343a90b61bc005ed6aaf9e2449ec2a13dc9844d4fbf5b5f9b05e6b30", ManifestSHA: "ce3fc9555743f4edc2a92796b4ef5fcbd65108ede6576b3b2c2e1cc90f8c3199", Size: 8421145, Order: 110, SaveFamily: 4, PayloadFiles: 185},
 	{Tag: "v0.1.10", Commit: "f523bc0121303c6ccb3ce4c0d1f6ee855a580d62", Name: "Operation Steady View", Summary: "Stable fullscreen and 4K menus, re-stta display settings and longer projectile flight time.",
 		PackageSHA: "029dade7b328f18d00a83a4c2079e0c07d90e4c30d5ffa342f883abe73b68cc8", ManifestSHA: "0e734bc1e2a9d5bb49ae693d5145404f71789084508f8acbc5f9a8a459d102ca", Size: 8425088, Order: 120, SaveFamily: 4, PayloadFiles: 185},
+	{Tag: "v0.1.11", Commit: "d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5", Name: "Operation Clear Horizon", Summary: "D3D11 renderer included by default, full-resolution anti-aliasing on compatible RTX systems and improved engineers.",
+		PackageSHA: "ee14119b5a465fa86fbf2e6d0c31ac5ca46d35b0b6ef500014156992682d84b7", ManifestSHA: "35dd313789b78d1bf1e40d76600670074ce4c683a4c1ce7ddae90267d2a6111d", Size: 39284895, Order: 130, SaveFamily: 4, PayloadFiles: 189},
 }
 
 type VersionChoice struct {

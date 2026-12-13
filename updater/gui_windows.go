@@ -782,6 +782,9 @@ func installAction() {
 	}
 	message := "Install " + versionDisplay(p.Run.Tag, p.Run.HeadSHA) + "?\n\n" + sourceDisplay(p.Run) +
 		"\nClose the game first. Changed files and current campaign saves will receive backups.\nPersonal settings marked PRESERVE will be kept."
+	if p.Run.HeadSHA == rendererCommit {
+		message += "\n\nIncludes the D3D11 renderer and NVIDIA DLSS / NGX for compatible NVIDIA GeForce RTX systems. The NVIDIA components are subject to the NVIDIA RTX SDKs license included in FederationWar/Renderer. Review the license linked in the release notes before installing. Choose No if you do not accept these terms."
+	}
 	confirmedCompatibility := compatibilityNote(p.Root, p.State, p.Run)
 	if confirmedCompatibility != "" {
 		message += "\n\n" + confirmedCompatibility

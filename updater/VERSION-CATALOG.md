@@ -1,6 +1,6 @@
 # Federation War version names
 
-FW Updater 3.1.4 displays these names alongside the original release tag or
+FW Updater 3.2.0 displays these names alongside the original release tag or
 runtime commit. Existing tags and download filenames remain unchanged.
 
 | Version | Name | Main changes | Installation source |
@@ -16,6 +16,7 @@ runtime commit. Existing tags and download filenames remain unchanged.
 | v0.1.7 / 3845047 | Veteran Honors | Classic medal art, ten veteran awards, Fleet Commlink and Harness Mk II | Public release or its exact local ZIP |
 | v0.1.8 / 303a646 | Arsenal & Doctrine | Research, modules, new medals | Reviewed local ZIP |
 | v0.1.9 / 4ed5b65 | Operation Clear Sight | Profile tabs, medal tooltips and fullscreen pointer | Public release or its exact local ZIP |
+| v0.1.11 / d77eefc | Operation Clear Horizon | Integrated D3D11 renderer, DLAA at QHD and engineer changes | Public release or its exact local ZIP |
 | v0.1.10 / f523bc0 | Operation Steady View | Stable display through 4K and re-stta launch settings | Public release or its exact local ZIP |
 
 Public releases are discovered from the project's published GitHub Releases.

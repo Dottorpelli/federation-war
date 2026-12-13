@@ -59,3 +59,8 @@ Version 3.1.4 adds the reviewed G7.6 #137 ZIP, manifest and matched DLLs
 to the public catalog. Standard installations open the re-stta 0.3.1
 settings dialog. Manual installations retain direct launch. Public release
 discovery and the existing file preservation and rollback rules are unchanged.
+
+Version 3.2.0 adds the 189-file G8.2 release. It verifies the complete ZIP,
+manifest and the six pinned game and renderer files for the new version.
+Renderer files participate in the existing backup and rollback transaction.
+The NVIDIA runtime and license remain separate from the Go updater.
