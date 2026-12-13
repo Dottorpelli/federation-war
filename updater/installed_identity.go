@@ -18,6 +18,7 @@ import (
 type runtimePair struct{ Commit, RuntimeSHA, RendererSHA string }
 
 var knownRuntimePairs = []runtimePair{
+	{serviceCommit, "6dd5abd4b242289a1b2700a404c719d9f6edc63a9c023e9b130edbc95423edc1", "eb3c2256a9b417cc986ea6cf7ab3c66086a0c01b14a75fdef27cddf74dbe0747"},
 	{"d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5", "6467a69967b71d3f8fa97cb0635967b3cb8b00c138b77cf4e43f55a59b84c489", "4f4a648b4d66916f590a5ac37dfc0db15adfeec6d3fc6a0cc33dfda368ca8adc"},
 	{"f523bc0121303c6ccb3ce4c0d1f6ee855a580d62", "2193451a847aa5a30b552f4b607d8c2097c7d51b84ceaa4a1d8414cabff02bd9", "3072676eabfcbcef55b30c47a4a9056c9f5a725f574abe754e7f3fe94f99a4e7"},
 	{"4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb", "533aea5ca85772fa257c9eed67dfe2ea619ba8de7a46c73ee50f711fbed3149d", "c48a7b659ca18c8c89dcc61b2f81ed9f5f70cf1c54014f5e993b3b828df3c3c5"},
@@ -89,7 +90,7 @@ func observedInstalledState(root string, st State) (State, error) {
 	return st, nil
 }
 
-type campaignFeatures struct{ Comm, Veteran, Arsenal bool }
+type campaignFeatures struct{ Comm, Veteran, Arsenal, Service bool }
 
 // Scan only campaign .plt files in the existing save roots. Limits bound both
 // traversal and read work, and linked paths are rejected just as in snapshots.
@@ -166,7 +167,10 @@ func campaignSaveFeatures(root string) (campaignFeatures, error) {
 						found.Arsenal = true
 					}
 				}
-				if found.Comm && found.Veteran && found.Arsenal {
+				if bytes.EqualFold(line, []byte("[FWServiceV1]")) || bytes.EqualFold(line, []byte("[FWSkyMarshalV1]")) {
+					found.Service = true
+				}
+				if found.Comm && found.Veteran && found.Arsenal && found.Service {
 					return foundMarkers
 				}
 			}
@@ -194,21 +198,25 @@ func installationCompatibility(root string, st State, run Run) (string, error) {
 	}
 	note := selectionCompatibility(observed, run)
 	target, known := knownBuild(run.HeadSHA)
-	if known && target.SaveFamily >= 4 {
+	if known && target.SaveFamily >= 5 {
 		return note, nil
 	}
 	features, e := campaignSaveFeatures(root)
 	if e != nil {
 		return "", e
 	}
-	if features.Comm || features.Veteran || features.Arsenal {
+	if features.Comm || features.Veteran || features.Arsenal || features.Service {
 		if known {
 			if observedBuild, ok := knownBuild(observed.Commit); ok {
 				features.Comm = features.Comm || observedBuild.SaveFamily >= 2
 				features.Veteran = features.Veteran || observedBuild.SaveFamily >= 3
+				features.Service = features.Service || observedBuild.SaveFamily >= 5
 				features.Arsenal = features.Arsenal || observedBuild.SaveFamily >= 4
 			}
 			var warnings []string
+			if features.Service && target.SaveFamily < 5 {
+				warnings = append(warnings, serviceLegacyWarning)
+			}
 			if features.Arsenal && target.SaveFamily < 4 {
 				warnings = append(warnings, arsenalLegacyWarning)
 			}
@@ -224,6 +232,9 @@ func installationCompatibility(root string, st State, run Run) (string, error) {
 			return note, nil
 		}
 		var markers []string
+		if features.Service {
+			markers = append(markers, "service ribbons or Sky Marshal")
+		}
 		if features.Arsenal {
 			markers = append(markers, "Arsenal & Doctrine")
 		}

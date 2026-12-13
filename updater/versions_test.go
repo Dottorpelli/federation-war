@@ -167,7 +167,7 @@ func TestSelectVersionUsesExactTagAndExistingHashValidation(t *testing.T) {
 func TestVersionCatalogAliasesAndCompatibility(t *testing.T) {
 	seen := map[string]bool{}
 	for _, v := range knownBuilds {
-		if seen[v.Commit] || !commitPattern.MatchString(v.Commit) || !shaPattern.MatchString(v.PackageSHA) || !shaPattern.MatchString(v.ManifestSHA) || v.Size <= 0 || v.Name == "" || (v.PayloadFiles != 109 && v.PayloadFiles != 139 && v.PayloadFiles != 185 && v.PayloadFiles != 189) {
+		if seen[v.Commit] || !commitPattern.MatchString(v.Commit) || !shaPattern.MatchString(v.PackageSHA) || !shaPattern.MatchString(v.ManifestSHA) || v.Size <= 0 || v.Name == "" || (v.PayloadFiles != 109 && v.PayloadFiles != 139 && v.PayloadFiles != 185 && v.PayloadFiles != 189 && v.PayloadFiles != 192) {
 			t.Fatal(v)
 		}
 		seen[v.Commit] = true
@@ -297,4 +297,31 @@ func TestG82PublicCoreCompatibility(t *testing.T) {
 		}
 	}
 	t.Fatal("The paired DLL identity is missing")
+}
+
+func TestG810PublicCoreCompatibility(t *testing.T) {
+	v, ok := knownBuild(serviceCommit)
+	if !ok || v.Tag != "v0.1.12" || v.PayloadFiles != 192 || v.SaveFamily != 5 || v.Name != "Operation Service Record" {
+		t.Fatal(v)
+	}
+	if len(reviewedPins(serviceCommit)) != 9 || len(reviewedPins(rendererCommit)) != 6 || reviewedPins("unknown") != nil {
+		t.Fatal("Incorrect renderer and medal inventories")
+	}
+	if selectionCompatibility(State{Commit: serviceCommit}, Run{HeadSHA: rendererCommit}) != serviceLegacyWarning ||
+		selectionCompatibility(State{Commit: rendererCommit}, Run{HeadSHA: serviceCommit}) != "" {
+		t.Fatal("Incorrect service record downgrade or upgrade warning")
+	}
+	for _, marker := range []string{"[FWServiceV1]", "[FWSkyMarshalV1]"} {
+		root := makeExistingInstallation(t, false)
+		put(t, root, "platoons/sg0.plt", marker+"\r\n")
+		if note, err := installationCompatibility(root, State{}, Run{HeadSHA: rendererCommit}); err != nil || note != serviceLegacyWarning {
+			t.Fatal(marker, note, err)
+		}
+	}
+	for _, pair := range knownRuntimePairs {
+		if pair.Commit == serviceCommit && pair.RuntimeSHA == servicePins["stta-re.dll"] && pair.RendererSHA == servicePins["D3D.dll"] {
+			return
+		}
+	}
+	t.Fatal("Missing build 158 DLL pair")
 }

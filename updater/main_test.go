@@ -219,13 +219,14 @@ func TestActualStablePackageInstallAndRollback(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if m.Commit == rendererCommit {
-		if len(ps) != 189 || validateRenderer(ps[:len(ps)-1], m.Commit, a) == nil ||
+	if pins := reviewedPins(m.Commit); pins != nil {
+		build, ok := knownBuild(m.Commit)
+		if !ok || len(ps) != build.PayloadFiles || validateRenderer(ps[:len(ps)-1], m.Commit, a) == nil ||
 			validateRenderer(ps, "unrecognized", a) == nil {
 			t.Fatal("Partial or unrecognized renderer set accepted")
 		}
 		for i, p := range ps {
-			if _, pinned := rendererPins[p.Path]; pinned {
+			if _, pinned := pins[p.Path]; pinned {
 				copySet := append([]Payload(nil), ps...)
 				copySet[i].Data = []byte("modified")
 				copySet[i].SHA = hash(copySet[i].Data)

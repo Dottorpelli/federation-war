@@ -782,7 +782,7 @@ func installAction() {
 	}
 	message := "Install " + versionDisplay(p.Run.Tag, p.Run.HeadSHA) + "?\n\n" + sourceDisplay(p.Run) +
 		"\nClose the game first. Changed files and current campaign saves will receive backups.\nPersonal settings marked PRESERVE will be kept."
-	if p.Run.HeadSHA == rendererCommit {
+	if reviewedPins(p.Run.HeadSHA) != nil {
 		message += "\n\nIncludes the D3D11 renderer and NVIDIA DLSS / NGX for compatible NVIDIA GeForce RTX systems. The NVIDIA components are subject to the NVIDIA RTX SDKs license included in FederationWar/Renderer. Review the license linked in the release notes before installing. Choose No if you do not accept these terms."
 	}
 	confirmedCompatibility := compatibilityNote(p.Root, p.State, p.Run)
@@ -970,7 +970,7 @@ func buildUI() {
 	fontTitle = font(-32, 750, "Bahnschrift")
 	fontButton = font(-15, 700, "Segoe UI")
 	fontMono = font(-13, 400, "Consolas")
-	txt("EXISTING GAME FOLDER  /  RE-STTA 0.3.1", 28, 106, 800, 22, fontSmall)
+	txt("EXISTING GAME FOLDER  /  RE-STTA 0.3.2", 28, 106, 800, 22, fontSmall)
 	rootEdit = edit(initialRoot(), idRoot, 28, 131, 695, 33, 0x80, fontBody)
 	button(idBrowse, "BROWSE…", 735, 130, 137, 35)
 	txt("CHOOSE A VERSION", 28, 179, 560, 20, fontSmall)
@@ -1000,7 +1000,7 @@ func buildUI() {
 	txt("Saves and personal settings are preserved. Older builds may need an older compatible save.", 28, 730, 844, 19, fontSmall)
 	uiReady = true
 	rebuildVersionChoices("", false)
-	appendLog("Federation War version browser / re-stta 0.3.1. No game files have been changed.")
+	appendLog("Federation War version browser / re-stta 0.3.2. No game files have been changed.")
 	refresh()
 }
 

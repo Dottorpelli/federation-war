@@ -168,7 +168,7 @@ var stablePayloadModes = func() map[string]string {
 			}
 		}
 	}
-	for path := range rendererPins {
+	for path := range servicePins {
 		modes[strings.ToLower(path)] = "replace"
 	}
 	return modes
@@ -193,7 +193,7 @@ func validateStablePayloadPath(path, mode string) error {
 // The updater never supplies the original EXE, original renderer or missions.
 func existingInstallation(root string) error {
 	if strings.TrimSpace(root) == "" {
-		return fmt.Errorf("Select an existing re-stta 0.3.1 game folder")
+		return fmt.Errorf("Select an existing re-stta 0.3.2 game folder")
 	}
 	info, err := os.Lstat(root)
 	if err != nil || !info.IsDir() {
@@ -213,7 +213,7 @@ func existingInstallation(root string) error {
 	// forwarding mode. Require usable source data for at least one of them.
 	if requiredInstalledFile(root, "D3D_orig.dll") != nil &&
 		requiredInstalledFile(root, "stta-d3d-image.bin") != nil {
-		return fmt.Errorf("This folder lacks a usable D3D_orig.dll or stta-d3d-image.bin; install re-stta 0.3.1 first")
+		return fmt.Errorf("This folder lacks a usable D3D_orig.dll or stta-d3d-image.bin; install re-stta 0.3.2 first")
 	}
 	missionPath, err := installedPath(root, "missions")
 	if err != nil {

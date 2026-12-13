@@ -71,7 +71,7 @@ func localPackageBytes(data []byte, name string) (Run, Artifact, []Payload, erro
 		return Run{}, Artifact{}, nil, e
 	}
 	if manifest.Schema != 1 || manifest.Channel != channel || !commitPattern.MatchString(manifest.Commit) {
-		return Run{}, Artifact{}, nil, errors.New("The local ZIP is not a compatible legacy re-stta 0.3.1 update")
+		return Run{}, Artifact{}, nil, errors.New("The local ZIP is not a compatible Federation War update")
 	}
 	digest, manifestDigest := hash(data), hash(manifestBytes)
 	displayName, summary := versionIdentity("", manifest.Commit, "")

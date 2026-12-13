@@ -44,6 +44,8 @@ var knownBuilds = []versionRecord{
 		PackageSHA: "029dade7b328f18d00a83a4c2079e0c07d90e4c30d5ffa342f883abe73b68cc8", ManifestSHA: "0e734bc1e2a9d5bb49ae693d5145404f71789084508f8acbc5f9a8a459d102ca", Size: 8425088, Order: 120, SaveFamily: 4, PayloadFiles: 185},
 	{Tag: "v0.1.11", Commit: "d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5", Name: "Operation Clear Horizon", Summary: "D3D11 renderer included by default, full-resolution anti-aliasing on compatible RTX systems and improved engineers.",
 		PackageSHA: "ee14119b5a465fa86fbf2e6d0c31ac5ca46d35b0b6ef500014156992682d84b7", ManifestSHA: "35dd313789b78d1bf1e40d76600670074ce4c683a4c1ce7ddae90267d2a6111d", Size: 39284895, Order: 130, SaveFamily: 4, PayloadFiles: 189},
+	{Tag: "v0.1.12", Commit: serviceCommit, Name: "Operation Service Record", Summary: "Re-stta 0.3.2, service ribbons, Sky Marshal Commendation, larger swarms and longer pursuit.",
+		PackageSHA: "9a82139131c3a179ab68952194ce4c2e7fb864a616c9516361e010e346943d0e", ManifestSHA: "e8eb7454677e3343e7dce6b968dd57803e7213624a1b0fdc54cc8beb1a4bc8a0", Size: 39669564, Order: 140, SaveFamily: 5, PayloadFiles: 192},
 }
 
 type VersionChoice struct {
@@ -217,8 +219,13 @@ const veteranLegacyWarning = "Veteran Honors adds ten awards stored in [FWCareer
 
 const arsenalLegacyWarning = "Arsenal & Doctrine adds [FWCareerV3], [FWDoctrineV1], [FWArsenalV1] and [FWModulesV1] data. Older runtimes can discard new awards, research and equipment progress. The updater preserves saves but does not convert them. Keep a compatible checkpoint."
 
+const serviceLegacyWarning = "Saving in an earlier build can discard service ribbons and the Sky Marshal tally. Keep a separate campaign checkpoint before downgrading."
+
 func saveFamilyCompatibility(current, target int) string {
 	var notes []string
+	if current >= 5 && target < 5 {
+		notes = append(notes, serviceLegacyWarning)
+	}
 	if current >= 4 && target < 4 {
 		notes = append(notes, arsenalLegacyWarning)
 	}
