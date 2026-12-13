@@ -144,7 +144,11 @@ void native_harness_full_deployment() {
             harness_native_enable_message(ammo_context.data()); // Idempotent; no extra grant.
             CHECK(ammo_grants == 20 && reserve(7) == 19 && allowance(190) == 20);
             resupply(50.0f);
-            CHECK(reserve(7) == 20 && ammo_grants == 21);
+            CHECK(reserve(7) == 19 && ammo_grants == 20);
+            CHECK(at<float>(ammo_supply.data(), 0x36c) == 50.0f);
+            spend(0, 150);
+            resupply(50.0f);
+            CHECK(reserve(7) == 19 && ammo_grants == 21 && loaded(0) == 150.f);
             CHECK(at<float>(ammo_supply.data(), 0x36c) == 0.0f);
         }
     }
@@ -190,7 +194,12 @@ void native_harness_ammunition() {
     deploy(190);
     CHECK(reserve(7)==25&&loaded(0)==150.f);
     resupply(100.f);
-    CHECK(reserve(7)==26);
+    CHECK(reserve(7)==25 && at<float>(ammo_supply.data(),0x36c)==100.f);
+    spend(0, 75);
+    check_bars(3825.0 / 3900.0, 0.0);
+    resupply(25.f);
+    CHECK(reserve(7) == 25 && loaded(0) == 150.f && at<float>(ammo_supply.data(), 0x36c) == 0.f);
+    check_bars(1.0, 0.0);
     for(int i=0;i<20;++i) CHECK(allowance(190)==26);
     fw031::arsenal::write(harness_platoon.data(),fw031::platoon::arsenal_offset,0u);
     for (int device_slot = 0; device_slot < fw031::equipment::device_count; ++device_slot) {
@@ -207,12 +216,14 @@ void native_harness_ammunition() {
         CHECK(reserve(7) == 19 && reserve(2) == 14);
         CHECK(loaded(0) == 150.0f && loaded(1) == 2.0f);
         CHECK(std::fabs(ratio(0) - 1.0) < 0.000001);
+        spend(0, 150);
+        spend(1, 2);
         CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == 1);
         resupply(100.0f);
-        CHECK(reserve(7) == 20 && reserve(2) == 15);
+        CHECK(reserve(7) == 19 && reserve(2) == 14);
         CHECK(at<float>(ammo_supply.data(), 0x36c) == 0.0f);
         resupply(100.0f);
-        CHECK(reserve(7) == 20 && reserve(2) == 15);
+        CHECK(reserve(7) == 19 && reserve(2) == 14);
         CHECK(at<float>(ammo_supply.data(), 0x36c) == 100.0f);
         at(ammo_reserves[7].data(), 0x68) = 2;
         at<float>(ammo_loaded[0].data(), 0x98) = 37.0f;
@@ -233,9 +244,38 @@ void native_harness_ammunition() {
     deploy(190);
     deploy(156);
     CHECK(reserve(7) == 38); // Two normal slots, one shared reserve: 20 + 20 minus two loaded.
+    spend(0, 150);
+    spend(1, 150);
+    check_bars(38.0 / 40.0, 38.0 / 40.0);
     resupply(100.0f);
-    CHECK(reserve(7) == 40 && at<float>(ammo_supply.data(), 0x36c) == 0.0f);
+    CHECK(reserve(7) == 38 && at<float>(ammo_supply.data(), 0x36c) == 0.0f);
+    check_bars(1.0, 1.0);
     CHECK(ammo_refreshes == 1);
+
+    // Combat Harness Mk III plus Heavy III. Both the native purchase and
+    // the final partial magazine use the capacity of this exact soldier.
+    reset(0x80, true);
+    enable_harness();
+    const bool previous_enabled = fw031::runtime().rules.enabled;
+    fw031::runtime().rules.enabled = true;
+    fw031::arsenal::write(harness_platoon.data(), fw031::platoon::arsenal_offset, 1u);
+    at(harness_soldier.data(), 0x48) = 128;
+    CHECK(fw031::equipment::write_loadout(harness_soldier.data(), 0, 156));
+    auto& progress = at<uint32_t>(harness_soldier.data(), fw031::doctrine::offset);
+    for (int i = 0; i < 5; ++i)
+        progress = fw031::doctrine::increment(progress, fw031::doctrine::Role::heavy);
+    add_weapon(156);
+    CHECK(allowance(156) == 34);
+    deploy(156);
+    CHECK(reserve(7) == 33);
+    spend(0, 150);
+    CHECK(entry_consume_dispatch_113_42e050(ammo_weapons[0].data()) != 0);
+    spend(0, 1);
+    CHECK(reserve(7) == 32 && loaded(0) == 149.f);
+    resupply(50.f + 50.f / 150.f);
+    CHECK(reserve(7) == 33 && loaded(0) == 150.f && at<float>(ammo_supply.data(), 0x36c) == 0.f);
+    check_bars(1.0, 0.0);
+    fw031::runtime().rules.enabled = previous_enabled;
 
     reset(0x80, true);
     enable_harness();

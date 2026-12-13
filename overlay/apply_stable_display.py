@@ -6,6 +6,16 @@ def apply_stable_display(root, change):
     here = Path(__file__).resolve().parent
     for name in ("fw_display.h", "fw_display_win.h"):
         (root / "src/d3d/game" / name).write_bytes((here / name).read_bytes())
+    # Reuse the setup's pure #3787 selector rather than approximating it from
+    # a scale factor. The selected logical mode can have a different aspect.
+    core = (root / "src/setup/patchcore.h").read_text(encoding="utf-8")
+    signature = "static DWORD ui_game_mode(DWORD w, DWORD h, DWORD setting, const DWORD* list, int n) {"
+    if core.count(signature) != 1:
+        raise RuntimeError("Expected re-stta 0.3.2 launcher mode selector")
+    start = core.index(signature)
+    selector = core[start:core.index("\n}\n", start) + 2]
+    selector = selector.replace("static DWORD", "inline DWORD", 1).replace("DWORD", "U32")
+    change("src/d3d/game/fw_display.h", "// @UPSTREAM_UI_GAME_MODE@", selector)
     common = "src/d3d/game/d3d_00.cpp"
     driver = "src/d3d/game/d3d_04.cpp"
     inc = '#include "fw_ui_density.h"'

@@ -32,6 +32,30 @@ std::string ppm(int width,int height,bool alpha,unsigned char coverage=255u) {
     }
     return bytes;
 }
+// FNV-1a of 512x512 repeated RGBA (10,13,32,49), including a leading zero.
+constexpr const char* service_path="federationwar/cache/hud-fonts/fw_service_v1_01581c2ee0022325.ppm";
+constexpr const char* service_low="federationwar/cache/hud-fonts/fw_service_v1_01581c2ee0022325_l.ppm";
+std::string service_ppm() {
+    std::string bytes="P7\n512 512\n255\n";
+    for(int i=0;i<512*512;++i) bytes.append("\x0a\x0d\x20\x31",4);
+    return bytes;
+}
+void service_tests() {
+    auto source=service_ppm();
+    for(const char* name:{service_path,service_low}) {
+        CHECK(hd::service_atlas_v1(name));
+        CHECK(hd::service_source_matches(name,source));
+    }
+    for(const char* suffix:{"01581c2ee002232.ppm","01581c2ee00223255.ppm","01581c2ee002232g.ppm",
+        "01581c2ee0022325_l_l.ppm","01581c2ee0022325.ppm.tmp","01581c2ee0022325_hd.ppm",
+        "../01581c2ee0022325.ppm","01581c2ee0022325.png",""})
+        CHECK(!hd::service_atlas_v1(std::string(hd::service_prefix)+suffix));
+    CHECK(!hd::service_atlas_v1("other/cache/hud-fonts/fw_service_v1_01581c2ee0022325.ppm"));
+    CHECK(!hd::service_atlas_v1("federationwar/cache/hud-fonts/fw_service_v2_01581c2ee0022325.ppm"));
+    source[1]='6';CHECK(!hd::service_source_matches(service_path,source));
+    source[1]='7';source.back()^=1;CHECK(!hd::service_source_matches(service_low,source));
+    source.pop_back();CHECK(!hd::service_source_matches(service_path,source));
+}
 void codec_tests() {
     for(bool alpha:{false,true}) for(unsigned char coverage:std::array<unsigned char,4>{0,49,199,255}) {
         auto source=ppm(4,4,alpha,coverage);
@@ -379,6 +403,29 @@ void run() {
         Fixture fixture(8,8,"federationwar/ranks/grade00_v6.ppm");
         CHECK(!hd::ready(fixture.owner.data(),fixture.entry.data(),4)&&hd::state().used==0);
     }
+    for(const char* path:{service_path,service_low}) {
+        Fixture fixture(512,512,path);
+        fixture.write(path,service_ppm());
+        auto* record=hd::ready(fixture.owner.data(),fixture.entry.data(),4);
+        CHECK(record&&record->service_atlas&&record->factor==1&&record->local_source);
+        CHECK(record->cells.empty()&&record->linear&&hd::state().used==512u*512u*4u);
+        auto* first=reinterpret_cast<Surface*>(record->enhanced);
+        CHECK(first->bytes[0]==32u&&first->bytes[1]==13u&&first->bytes[2]==10u&&first->bytes[3]==49u);
+        CHECK(hd::ready(fixture.owner.data(),fixture.entry.data(),4)==record&&fixture.driver.surfaces.size()==2u);
+        first->lost=true;
+        CHECK(hd::ready(fixture.owner.data(),fixture.entry.data(),4)==record&&first->refs==0u);
+        CHECK(record->service_atlas&&record->factor==1&&hd::state().density_upgrades==0u);
+        auto damaged=service_ppm();damaged.back()^=1;
+        fixture.write(path,damaged);
+        reinterpret_cast<Surface*>(record->enhanced)->lost=true;
+        CHECK(!hd::ready(fixture.owner.data(),fixture.entry.data(),4)&&hd::state().used==0);
+        CHECK(px::field<void*>(fixture.entry.data(),8)==fixture.original);
+    }
+    {
+        Fixture fixture(8,8,service_path);
+        fixture.write(service_path,service_ppm());
+        CHECK(!hd::ready(fixture.owner.data(),fixture.entry.data(),4)&&hd::state().used==0);
+    }
     {
         Fixture fixture(128,128,"sprites/cursor/select2.ppm");
         hd::state().catalog_ready=false;
@@ -416,7 +463,7 @@ void run() {
 #endif
 
 int main() {
-    codec_tests();density_tests();
+    codec_tests();density_tests();service_tests();
 #if defined(_WIN32)
     native_test::run();
     const char* mode="Win32 native offsets and owned surface fixtures";

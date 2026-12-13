@@ -26,10 +26,18 @@ if set(expected)!={name+"_hd.png" for name in names}:
     raise ValueError("Unexpected hash manifest entries")
 if {p.name for p in src.glob("*.png")}!=set(expected):
     raise ValueError("Incomplete or unexpected PNG set")
-for name in names:
+# Pin the separate command portrait without changing the historical manifest.
+command_src=root/"artwork"/"command"
+command_name="31_SkyMarshalCommendation"
+command_sha256="2d71fd13fab70fe122386ef2aaa209b94a1861799890a0315e414154286b534a"
+if {p.name for p in command_src.glob("*.png")}!={command_name+"_hd.png"}:
+    raise ValueError("Missing or unexpected command medal art")
+portraits=[(name,src,expected[name+"_hd.png"]) for name in names]
+portraits.append((command_name,command_src,command_sha256))
+for name,folder,digest in portraits:
     stem=name+"_hd"
-    p=src/(stem+".png")
-    if hashlib.sha256(p.read_bytes()).hexdigest()!=expected[p.name]:
+    p=folder/(stem+".png")
+    if hashlib.sha256(p.read_bytes()).hexdigest()!=digest:
         raise ValueError(f"{name}: source SHA256 mismatch")
     with Image.open(p) as im:
         im.load()
@@ -60,7 +68,7 @@ from build_next_medals import build as build_next
 extra=build_next(src,dst)
 if len(extra)!=11:
     raise ValueError("Incomplete veteran/support medal art")
-if len(set(extra))!=11 or set(extra)&set(names):
+if len(set(extra))!=11 or set(extra)&set(names) or command_name in extra:
     raise ValueError("Duplicate veteran medal artwork")
 for name in extra:
     file=dst/(name+"_hd.png")
@@ -74,9 +82,9 @@ for name in extra:
         path=dst/(name+"_hd"+suffix+".ppm")
         if len(path.read_bytes())!=131087:
             raise ValueError(f"{name}: invalid P7 texture")
-if len(list(dst.glob("*.png")))!=31 or len(list(dst.glob("*.ppm")))!=62:
-    raise ValueError("Expected 31 expansion medal portraits and 62 native textures")
+if len(list(dst.glob("*.png")))!=32 or len(list(dst.glob("*.ppm")))!=64:
+    raise ValueError("Expected 32 expansion medal portraits and 64 native textures")
 normalizer=SourceFileLoader("fw_medal_matte",str(root/"normalize-medal-background.py")).load_module()
-normalizer.publish(dst,output,tuple(names)+tuple(extra))
+normalizer.publish(dst,output,names+tuple(extra)+(command_name,))
 stage.cleanup()
-print("FW medals: 31 expansion HD PNGs and 62 native P7 textures; identical opaque navy matte; 8 original atlas medals untouched")
+print("FW medals: 32 expansion HD PNGs and 64 native P7 textures; identical opaque navy matte; 8 original atlas medals untouched")

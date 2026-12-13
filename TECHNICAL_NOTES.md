@@ -1,23 +1,9 @@
-# Operation Clear Horizon · v0.1.11
+# Operation Service Record · v0.1.12
 
-The Windows package combines G8.2 build 141 and its matching x64 host.
-The 185 core files remain unchanged. The new manifest covers 189 files,
-including the renderer, DLSS runtime, license and credits. The Win32 DLLs
-and debug symbols come from the same build. The x64 host uses the
-[DLSS SDK revision recorded here](https://github.com/NVIDIA/DLSS/tree/9981c6350dc58c0ce21f024fd65e31e851c31689).
-The SDK code and binaries have separate terms.
+This package retains all 188 core files from the Windows run for G8.10 #158. The x64 D3D11 host, DLSS library and SDK terms come from the matching renderer artifact. The renderer credits identify the public release. The combined manifest covers 192 files, with four preserved configuration files. The updater keeps the historical transport identifier for compatibility. The upstream engine revision is re-stta 0.3.2.
 
-The mission renderer consumes projected geometry, caches materials, and
-reconstructs motion from camera history, depth and local image changes.
-Individual animated objects still lack per-bone motion vectors.
-Automatic mode requests native-resolution DLAA up to 4,096,000 pixels.
-It can fall back to Quality, then native game rendering. The budget counts
-18 samples over 12 ms within a 24-sample window, excluding material uploads.
-The adaptive detail stage uses two radii before the native HUD.
+The Windows build passed 63 native test programs, six upstream crowd tests, the software GPU reference and an installation, upgrade and rollback exercise. The profile test checks 100 reopens, 40 service ribbons, delayed hover events and 24,000 redraws with simulated host services. The AI tests include 1,000 acquisitions against 28 troopers.
 
-The maintainer's QHD session with build 141 recorded 5,198 full-resolution
-DLAA composites in 5,199 scenes after two startup windows. The mean reported
-bridge time across complete groups of 240 frames was 6.40 ms. This measures
-one session and excludes the rest of the game frame. WARP covers the QHD
-raster, exact texel transfer, depth, motion and fallback without GPU inference.
-No 4K hardware benchmark was performed.
+Interactive gameplay, framerate on physical GPUs and the behavior of individual campaign saves remain unverified for this release. Scripted placements can exceed the hive admission limit.
+
+See [the exact build metadata](release.json), [the source list](source-inputs.json) and [build instructions](BUILDING.md).

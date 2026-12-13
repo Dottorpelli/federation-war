@@ -66,10 +66,16 @@ int main() {
     }
     for(int n=1;n<=20;++n) {
         ++mission;
-        const Sortie sortie{"C2M1",0,mission,0,true,20000};
+        const Sortie sortie{"C2M1",0,mission,0,false,20000,3};
         assert(doctrine::settle(true,w,history,sortie,kits[0],4)==w);
+        assert(doctrine::settle(false,w,history,sortie,kits[0],5)==w);
+        const auto prior=w;
         w=doctrine::settle(true,w,history,sortie,kits[0],5);
+        assert(count(w,Role::leader)==static_cast<unsigned>(std::min(n,5)));
+        assert(tier(w,Role::leader)==(n>=5?3:n>=3?2:1));
+        assert((!newly_qualified(prior,w).empty())==(n==1||n==3||n==5));
         history=extra::advance(history,mission,extra::Role::ordinary);
+        assert(doctrine::settle(true,w,history,sortie,kits[0],5)==w);
     }
     assert(tier(w,Role::leader)==3);
     assert(active_bonus(w,kits[0],5)==(Stats{0,9,0,15,15,0,0}));
@@ -126,6 +132,10 @@ int main() {
     assert(count(doctrine::settle(true,0,fresh_history,no_kills,kits[0],0),Role::assault)==1u);
     auto mist_kit=kits[2];mist_kit.suit=124;
     assert(count(doctrine::settle(true,0,fresh_history,no_kills,mist_kit,0),Role::marksman)==1u);
+    const Sortie small{"FW1K02",0,mission+1,0,false,20000,3};
+    assert(count(doctrine::settle(true,0,fresh_history,small,mist_kit,5),Role::leader)==0u);
+    assert(count(doctrine::settle(true,0,fresh_history,small,kits[0],5),Role::leader)==1u);
+    assert(doctrine::settle(true,0,fresh_history,{"TRAIN",0,mission+1,0,false,20000,3},kits[0],5)==0);
     auto scout_heavy=kits[1];scout_heavy.suit=104;
     assert(primary(scout_heavy)==Role::recon);
     assert(count(doctrine::settle(true,0,fresh_history,no_kills,kits[4],0),Role::recon)==1u);

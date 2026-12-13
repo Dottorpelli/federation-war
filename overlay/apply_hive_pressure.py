@@ -1,4 +1,4 @@
-"""Apply the native, campaign-wide hive-pressure baseline for pinned v0.3.1.
+"""Apply the native, campaign-wide hive-pressure baseline for pinned v0.3.2.
 
 The caller supplies the existing exact-anchor writer. This module copies its
 own header and pure policy tests, and registers the test target. No original
@@ -11,7 +11,8 @@ from typing import Callable
 
 
 def apply_hive_pressure(root: Path, change: Callable[[str, str, str], None]) -> None:
-    for name in ("text_43.cpp", "text_4f.cpp", "text_43_w152.cpp", "text_w24_2.cpp"):
+    for name in ("text_43.cpp", "text_4f.cpp", "text_43_w152.cpp", "text_w24_2.cpp",
+                 "text_53.cpp", "text_w24_9.cpp"):
         if not (root / "src/re/game" / name).is_file():
             raise RuntimeError(f"Missing pinned hive source: {name}")
     here = Path(__file__).resolve().parent
@@ -23,6 +24,21 @@ def apply_hive_pressure(root: Path, change: Callable[[str, str, str], None]) -> 
     holes = "src/re/game/text_43.cpp"
     change(holes, '#include "re.h"',
            '#include "re.h"\n#include "fw_hive_pressure.h"')
+    # 0xb5 has no shared template. 0x5379f0 allocates a fresh ref block of
+    # exactly this size and normal instance release owns the entire block.
+    change(holes, "table_entry_call(0xb5, 0x439d20, 0x1fc,",
+           """table_entry_call(0xb5, 0x439d20,
+        fw_enemy::expanded()?fw_enemy::hive_bytes:fw_enemy::native_hive_bytes,""")
+    admission = "    if (at<int>(p, 0x144) >= 0x28) return 0;"
+    bounded = "    if (!fw_enemy::can_register(p)) return 0;"
+    change(holes, admission, bounded)
+    change(holes, "at<int>(p, 0x148 + at<int>(p, 0x144) * 4) = at<int>(q, 0x10);",
+           "fw_enemy::child_id(p, at<int>(p, 0x144)) = at<int>(q, 0x10);")
+    change(holes, """    for (int i = 0; i < at<int>(obj, 0x144); ++i) {
+        void* target = send_11a_49ad60(at<int>(obj, 0x148 + i * 4));""",
+           """    const int capacity=fw_enemy::storage_capacity(obj);
+    for (int i = 0; i < capacity && i < at<int>(obj, 0x144); ++i) {
+        void* target = send_11a_49ad60(fw_enemy::child_id(obj,i));""")
     change(holes,
            "void __cdecl send_300_mission_text_43cf10(int, void* obj, int target) {",
            "static void __cdecl fw_native_load_hive_text_43cf10(int, void* obj, int target) {")
@@ -45,9 +61,10 @@ void __cdecl send_300_mission_text_43cf10(int state, void* obj, int target) {
            '#include "re.h"\n#include "fw_hive_pressure.h"')
     entry = "int __cdecl misscont_spawn_uber_bugholes_4f1330() {"
     change(mission, entry, entry + """
+    fw_enemy::census={};
     // fn_4edb00 has just reset the live counter and copied Level+0xc4 into
     // this limit. Raise the native admission budget once, before creating
-    // any nest; its check and every 40-child array remain unchanged.
+    // any nest. The native child counter remains a separate admission check.
     re::global<int>(0x5b8520)=fw_enemy::tune_live_limit(
         re::global<int>(0x5b8520),fw_enemy::enabled(),
         fw_enemy::stage_for(re::global<const char*>(0x5b7f2c)));
@@ -64,11 +81,50 @@ void __cdecl send_300_mission_text_43cf10(int state, void* obj, int target) {
     change(callback, '#include "re.h"',
            '#include "re.h"\n#include "fw_hive_pressure.h"\n'
            'namespace {\n'
+           'void __cdecl fw_remove_hive_child(void* state,void* self,int id) {\n'
+           '    fw_enemy::remove_child(state,self,id);\n'
+           '}\n'
            'int __cdecl fw_fort_smith_hopper_vulnerable(void* state) {\n'
            '    return fw_enemy::may_damage_hopper(state,\n'
            '        fw_enemy::mission_name(re::global<const char*>(0x5b7f2c)),\n'
            '        fw_enemy::settings().hopper)?1:0;\n'
            '}\n}\n')
+    wave = 'auto* const near_check_toggle_43ac00 = re::orig<void __cdecl(void* p)>(0x43ac00);'
+    change(callback, wave, wave + """
+void __cdecl fw_initial_wave(void* p,void* self) {
+    fw_enemy::InitialWave wave(p,self);
+    near_check_toggle_43ac00(p);
+}""")
+    change(callback, """        or eax, 0x1000000
+        push esi
+        mov dword ptr [esi + 0x18], eax
+        call dword ptr [near_check_toggle_43ac00]
+        add esp, 0x4
+    L_439f65:""", """        or eax, 0x1000000
+        push dword ptr [esp + 0x28]
+        push esi
+        mov dword ptr [esi + 0x18], eax
+        call fw_initial_wave
+        add esp, 0x8
+    L_439f65:""")
+    # Preserve native handling for 40 IDs and below. For an extended list,
+    # compact across the 39/40 boundary without shifting the native clocks.
+    # At this label ESP+0x28 is the entry's self parameter, EBP is the ID.
+    change(callback, """    L_43a852:
+        mov ecx, dword ptr [esi + 0x144]
+        xor edx, edx""", """    L_43a852:
+        mov ecx, dword ptr [esi + 0x144]
+        cmp ecx, 0x28
+        jle L_fw_native_hive_remove
+        mov eax, dword ptr [esp + 0x28]
+        push ebp
+        push eax
+        push esi
+        call fw_remove_hive_child
+        add esp, 0xc
+        jmp L_43a56f
+    L_fw_native_hive_remove:
+        xor edx, edx""")
     change(callback, """    L_43a59e:
         mov eax, dword ptr [esi + 0x18]
         test eax, 0x400000""",
@@ -85,10 +141,64 @@ void __cdecl send_300_mission_text_43cf10(int state, void* obj, int target) {
     # Guard explicit spawn messages too, without changing ordinary hives.
     spawn = "src/re/game/text_43_w152.cpp"
     change(spawn, '#include "re.h"', '#include "re.h"\n#include "fw_hive_pressure.h"')
+    change(spawn, "    at<int>(p, 0x144) = 0;",
+           "    fw_enemy::reset_children(p,vp(target));")
+    # Run before spending a finite production allowance or consuming an RNG
+    # draw. Direct mission placement through 0x113 is deliberately untouched.
+    change(spawn, "    if (!global_5b851c_below_limit()) return 0;",
+           """    if (!fw_enemy::counter_allows(fw_enemy::expanded(),
+            global_5b851c_below_limit()!=0,kind_arg)) return 0;""")
+    change(spawn, admission, bounded + """
+    if (fw_enemy::expanded()) {
+        const bool scripted=kind_arg!=0 ||
+            (at<uint32_t>(p,0x18)&fw_enemy::protected_designators)!=0;
+        int observed=0;
+        const bool room=fw_enemy::spawn_allowed(send_122_49ab00(),re::global<int>(0x5b8520),
+                                               scripted,list_first,list_next,&observed);
+        if(const int mark=fw_enemy::census.milestone(observed))
+            re::log("FW SWARM: scenario occupied insect slots >= %d",mark);
+        if(!room) return 0;
+    }""")
     change(spawn,"int __cdecl fn_4395c0(void* p, int kind_arg) {",
            """int __cdecl fn_4395c0(void* p, int kind_arg) {
     if(fw_enemy::stop_destroyed_hopper(p,
         fw_enemy::mission_name(re::global<const char*>(0x5b7f2c)),fw_enemy::settings().hopper)) return 0;""")
+
+    # 0x4981cf consumes a five-word descriptor. Leave the unrelated auxiliary
+    # entries, team count and heap pointer as supplied by the mission loader.
+    loader = "src/re/game/text_w24_9.cpp"
+    change(loader, '#include "re.h"', """#include "re.h"
+#include "fw_hive_pressure.h"
+namespace {
+void __cdecl fw_configure_swarm_descriptor(int* desc) {
+    const auto& capacity=fw_enemy::pools();
+    desc[0]=capacity.units;
+    desc[2]=capacity.models;
+}
+}""")
+    change(loader, """        mov dword ptr [esp + 0x60], edx
+        call dword ptr [send_1118_to_5b191c_52c9f0]""",
+           """        mov dword ptr [esp + 0x60], edx
+        push esi
+        call fw_configure_swarm_descriptor
+        add esp, 4
+        call dword ptr [send_1118_to_5b191c_52c9f0]""")
+
+    # The subheaps are slices of SGE_SysGlobalBlock. Fund the exact sum
+    # once, before any allocations. These sizes are fixed for the process.
+    memory = "src/re/game/text_53.cpp"
+    change(memory, '#include "re.h"', '#include "re.h"\n#include "fw_hive_pressure.h"')
+    change(memory, "    g_dat_869f6c = bt_malloc(size);", """    const int extra_bytes=fw_enemy::pools().extra_bytes();
+    if (size<0 || size>0x7fffffff-extra_bytes) return 0;
+    size+=extra_bytes;
+    g_dat_869f6c = bt_malloc(size);""")
+    for anchor, field in (
+        ("sub_heap(&re::global<const char>(0x5ac4bc), 0xf4240", "instances"),
+        ("sub_heap(&re::global<const char>(0x5ac4b0), 0x186a0", "messages"),
+        ("spw_pool_create(&s_SPW_ObjsMem_005ac638, 0xf7f490", "objects"),
+        ("spw_pool_create(&s_SPW_DObjectMem_005ac5e8, 0xa7d8c0", "geometry"),
+    ):
+        change(memory, anchor + ");", anchor + " + fw_enemy::pools()." + field + ");")
 
     cmake = root / "CMakeLists.txt"
     content = cmake.read_text(encoding="utf-8")

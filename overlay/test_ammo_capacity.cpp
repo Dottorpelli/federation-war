@@ -47,6 +47,39 @@ int main() {
         CHECK(ammo::carrying_allowance(5, weapon, magazine, rounds) == 5);
     CHECK(ammo::valid_type(0) && ammo::valid_type(213));
     CHECK(!ammo::valid_type(-1) && !ammo::valid_type(214));
+    CHECK(ammo::carried(6, 1) == 7 && ammo::carried(24, 2) == 26);
+    CHECK(ammo::carried((std::numeric_limits<int>::max)(), 2) == (std::numeric_limits<int>::max)());
+    CHECK(ammo::pool_fraction(24, 150, 300, 26, 150, true) == 1.0);
+    CHECK(ammo::pool_fraction(24, 150, 299, 26, 150, true) == 3899.0 / 3900.0);
+    CHECK(ammo::pool_fraction(11, 150, 300, 26, 150, true) == 0.5);
+    CHECK(ammo::pool_fraction(0, 150, 150, 26, 150, false) == 0.0);
+    CHECK(ammo::pool_fraction(7, 150, 150, 7, 150, true) == 1.0);
+    CHECK(ammo::pool_fraction(0, 150, 0, 0, 150, true) == 0.0);
+    float budget = 100.f;
+    CHECK(ammo::pay_fraction(budget, 50.f, false, 0.5, 100.f) && budget == 75.f);
+    CHECK(ammo::pay_fraction(budget, 50.f, true, 1.0, 100.f) && budget == 50.f);
+    CHECK(!ammo::pay_fraction(budget, -1.f, true, 0.1, 100.f) && budget == 50.f);
+    CHECK(!ammo::pay_fraction(budget, 150.f, false, 1.0, 100.f) && budget == 50.f);
+    CHECK(ammo::pay_fraction(budget, 50.f, false, 1.0, 100.f) && budget == 0.f);
+    CHECK(!ammo::pay_fraction(budget, 50.f, false, 1.0 / 150, 100.f) && budget == 0.f);
+    const float exact = 50.f + 50.f / 150.f;
+    budget = exact - 50.f;
+    CHECK(ammo::pay_fraction(budget, 50.f, false, 1.0 / 150, exact) && budget == 0.f);
+    budget = (std::numeric_limits<float>::max)();
+    CHECK(!ammo::pay_fraction(budget, 50.f, false, 1.0 / 150, budget)); // No representable debit.
+    int owner = 0, context = 0, other = 0;
+    ammo::SupplyQuery first(&owner, 190, 7, 100.f);
+    ammo::SupplyQuery::observe(&owner, 190, 2, &other);
+    CHECK(first.controller == nullptr);
+    {
+        ammo::SupplyQuery nested(&other, 156, 7, 100.f);
+        ammo::SupplyQuery::observe(&owner, 190, 7, &context);
+        CHECK(first.controller == nullptr && nested.controller == nullptr);
+        ammo::SupplyQuery::observe(&other, 156, 7, &other);
+        CHECK(nested.controller == &other);
+    }
+    ammo::SupplyQuery::observe(&owner, 190, 7, &context);
+    CHECK(first.controller == &context);
     std::printf("Ammo capacity: %d checks passed\n", checks);
     return 0;
 }

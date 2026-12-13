@@ -63,8 +63,10 @@ _PREVIOUS_SELECTION = """    if (list_is_empty_10015ff0()(free_list) == 0) {
 # This reference diagnoses the unsafe capacity contract without writing past a
 # buffer: it asks the actual old allocator for 1000/3000 and observes 256/768.
 _PREVIOUS_SHA256 = "c8f980755cfc93a1c05f16a42fa8530883faee184ab5560485a12b802cfe7f72"
-_CURRENT_FAN_GUARD = """        // ABWEICHUNG: ECX >= 3 after clipping; reserve every fan index.
-        lea edx, [ecx + ecx*2 - 0x6]
+# 0.3.2 installs this guard itself. Keep the upstream function verbatim in
+# the native test and reconstruct only the pinned pre-fix comparison below.
+_CURRENT_FAN_GUARD = """             // ABWEICHUNG (#3989): Platz für alle 3*(ecx-2) Indizes des Fächers (ecx >= 3), das Original prüft nur ecx.
+        lea edx, [ecx + ecx * 2 - 6]
         cmp edx, eax
         jbe l_1000c514"""
 _PREVIOUS_FAN_GUARD = """        cmp ecx, eax

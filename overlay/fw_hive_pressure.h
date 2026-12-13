@@ -1,15 +1,18 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 #include <string_view>
 #include "fw_custom_mission.h"
 
 namespace fw_enemy {
 
-// Original class 0xb5 has 40 child slots (+0x148, count +0x144). These
-// settings only increase the existing native quotas; they do not bypass the
-// native per-hole or global admission checks in fn_4395c0 (0x4395c0).
+// Preserve the 0xb5 prefix verbatim. Its clocks and patrol data at
+// +0x1e8..+0x1fb follow the original IDs; more IDs go AFTER those fields.
 inline constexpr int native_child_limit = 40;
+inline constexpr int child_limit = 80;
+inline constexpr int native_hive_bytes = 0x1fc;
+inline constexpr int hive_bytes = native_hive_bytes + (child_limit-native_child_limit)*4;
 inline constexpr int passive_quota_floor = 6;
 inline constexpr int alert_quota_floor = 24;
 inline constexpr int special_quota_floor = 24;
@@ -17,7 +20,7 @@ inline constexpr int passive_interval_ms = 4000;
 inline constexpr int combat_interval_ms = 1000;
 inline constexpr int finite_budget_floor = 200;
 inline constexpr int live_bug_limit_floor = 160;
-inline constexpr int live_bug_limit_ceiling = 500;
+inline constexpr int live_bug_limit_ceiling = 1000;
 inline constexpr int final_stage = 19; // C1M2 through C3M7, ENDGAME retains final stage
 inline constexpr float feature_radius_floor = 225.0f;
 inline constexpr float dynamic_radius_floor = 150.0f;
@@ -59,12 +62,12 @@ struct Pressure {
     int passive,alert,special,passive_ms,combat_ms,finite_budget,live_limit;
 };
 constexpr Pressure pressure(int stage) noexcept {
-    return {interpolate(passive_quota_floor,12,stage),
-            interpolate(alert_quota_floor,36,stage),
-            interpolate(special_quota_floor,36,stage),
+    return {interpolate(passive_quota_floor,24,stage),
+            interpolate(alert_quota_floor,72,stage),
+            interpolate(special_quota_floor,72,stage),
             interpolate(passive_interval_ms,2000,stage),
             interpolate(combat_interval_ms,550,stage),
-            interpolate(finite_budget_floor,500,stage),
+            interpolate(finite_budget_floor,1000,stage),
             interpolate(live_bug_limit_floor,live_bug_limit_ceiling,stage)};
 }
 
@@ -145,8 +148,7 @@ constexpr HiveParameters tune(HiveParameters p, bool enabled = true,int stage=0)
 constexpr int tune_live_limit(int original, bool enabled = true,int stage=0) {
     if(!enabled) return original;
     const int floor=pressure(stage).live_limit;
-    // The limit counts registered native hive children, not every world
-    // object. Preserve a larger authored allowance up to the new ceiling.
+    // Apply the same allowance to the original counter and the world scan.
     return original>live_bug_limit_ceiling?live_bug_limit_ceiling:
            original<floor?floor:original;
 }
@@ -154,9 +156,9 @@ constexpr int tune_live_limit(int original, bool enabled = true,int stage=0) {
 static_assert(passive_quota_floor <= native_child_limit);
 static_assert(alert_quota_floor <= native_child_limit);
 static_assert(special_quota_floor <= native_child_limit);
-static_assert(pressure(final_stage).alert<=native_child_limit);
-static_assert(pressure(final_stage).special<=native_child_limit);
-static_assert(pressure(0).live_limit==160&&pressure(final_stage).live_limit==500);
+static_assert(pressure(final_stage).alert<=child_limit);
+static_assert(pressure(final_stage).special<=child_limit);
+static_assert(pressure(0).live_limit==160&&pressure(final_stage).live_limit==1000);
 static_assert(pressure(final_stage).passive_ms==2000&&pressure(final_stage).combat_ms==550);
 static_assert(campaign_stage("C1M2")==0&&campaign_stage("C1M5")==3);
 static_assert(campaign_stage("C2M1")==6&&campaign_stage("C3M7")==19);
@@ -164,6 +166,141 @@ static_assert(campaign_stage("C2M1")==6&&campaign_stage("C3M7")==19);
 template <class T>
 inline T& native_field(void* p, int offset) {
     return *reinterpret_cast<T*>(static_cast<std::uint8_t*>(p) + offset);
+}
+
+// table_instance_new_5379f0 stores the allocation size and data pointer in
+// ref_block_new_537910. Never infer the allocation from an INI or child count.
+// Check the actual owner too, so unextended/restored records stay at 40.
+inline void* read_ptr(void* p,int offset) {
+    void* v;
+    std::memcpy(&v,static_cast<std::uint8_t*>(p)+offset,sizeof(v));
+    return v;
+}
+inline int storage_capacity(void* p,void* instance) {
+    if(!p||!instance||native_field<int>(instance,0xc)!=0xb5) return native_child_limit;
+    void* ref=read_ptr(instance,0x2c);
+    return ref&&native_field<int>(ref,4)==hive_bytes&&read_ptr(ref,8)==p
+        ?child_limit:native_child_limit;
+}
+// The constructor can synchronously populate a feature nest before the
+// manager publishes unit+0xcc. Use only its own verified instance in that
+// narrow callback, without writing or persisting an engine pointer.
+class InitialWave {
+    static inline const InitialWave* active = nullptr;
+    const InitialWave* prior;
+    void* state;
+    void* instance;
+public:
+    InitialWave(void* p,void* self) noexcept : prior(active),state(p),instance(self) {active=this;}
+    InitialWave(const InitialWave&)=delete;
+    InitialWave& operator=(const InitialWave&)=delete;
+    ~InitialWave(){active=prior;}
+    static void* owner(void* p) noexcept {
+        return active&&active->state==p?active->instance:nullptr;
+    }
+};
+inline int storage_capacity(void* p) {
+    if(void* self=InitialWave::owner(p)) return storage_capacity(p,self);
+    void* unit=read_ptr(p,0);
+    return storage_capacity(p,unit?read_ptr(unit,0xcc):nullptr);
+}
+inline bool can_register(void* p) {
+    const int count=native_field<int>(p,0x144);
+    if(count<native_child_limit) return count>=0;
+    return (native_field<std::uint32_t>(p,0x18)&protected_designators)==0 &&
+           count<storage_capacity(p);
+}
+constexpr int child_offset(int i) {
+    return i<native_child_limit?0x148+4*i:native_hive_bytes+4*(i-native_child_limit);
+}
+static_assert(child_offset(39)+4==0x1e8&&child_offset(40)==0x1fc&&child_offset(79)+4==hive_bytes);
+inline int& child_id(void* p,int i) {return native_field<int>(p,child_offset(i));}
+inline void reset_children(void* p,void* instance) {
+    native_field<int>(p,0x144)=0;
+    if(storage_capacity(p,instance)==child_limit)
+        std::memset(static_cast<std::uint8_t*>(p)+native_hive_bytes,0,hive_bytes-native_hive_bytes);
+}
+inline bool remove_child(void* p,void* instance,int id) {
+    int& count=native_field<int>(p,0x144);
+    if(count<1||count>storage_capacity(p,instance)) return false;
+    for(int i=0;i<count;++i) {
+        if(child_id(p,i)!=id) continue;
+        for(int j=i+1;j<count;++j) child_id(p,j-1)=child_id(p,j);
+        child_id(p,--count)=0;
+        return true;
+    }
+    return false;
+}
+
+// 0x4981cf sizes manager storage, grid links, neighbours, and order lists
+// from one descriptor. Each record requires 380+80+400+336 bytes before
+// the separate 12-byte model links. Keep headroom for nested child units.
+inline constexpr int unit_stride=0x17c;
+struct Pools {
+    int units,models,objects,instances,geometry,messages;
+    constexpr int extra_bytes() const {return objects+instances+geometry+messages;}
+};
+inline constexpr int mib=1024*1024;
+inline constexpr Pools classic_pools{2000,650,0,0,0,0};
+inline constexpr Pools expanded_pools{4000,8000,8*mib,4*mib,24*mib,mib};
+static_assert(expanded_pools.objects>
+    (expanded_pools.units-classic_pools.units)*(unit_stride+80+400+336)+
+    (expanded_pools.models-classic_pools.models)*12);
+
+// The original 0x5b851c ignores workers and insects placed outside nests.
+// 0x4981cf zeroes new slots, 0x4999e0 marks recycled slots 0xd6. Count all
+// 16 BUG_* types once, irrespective of faction, dormancy or registration.
+// A dying bug occupies its slot until the engine actually frees it.
+inline bool world_has_room(const void* slots,int capacity,int limit,int* observed=nullptr) {
+    if(observed) *observed=0;
+    if(!slots||capacity<=0||capacity>expanded_pools.units||limit<=0) return false;
+    if(limit>live_bug_limit_ceiling) limit=live_bug_limit_ceiling;
+    const int ceiling=limit;
+    auto* data=static_cast<const std::uint8_t*>(slots);
+    for(int i=0;i<capacity;++i) {
+        int type;
+        std::memcpy(&type,data+i*unit_stride+0x1c,sizeof(type));
+        if(type>=13&&type<=28&&--limit==0) break;
+    }
+    if(observed) *observed=ceiling-limit;
+    return limit>0;
+}
+
+// Only explicit species requests (e.g. C3M4 and C3M5) can use space above
+// the campaign floor when the original combat-only counter has filled up.
+// The all-insect ceiling and physical child limit still apply to those calls.
+constexpr bool counter_allows(bool progressive,bool native_room,int requested) noexcept {
+    return native_room || (progressive && requested>=13 && requested<=28);
+}
+
+// Report each observed hundred once per mission, reusing the admission scan.
+// Stopping the scan at the admission limit yields a lower bound at saturation.
+struct Census {
+    int last=0;
+    int milestone(int observed) noexcept {
+        const int reached=observed/100*100;
+        if(reached<=last) return 0;
+        last=reached;
+        return reached;
+    }
+};
+inline Census census{};
+
+// Never deny a mandatory direct 0x113 creation or alter its return value.
+// Leave space for it (and its recursively constructed children) instead.
+template<class First,class Next>
+inline bool spawn_allowed(void* manager,int limit,bool scripted,First first,Next next,int* observed=nullptr) {
+    if(observed) *observed=0;
+    if(!manager) return false;
+    auto enough=[&](int offset,int reserve) {
+        void* list=static_cast<std::uint8_t*>(manager)+offset;
+        void* node=first(list);
+        for(int i=0;node&&i<reserve;++i) node=next(list,node);
+        return node!=nullptr;
+    };
+    if(!enough(4,scripted?4:128)||!enough(0x14,scripted?4:128)) return false;
+    return world_has_room(read_ptr(manager,0xa4),native_field<int>(manager,0x90),
+                          scripted?live_bug_limit_ceiling:limit,observed);
 }
 
 // The explicit switch keeps the memory adapter testable without a Windows
@@ -219,7 +356,7 @@ inline void apply_loaded_hive(void* p, bool on,int stage=0) {
 
 namespace fw_enemy {
 
-struct Settings {bool pressure=true,progressive=true,hopper=true;};
+struct Settings {bool pressure=true,progressive=true,hopper=true,ai=true;};
 inline const Settings& settings() {
     // Independent of Career and of the external mission-file editor.
     // Missing keys in previously installed INIs use the new defaults.
@@ -227,15 +364,18 @@ inline const Settings& settings() {
         char path[4096]{};
         const DWORD length=GetFullPathNameA("FederationWar\\enemies.ini",
             static_cast<DWORD>(sizeof(path)),path,nullptr);
-        if(length==0||length>=sizeof(path)) return Settings{false,false,false};
+        if(length==0||length>=sizeof(path)) return Settings{false,false,false,false};
         return Settings{
             GetPrivateProfileIntA("Enemies","HivePressure",1,path)!=0,
             GetPrivateProfileIntA("Enemies","ProgressivePressure",1,path)!=0,
-            GetPrivateProfileIntA("Enemies","FortSmithHopperDestructible",1,path)!=0};
+            GetPrivateProfileIntA("Enemies","FortSmithHopperDestructible",1,path)!=0,
+            GetPrivateProfileIntA("Enemies","EnemyAI",1,path)!=0};
     }();
     return value;
 }
 inline bool enabled() {return settings().pressure;}
+inline bool expanded() {return enabled()&&settings().progressive;}
+inline const Pools& pools() {return expanded()?expanded_pools:classic_pools;}
 inline int stage_for(const char* mission) noexcept {
     return settings().progressive&&mission?campaign_stage(mission):0;
 }

@@ -64,3 +64,15 @@ def apply_medal_profile_tests(root: Path) -> None:
     with (root / "CMakeLists.txt").open("a", encoding="utf-8") as out:
         out.write(f"\nadd_executable({target} {target}.cpp)\n"
                   f"target_include_directories({target} PRIVATE src/re/game)\n")
+
+
+def apply_reopen_tests(root: Path) -> None:
+    here = Path(__file__).resolve().parent
+    # Exercise the actual panel lifecycle in fw_service_tests with a full rack.
+    ui = (root / "src/re/game/fw_dossier_ui.h").read_text(encoding="utf-8")
+    ns = "namespace fw031::dossier_ui {"
+    controls = ui[ui.index(ns):ui.index("inline bool draw(void* view,void* panel")] + "}\n"
+    (root / "fw_profile_controls.inc").write_text(controls, encoding="utf-8", newline="\n")
+    lookup = "\n".join(_function(root, "locale.cpp", addr) for addr in ("401730", "401740"))
+    (root / "fw_profile_locale.inc").write_text(lookup + "\n", encoding="utf-8", newline="\n")
+    (root / "test_dossier_reopen.h").write_bytes((here / "test_dossier_reopen.h").read_bytes())

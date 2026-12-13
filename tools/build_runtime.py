@@ -11,9 +11,9 @@ import subprocess
 import sys
 
 UPSTREAM_URL = "https://github.com/maluramichael/re-stta.git"
-UPSTREAM_COMMIT = "86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
-RUNTIME_COMMIT = "d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5"
-RUNTIME_BUILD = 141
+UPSTREAM_COMMIT = "4de6dc5cdf23a97ae2becd38c508d2681d1135b1"
+RUNTIME_COMMIT = "5bdf09fef0fd12d75a53331079487fc848835a06"
+RUNTIME_BUILD = 158
 TESTS = (
     'fw_contact_shadow_tests',
     'fw_visual_lighting_tests',
@@ -35,6 +35,8 @@ TESTS = (
     'fw_harness_upgrade_native_tests',
     're_tests',
     'fw_career_tests',
+    'fw_service_tests',
+    'fw_service_record_tests',
     'fw_hud_scale_tests',
     'fw_hive_pressure_tests',
     'fw_visual_texture_tests',
@@ -64,6 +66,9 @@ TESTS = (
     'fw_ammo_capacity_tests',
     'fw_ammo_capacity_native_tests',
     'fw_mission_shortcuts_tests',
+    'fw_attack_move_tests',
+    'fw_enemy_ai_tests',
+    'fw_reach_native_tests',
     'fw_crowd_neighbour_tests',
     'fw_crowd_render_tests',
     'fw_crowd_pathfinding_tests',
@@ -182,6 +187,11 @@ def main() -> None:
             "-G", "Visual Studio 17 2022", "-A", "Win32")
         run("cmake", "--build", str(work / "build"), "--config", "Release",
             "--target", "stta_re", "d3d", *TESTS, "--parallel", "4")
+        run("cmake", "--build", str(work / "build"), "--config", "Release", "--target",
+            "crowd_spawn", "crowd_neighbour", "crowd_path", "crowd_batch", "crowd_targets", "crowd_lock",
+            "--parallel", "4")
+        run("ctest", "--test-dir", str(work / "build/tests/crowd"), "-C", "Release",
+            "--output-on-failure", "--no-tests=error")
         for target in TESTS:
             run(str(work / "build" / "Release" / (target + ".exe")), cwd=root)
         report["windows_build_completed"] = True

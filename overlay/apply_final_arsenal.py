@@ -72,6 +72,25 @@ __declspec(noinline) void __cdecl fw_af_impact(void* state) {
             }
         }
 """+anchor)
+    # The #154 fault at locale_get_string+0x4d occurred while testing a
+    # non-null entry for empty text. Validate before reading the pointer.
+    locale="src/re/game/locale.cpp"
+    change(locale,"// Ohne Bereichsprüfung wie im Original. ABWEICHUNG:", "// FW: bounds-checked lookup. ABWEICHUNG:")
+    change(locale,"    const char* s = locale_current()->lines[line];", """    const int language = locale_current_index();
+    if (language < 0 || language >= kLocaleCount) return "";
+    const auto* entry = locale_entry(language);
+    if (!entry || !entry->lines || line < 0 || line >= entry->line_count) {
+        static unsigned reported = 0;
+        if (reported < 4) {
+            ++reported;
+            re::log("FW locale: skipped unavailable line %d\\n", line);
+        }
+        return "";
+    }
+    const char* s = entry->lines[line];""")
+    change(locale,"    return locale_get_string(base + 1 + offset);", """    const long long line = static_cast<long long>(base) + 1 + offset;
+    if (line < 0 || line > 0x7fffffffLL) return "";
+    return locale_get_string(static_cast<int>(line));""")
     # Register the profile and medal hit areas after the native layout resolves.
     path="src/re/game/text_w24_11.cpp"
     change(path,'#include "fw_equipment_extensions_ui.h"',
@@ -95,6 +114,10 @@ __declspec(noinline) void __cdecl fw_af_impact(void* state) {
     path="src/re/game/text_52.cpp"
     change(path,'#include "fw_career_runtime.h"',
            '#include "fw_career_runtime.h"\n#include "fw_dossier_ui.h"')
+    change(path,"    if (!u) return 0;", """    if (!u) {
+        fw031::dossier_ui::draw(view,p,font,nullptr,nullptr);
+        return 0;
+    }""")
     # Retain the native campaign badge and all medal/header drawing.
     # The original stat loop remains the mandatory fallback if custom text
     # cannot be prepared; do not hide the stats merely because a panel exists.
@@ -105,3 +128,5 @@ __declspec(noinline) void __cdecl fw_af_impact(void* state) {
     with (root/"CMakeLists.txt").open("a",encoding="utf-8") as out:
         out.write("\nadd_executable(fw_final_arsenal_tests fw_final_arsenal_tests.cpp)\n"
                   "target_include_directories(fw_final_arsenal_tests PRIVATE src/re/game)\n")
+    from apply_medal_profile_tests import apply_reopen_tests
+    apply_reopen_tests(root)

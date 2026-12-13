@@ -1,4 +1,4 @@
-"""Mission-only logical HUD canvas for the pinned native v0.3.1 overlay.
+"""Mission-only logical HUD canvas for the pinned native v0.3.2 overlay.
 
 No renderer resolution, world view, input device, or camera dimensions change.
 Only the three known mission UI view roots and their widget trees opt in.

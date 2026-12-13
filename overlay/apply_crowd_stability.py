@@ -1,4 +1,4 @@
-"""Defensive fixes for the exact legacy neighbour and vertex-batch routines.
+"""Federation War diagnostics and batch reuse on top of re-stta 0.3.2 (#3989).
 
 Keep native capacities, geometry, admission rules, call conventions and hooks.
 Unit-record exhaustion is diagnosed, not made recoverable: its callers do not
@@ -26,34 +26,18 @@ void __cdecl fw_crowd_neighbour_limit(const void* context) {
 }
 }  // namespace
 ''')
-    # ABWEICHUNG: preserve the complete native x87 predicate and hit-flag update;
-    # check capacity before publishing a candidate, including capacity zero.
-    change(path, '''        mov eax, dword ptr [esp + 0x10]
-        mov edx, dword ptr [eax + 0xc]
-        mov esi, dword ptr [eax + 0x4]
-        mov dword ptr [esi + edx*4], ecx
-        mov edx, dword ptr [eax + 0x8]
-        mov ecx, dword ptr [eax + 0xc]
-        cmp ecx, dword ptr [edx]
-        jz L_497b57
-        inc ecx
-        mov dword ptr [eax + 0xc], ecx
-    L_497b57:''', '''        // ABWEICHUNG: do not write an element once the native list is full.
-        mov eax, dword ptr [esp + 0x10]
-        mov edx, dword ptr [eax + 0xc]
-        mov esi, dword ptr [eax + 0x8]
+    # 0.3.2 already checks count >= capacity before storing. Instrument only
+    # the rejected branch, keeping its x87 predicate, hit flags and store.
+    change(path, '''        mov esi, dword ptr [eax + 0x8]
+        cmp edx, dword ptr [esi]
+        jae L_497b57''', '''        mov esi, dword ptr [eax + 0x8]
         cmp edx, dword ptr [esi]
         jb L_fw497b_store
         push eax
         call fw_crowd_neighbour_limit
         add esp, 0x4
         jmp L_497b57
-    L_fw497b_store:
-        mov esi, dword ptr [eax + 0x4]
-        mov dword ptr [esi + edx*4], ecx
-        inc edx
-        mov dword ptr [eax + 0xc], edx
-    L_497b57:''')
+    L_fw497b_store:''')
 
     path = "src/re/game/text_49.cpp"
     change(path, '#include "re.h"', '''#include "re.h"
@@ -111,19 +95,26 @@ void fw_crowd_batch_event(const char* event, unsigned& hits, uint32_t vertices,
         return 0;
     }
     at<uint32_t>(p, 0x18) = at<uint32_t>(p, 0x10) * at<uint32_t>(p, 0x8) + *data;''')
-    change(path, '''    uint8_t* b;
+    # 0.3.2 releases a failed fresh allocation. FW also retains every busy
+    # cached buffer and probes only compatible entries before allocating.
+    change(path, '''    // ABWEICHUNG (#3989): Das Original (0x10009995, 0x100099e3) ignoriert, dass sich der frische Puffer nicht sperren
+    // ließ, und schreibt hinein. Batch freigeben, 0: batch_with_room leert dann und versucht es noch einmal.
+    auto locked = [](uint8_t* fresh) -> uint8_t* {
+        if (!fresh || vertex_buffer_lock_10009280(fresh, 1) != 0) return fresh;
+        vertex_buffer_release_10009160(at<void*>(fresh, 0x28));
+        object_free_with_buffer2c_100088f0(0, fresh);
+        return nullptr;
+    };
+    uint8_t* b;
     if (list_is_empty_10015ff0()(p32(u32(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c)) + 0x120)) == 0) {
         uint32_t* free_list = p32(u32(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c)) + 0x120);
         b = reinterpret_cast<uint8_t*>(p32(list_first_10015fd0()(free_list)));
         list_unlink_10015f00()(reinterpret_cast<uint32_t*>(b));
         if (vertex_buffer_lock_10009280(b, 0) == 0) {
-            b = vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n);
-            vertex_buffer_lock_10009280(b, 1);
+            b = locked(vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n));
         }
     } else {
-        b = vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n);
-        if (!b) return nullptr;
-        vertex_buffer_lock_10009280(b, 1);
+        b = locked(vertex_batch_create_100091d0(at<uint8_t*>(at<uint8_t*>(node, 0x14), 0x3c), count, n));
     }
     if (!b) return nullptr;
     uint32_t old = at<uint32_t>(node, 0x10);''', '''    // ABWEICHUNG: retain ownership of an unavailable cached batch and publish only a
@@ -173,27 +164,10 @@ void fw_crowd_batch_event(const char* event, unsigned& hits, uint32_t vertices,
     }
     uint32_t old = at<uint32_t>(node, 0x10);''')
 
-    change(path, '''uint8_t* batch_with_room(uint8_t* bucket, uint8_t* b, uint32_t n) {
-    if (b && n <= at<uint32_t>(b, 0xc) - at<uint32_t>(b, 0x10) && n <= at<uint32_t>(b, 0x1c) - at<uint32_t>(b, 0x20)) {''', '''uint8_t* batch_with_room(uint8_t* bucket, uint8_t* b, uint32_t n) {
-    // ABWEICHUNG: fan triangles need three indices each; cached model vertices
-    // mean the current index count can exceed three times the vertex count.
-    const uint64_t indices = n > 2 ? static_cast<uint64_t>(n - 2) * 3 : 0;
-    if (b && n <= at<uint32_t>(b, 0xc) - at<uint32_t>(b, 0x10) && indices <= at<uint32_t>(b, 0x1c) - at<uint32_t>(b, 0x20)) {''')
-
-    # Clipping produces a fan with n-2 triangles, not n indices. Model batches
-    # can already have many indices sharing cached vertices, so vertex room
-    # alone cannot protect their independent index allocation.
-    change("src/d3d/game/d3d_0b.cpp", '''        mov eax, dword ptr [esi + 0x1c]
-        mov edx, dword ptr [esi + 0x20]
-        sub eax, edx
-        cmp ecx, eax
-        jbe l_1000c514''', '''        mov eax, dword ptr [esi + 0x1c]
-        mov edx, dword ptr [esi + 0x20]
-        sub eax, edx
-        // ABWEICHUNG: ECX >= 3 after clipping; reserve every fan index.
-        lea edx, [ecx + ecx*2 - 0x6]
-        cmp edx, eax
-        jbe l_1000c514''')
+    # Keep the upstream fan guards in both C++ and the clipped x87 path.
+    # Widen only the C++ multiplication so a large count cannot wrap.
+    change(path, 'const uint32_t indices = n >= 3 ? 3 * (n - 2) : n;',
+           'const uint64_t indices = n >= 3 ? 3ull * (n - 2) : n;')
 
     # Keep useful symbols for this exact binary without changing Release
     # optimization. The workflow retains them separately from the game payload.

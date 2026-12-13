@@ -34,15 +34,20 @@ inline constexpr unsigned multiplier(Family f) noexcept {
     default:return 4u;
     }
 }
+inline constexpr CurvePolicy base_curve(Family f) noexcept {
+    CurvePolicy policy;
+    policy.angle_weighted=f!=Family::none;
+    return policy;
+}
 inline constexpr CurvePolicy curve(Family f) noexcept {
     // The armor profile excludes stronger bends, and the added detail
     // displaces only a small fraction of each already-refined edge.
     // Organic profiles admit more curvature; heavy Tanker plates use
     // an intermediate bend threshold and displacement.
     switch(f) {
-    case Family::cap_trooper:return {.80f,.99995f,.12f,.050f,true};
-    case Family::warrior:return {.55f,.99995f,.18f,.085f,true};
-    case Family::tanker:return {.68f,.99995f,.15f,.065f,true};
+    case Family::cap_trooper:return {.80f,.99995f,.12f,.050f,true,true};
+    case Family::warrior:return {.55f,.99995f,.18f,.085f,true,true};
+    case Family::tanker:return {.68f,.99995f,.15f,.065f,true,true};
     default:return {};
     }
 }

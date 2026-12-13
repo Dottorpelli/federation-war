@@ -57,6 +57,13 @@ int ammo_weapon_count = 0;
 bool ammo_dual = false;
 constexpr float g_volume_min = 0.0f;
 constexpr float g_float_55c718 = 4.5f;
+constexpr float ammo_one = 1.0f;
+
+// Peripheral 0x247 outputs for health, gas and engineer devices.
+float __cdecl scale_by_mode_42b370(float value, int) { return value; }
+int __cdecl entry_id_in_list_42e1d0(void*) { CHECK(false); return 0; }
+int __cdecl entry_sum_42e440(void*, void*, int) { CHECK(false); return 0; }
+void* __cdecl list_find_c8_42e400(void*) { CHECK(false); return nullptr; }
 
 void* __cdecl engine_list_first(void* list) {
     const auto found = ammo_lists.find(list);
@@ -197,6 +204,23 @@ double ratio(int index) {
     return list_e0_ratio_42dab0(reinterpret_cast<void**>(ammo_context.data()),
                                ammo_weapons[static_cast<std::size_t>(index)].data());
 }
+void check_bars(double primary, double secondary) {
+    // The real 0x247 message packs both bars and resolves the twin children.
+    alignas(4) unsigned char state[0x28]{};
+    at(state, 4) = -1;
+    at(ammo_context.data(), 0x20) = ammo_dual ? 102 : 100;
+    CHECK(entry_state_collect_42dc10(ammo_context.data(), state) == 1);
+    CHECK(std::fabs(at<float>(state, 8) - primary) < 0.000001);
+    CHECK(std::fabs(at<float>(state, 0xc) - secondary) < 0.000001);
+}
+void spend(int index, int count) {
+    auto& object = ammo_weapons[static_cast<std::size_t>(index)];
+    for (int i = 0; i < count; ++i)
+        CHECK(first_sub_98_46b940(object.data()) != nullptr);
+    CHECK(loaded(index) >= 0.0f);
+    if (loaded(index) == 0.0f)
+        ammo_lists[ptr_at(object.data(), 0xe0)].clear(); // exhausted child retired by the engine
+}
 void deploy(int type) {
     CHECK(dispatch_23d_with_mode_42bdc0(unit_target, ammo_context.data(), type,
                                       at(ammo_body.data(), 0x1c)) == 1);
@@ -265,25 +289,38 @@ int main() {
     CHECK(std::fabs(ratio(0) - 1.0) < 0.000001);
     CHECK(entry_consume_dispatch_113_42e050(ammo_weapons[0].data()) == 0);
     CHECK(reserve(7) == 6); // An already-loaded gun must not receive another magazine.
-    at<float>(ammo_loaded[0].data(), 0x98) = 149.0f;
+    spend(0, 1);
     CHECK(std::fabs(ratio(0) - 1049.0 / 1050.0) < 0.000001);
+    check_bars(1049.0 / 1050.0, 0.0);
+    resupply(0.0f);
+    CHECK(ammo_refreshes == 0 && loaded(0) == 149.0f);
+    resupply(0.25f);
+    CHECK(loaded(0) == 149.0f && at<float>(ammo_supply.data(), 0x36c) == 0.25f);
+    resupply(50.0f / 150.0f); // Exactly the remaining cost of a single round.
+    CHECK(ammo_grants == 7 && loaded(0) == 150.0f && at<float>(ammo_supply.data(), 0x36c) == 0.0f);
+    check_bars(1.0, 0.0);
+    spend(0, 1);
+    CHECK(unit_refill_in_range_46d0d0(ammo_supply.data()) == 1);
+    CHECK(loaded(0) == 149.f && ammo_refreshes == 1); // No replenishment from an exhausted drop.
     // The engine removes an exhausted loaded child. The real reload helper
     // spends exactly one unchanged magazine from the enlarged reserve.
-    ammo_lists[ptr_at(ammo_weapons[0].data(), 0xe0)].clear();
+    spend(0, 149);
+    check_bars(6.0 / 7.0, 0.0);
     CHECK(entry_consume_dispatch_113_42e050(ammo_weapons[0].data()) != 0);
     CHECK(reserve(7) == 5 && loaded(0) == 150.0f);
-    CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == 2);
+    check_bars(6.0 / 7.0, 0.0);
+    CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == 1);
     resupply(50.0f);
     CHECK(reserve(7) == 6 && at<float>(ammo_supply.data(), 0x36c) == 0.0f);
     resupply(500.0f);
-    CHECK(reserve(7) == 7 && at<float>(ammo_supply.data(), 0x36c) == 450.0f);
+    CHECK(reserve(7) == 6 && at<float>(ammo_supply.data(), 0x36c) == 500.0f);
     CHECK(loaded(0) == 150.0f && ammo_refreshes == 2);
-    // Native supply replenishes the reserve independently of a loaded clip;
-    // the mod keeps this existing behavior rather than adding a second cap.
-    CHECK(std::fabs(ratio(0) - 8.0 / 7.0) < 0.000001);
+    check_bars(1.0, 0.0);
+    at(ammo_reserves[7].data(), 0x68) = 7; // A surplus in a previous save is preserved.
+    check_bars(1.0, 0.0);
     resupply(500.0f);
     CHECK(reserve(7) == 7 && at<float>(ammo_supply.data(), 0x36c) == 500.0f);
-    CHECK(ammo_refreshes == 2 && ammo_grants == 9);
+    CHECK(ammo_refreshes == 2 && ammo_grants == 8);
     CHECK(ammo_catalog == original_catalog);
 
     // A resumed state keeps spent reserve and a partly used magazine. Capacity
@@ -301,6 +338,10 @@ int main() {
     CHECK(ammo_body == saved_body && ammo_context == saved_context);
     CHECK(ammo_reserves[7] == saved_reserve && ammo_loaded[0] == saved_loaded);
     CHECK(ammo_catalog == original_catalog);
+    resupply(250.f);
+    CHECK(reserve(7) == 6 && loaded(0) == 150.f && ammo_grants == 12);
+    CHECK(std::fabs(at<float>(ammo_supply.data(), 0x36c) - (50.f - 113.f / 3.f)) < 0.00001f);
+    check_bars(1.0, 0.0);
 
     // Each original suit class keeps its native enhanced/ordinary selection.
     for (int suit = 92; suit <= 109; ++suit) {
@@ -328,11 +369,15 @@ int main() {
     deploy(160);
     CHECK(reserve(7) == 12 && reserve(2) == 9);
     CHECK(loaded(0) == 150.0f && loaded(1) == 2.0f);
+    spend(0, 150);
+    spend(1, 1);
+    check_bars(12.0 / 13.0, 19.0 / 20.0);
     CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == 1);
-    CHECK(test_input_dispatch(unit_target, 0x261, 160, 0) == 1);
+    CHECK(test_input_dispatch(unit_target, 0x261, 160, 0) == 0);
     resupply(150.0f);
-    CHECK(reserve(7) == 13 && reserve(2) == 10);
-    CHECK(at<float>(ammo_supply.data(), 0x36c) == 50.0f);
+    CHECK(reserve(7) == 12 && reserve(2) == 9 && loaded(0) == 150.0f && loaded(1) == 2.0f);
+    CHECK(at<float>(ammo_supply.data(), 0x36c) == 75.0f);
+    check_bars(1.0, 1.0);
     resupply(150.0f);
     CHECK(at<float>(ammo_supply.data(), 0x36c) == 150.0f);
 
@@ -343,10 +388,34 @@ int main() {
     deploy(190);
     deploy(156);
     CHECK(reserve(7) == 24 && loaded(0) == 150.0f && loaded(1) == 150.0f);
+    check_bars(1.0, 1.0);
+    spend(1, 75);
+    check_bars(3825.0 / 3900.0, 3825.0 / 3900.0);
+    spend(1, 75);
+    spend(0, 150);
     CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == 2);
     resupply(150.0f);
-    CHECK(reserve(7) == 26 && at<float>(ammo_supply.data(), 0x36c) == 50.0f);
+    CHECK(reserve(7) == 24 && at<float>(ammo_supply.data(), 0x36c) == 50.0f);
     CHECK(ammo_refreshes == 1); // The second gun cannot buy the same deficit twice.
+    check_bars(1.0, 1.0);
+    at(ammo_reserves[7].data(), 0x68) = 0;
+    spend(0, 150);
+    check_bars(0.0, 1.0 / 26.0); // No available round in the primary slot.
+
+    reset();
+    setup_type(156, 4, 8, 7, 150.0f);
+    add_weapon(190);
+    add_weapon(156);
+    deploy(190);
+    deploy(156);
+    CHECK(allowance(190) == 7 && allowance(156) == 5);
+    spend(0, 150);
+    check_bars(11.0 / 12.0, 11.0 / 12.0);
+    spend(1, 75);
+    resupply(75.f);
+    CHECK(reserve(7) == 10 && loaded(0) == 150.f && loaded(1) == 150.f);
+    CHECK(ammo_refreshes == 1 && at<float>(ammo_supply.data(), 0x36c) == 0.f);
+    check_bars(1.0, 1.0);
 
     // First-class powered suits use the original twin-gun wrapper. One native
     // grant supplies both guns; deficit division and supply cost stay native.
@@ -358,11 +427,43 @@ int main() {
     deploy(0xc2);
     CHECK(ammo_grants == 13 && reserve(7) == 24);
     CHECK(loaded(0) == 150.0f && loaded(1) == 150.0f);
+    check_bars(1.0, 1.0);
+    CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == 0);
+    spend(0, 1);
+    check_bars(3899.0 / 3900.0, 3899.0 / 3900.0);
+    spend(0, 149);
+    CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == 0); // Paired grant only.
+    resupply(24.f);
+    CHECK(loaded(0) == 0.f && reserve(7) == 24 && at<float>(ammo_supply.data(), 0x36c) == 24.f);
+    resupply(25.f);
+    CHECK(loaded(0) == 150.f && reserve(7) == 24 && at<float>(ammo_supply.data(), 0x36c) == 0.f);
+    check_bars(1.0, 1.0);
+    spend(0, 75);
+    spend(1, 75);
+    resupply(25.f);
+    CHECK(loaded(0) == 150.f && loaded(1) == 150.f && reserve(7) == 24);
+    CHECK(ammo_grants == 13 && at<float>(ammo_supply.data(), 0x36c) == 0.f);
+    spend(0, 150);
+    spend(1, 150);
     CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == 1);
     resupply(100.0f);
-    CHECK(reserve(7) == 26 && at<float>(ammo_supply.data(), 0x36c) == 50.0f);
+    CHECK(reserve(7) == 24 && at<float>(ammo_supply.data(), 0x36c) == 50.0f);
     resupply(100.0f);
-    CHECK(reserve(7) == 26 && at<float>(ammo_supply.data(), 0x36c) == 100.0f);
+    CHECK(reserve(7) == 24 && at<float>(ammo_supply.data(), 0x36c) == 100.0f);
+    at(ammo_reserves[7].data(), 0x68) = 11;
+    check_bars(0.5, 0.5);
+    resupply(325.f);
+    CHECK(reserve(7) == 24 && at<float>(ammo_supply.data(), 0x36c) == 0.f);
+    check_bars(1.0, 1.0);
+    at(ammo_reserves[7].data(), 0x68) = 0;
+    spend(0, 150);
+    check_bars(1.0 / 26.0, 1.0 / 26.0);
+    spend(1, 150);
+    check_bars(0.0, 0.0);
+    resupply(650.f);
+    CHECK(reserve(7) == 24 && loaded(0) == 150.f && loaded(1) == 150.f);
+    CHECK(at<float>(ammo_supply.data(), 0x36c) == 0.f);
+    check_bars(1.0, 1.0);
 
     // Installed custom clip counts remain the source of truth; no fixed game
     // data is baked into the implementation or written back to the catalog.

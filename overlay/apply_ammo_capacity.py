@@ -8,6 +8,157 @@ from pathlib import Path
 from typing import Callable
 
 
+_POOL = """
+// 0x23d gives a twin mount two magazines. 0x261 combines the allowances of
+// two different equipped items when their first catalogue link is the same.
+// Count that reserve once, and inspect only the owner's two native slots.
+namespace {
+struct FwAmmoPool {
+    int kinds[2]{};
+    float* clips[2]{};
+    int count = 0;
+    int mounted = 0;
+    double rounds = 0.0;
+    bool matched = false;
+    bool twin = false;
+};
+
+FwAmmoPool fw_ammo_pool(void* owner, int requested, int ammo_id) {
+    FwAmmoPool pool;
+    if (!owner || !fw031::ammo_capacity::valid_type(ammo_id) || id_in_set_42e3b0(requested)) return pool;
+    void* catalog = as_ptr(global_5b7b3c_get());
+    if (!catalog) return pool;
+    void* ammo_row = ptr_at(catalog, ammo_id * 0x9c);
+    auto visit = [&](void* item) {
+        if (!item || pool.count == 2) return;
+        const int kind = at<int>(item, 0x1c);
+        if (!fw031::ammo_capacity::valid_type(kind) || id_in_set_42e3b0(kind) ||
+            !fw031::ammo_capacity::finite_carried_ammo(at<uint32_t>(catalog, kind * 0x9c + 0x94),
+                at<uint32_t>(ammo_row, 0x94), at<float>(ammo_row, 0x58)) ||
+            first_of_list_i_49b550(kind) != ammo_id) return;
+        if (kind == requested) pool.matched = true;
+        pool.kinds[pool.count++] = kind;
+        void* clip = list_first(ptr_at(item, 0xe0));
+        if (clip && at<int>(clip, 0x1c) == ammo_id && at<float>(clip, 0x98) > 0.0f) {
+            pool.clips[pool.mounted] = &at<float>(clip, 0x98);
+            ++pool.mounted;
+            pool.rounds += at<float>(clip, 0x98);
+        }
+    };
+    void* slots = ptr_at(owner, 0xd0);
+    for (void* n = list_first(slots); n && pool.count < 2; n = list_next(slots, n)) {
+        if (at<int>(n, 0x1c) != 0xc2) {
+            visit(n);
+        } else if (at<int>(n, 0xcc)) {
+            // Same two queries as entry_state_collect_42dc10.
+            void* left = as_ptr(input_dispatch(at<int>(n, 0xcc), 0x427, nullptr, nullptr));
+            void* right = as_ptr(input_dispatch(at<int>(n, 0xcc), 0x428, nullptr, nullptr));
+            visit(left);
+            if (right != left) visit(right);
+            pool.twin = true;
+        }
+    }
+    return pool;
+}
+}  // namespace
+"""
+
+
+_SETTLE = """
+// 0x23d already supplied any affordable whole grants. Now settle only
+// the remainder which the integer 0x261 result cannot express.
+bool fw031::ammo_capacity::finish_resupply(const SupplyQuery& request, void* selected, float& balance) {
+    if (!request.controller || !selected || !(balance > 0.f) ||
+        at<void*>(request.controller, 0) != request.owner) return false;
+    const auto pool = fw_ammo_pool(request.owner, request.kind, request.ammo);
+    if (!pool.matched || !pool.count) return false;
+    void* store = list_find_by_1c_42e010(request.owner, request.ammo);
+    if (!store || at<int>(store, 0x68) < 0) return false;
+    const bool paired = at<int>(selected, 0x1c) == 0xc2;
+    if (paired && (!pool.twin || pool.count != 2 || !at<int>(selected, 0xcc))) return false;
+    void* row = ptr_at(as_ptr(global_5b7b3c_get()), request.ammo * 0x9c);
+    const float rate = at<float>(row, 0x30);
+    const float size = at<float>(row, 0x58);
+    int& reserve = at<int>(store, 0x68);
+    int capacity = 0;
+    for (int i = 0; i < pool.count; ++i)
+        capacity += mode_value_42e260(request.controller, pool.kinds[i], at<int>(request.owner, 0x1c));
+    const int occupied = carried(reserve, pool.mounted);
+    if (occupied > capacity) return false; // Preserve older surplus saves without adding to them.
+    bool changed = false;
+    for (int i = 0; i < pool.mounted; ++i) {
+        float& current = *pool.clips[i];
+        if (!(current > 0.f && current < size)) continue;
+        const double missing = (static_cast<double>(size) - current) / size;
+        if (pay_fraction(balance, rate, paired, missing, request.opening)) {
+            current = size;
+            changed = true;
+        }
+    }
+    // The usual grant always adds two for a twin. Buy the unmatched
+    // magazine at half the native pair price, then let 0x244 load it.
+    if (paired && capacity - occupied == 1 && pay_fraction(balance, rate, true, 1.0, request.opening)) {
+        ++reserve;
+        if (pool.mounted < 2)
+            input_dispatch(at<int>(selected, 0xcc), 0x244, as_ptr(1), nullptr);
+        changed = true;
+    }
+    return changed;
+}
+"""
+
+
+def _apply_ammo_accounting(root: Path, change: Callable[[str, str, str], None]) -> None:
+    source = "src/re/game/text_42.cpp"
+    # 0x261 subtracts this count from the combined allowance before dividing
+    # by two for a twin grant. Charge only for genuinely missing magazines.
+    before = _function(root, "text_42.cpp", "42be30")
+    if before.count("    return c;") != 1:
+        raise RuntimeError("Ammo deficit count changed upstream")
+    change(source, before, _POOL + before.replace("    return c;", """    const auto pool = fw_ammo_pool(as_ptr(*p), id, i);
+    if (pool.matched) fw031::ammo_capacity::SupplyQuery::observe(as_ptr(*p), id, i, p);
+    return pool.matched ? fw031::ammo_capacity::carried(c, pool.mounted) : c;"""))
+    marker = "// FUNCTION: STTA 0x42dab0\n"
+    change(source, marker, _SETTLE + marker)
+    # The native ratio is also consumed by action availability. Keep the
+    # original path for charges, devices and non-finite catalogue entries.
+    anchor = "                acc = static_cast<float>(static_cast<double>(at<int>(it, 0x68)) *"
+    change(source, anchor, """                const int ammo_id = at<int>(it, 0x1c);
+                const auto pool = fw_ammo_pool(*a1, at<int>(b, 0x1c), ammo_id);
+                if (pool.matched) {
+                    int capacity = 0;
+                    for (int i = 0; i < pool.count; ++i)
+                        capacity += mode_value_42e260(a1, pool.kinds[i], at<int>(*a1, 0x1c));
+                    const float rounds = at<float>(as_ptr(global_5b7b3c_get()), 0x58 + ammo_id * 0x9c);
+                    return fw031::ammo_capacity::pool_fraction(at<int>(it, 0x68), at<float>(it, 0x98),
+                        pool.rounds, capacity, rounds, pool.twin || acc > 0.0f);
+                }
+""" + anchor)
+    supply = "src/re/game/text_46.cpp"
+    change(supply, '#include "fw_equipment_runtime.h"',
+           '#include "fw_equipment_runtime.h"\n#include "fw_ammo_capacity.h"')
+    need = "                    const int need = input_dispatch(at<int>(elem(), 0xcc), 0x261, kind, 0);"
+    change(supply, need, """                    fw031::ammo_capacity::SupplyQuery query(elem(), kind, slot, at<float>(p, 0x36c));
+                    bool supplied = false;
+""" + need)
+    change(supply, """                                list_entry_set_flag8_496fb0(at<int>(elem(), 0x10));
+                                dispatch_723_if_marked_4a7270();
+                                at<float>(p, 0x36c) = at<float>(p, 0x36c) - static_cast<float>(cnt) * price;
+                                if (at<int>(n, 0x1c) != 0xb9) last_id = at<int>(n, 0x10);
+                            }
+                        }
+                    }""", """                                supplied = true;
+                                at<float>(p, 0x36c) = at<float>(p, 0x36c) - static_cast<float>(cnt) * price;
+                            }
+                        }
+                    }
+                    if (fw031::ammo_capacity::finish_resupply(query, n, at<float>(p, 0x36c)) || supplied) {
+                        list_entry_set_flag8_496fb0(at<int>(elem(), 0x10));
+                        dispatch_723_if_marked_4a7270();
+                        if (at<int>(n, 0x1c) != 0xb9) last_id = at<int>(n, 0x10);
+                    }""")
+
+
 def _function(root: Path, file: str, address: str) -> str:
     text = (root / "src/re/game" / file).read_text(encoding="utf-8")
     marker = f"// FUNCTION: STTA 0x{address}\n"
@@ -40,13 +191,21 @@ def build_ammo_native_test(root: Path, here: Path) -> None:
         ("text_49.cpp", "49b590"),
         ("text_42.cpp", "42bdc0"),
         ("text_42.cpp", "42dab0"),
+        ("text_42.cpp", "42dc10"),
         ("text_42.cpp", "42e050"),
+        ("text_46.cpp", "46b940"),
         ("text_46.cpp", "46cfd0"),
         ("text_46.cpp", "46d0d0"),
     ]
     bodies = []
     for file, address in functions:
         body = _function(root, file, address)
+        if address == "42be30":
+            body = _POOL + body
+        if address == "42dab0":
+            body = _SETTLE + body
+        if address == "46b940":
+            body = body.replace("g_float_one", "ammo_one")
         # Native files declare this engine endpoint with either pointer or int
         # arguments. The test binds both ABIs to one checked message double.
         body = body.replace("input_dispatch(", "test_input_dispatch(")
@@ -141,6 +300,7 @@ int __cdecl mode_value_42e260(void* p, int id, int c) {
     change("src/re/game/text_42.cpp", old, new)
     change("src/re/game/text_42.cpp", '#include "re.h"',
            '#include "re.h"\n#include "fw_ammo_capacity.h"')
+    _apply_ammo_accounting(root, change)
     (root / "fw_ammo_capacity_tests.cpp").write_bytes((here / "test_ammo_capacity.cpp").read_bytes())
     build_ammo_native_test(root, here)
     cmake = root / "CMakeLists.txt"

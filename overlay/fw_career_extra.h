@@ -2,6 +2,7 @@
 // Veteran Honors III: separate, bounded extra award word; the original V1/V2
 // twenty-award record and all eight native award words remain untouched.
 #include "fw_career_rules.h"
+#include "fw_equipment_layout.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -10,7 +11,9 @@
 #include <string_view>
 
 namespace fw031::extra {
-constexpr int awards_offset=0xcc, progress_offset=0xd0, extended_size=0xdc;
+constexpr int awards_offset=equipment::career_extra_awards_offset,
+              progress_offset=equipment::career_extra_progress_offset,
+              extended_size=equipment::allocation_size;
 constexpr std::uint32_t stamp=0x46530000u, word_mask=0xffff0000u, award_mask=0x7ffu;
 constexpr unsigned max_role_wins=20u;
 constexpr unsigned medic_type_a=120u, medic_type_b=121u;

@@ -111,8 +111,12 @@ inline std::uint32_t settle(bool enabled,std::uint32_t w,std::uint32_t history,
     // Count successful objective/noncombat missions too. The native
     // mission watermark still admits each committed victory only once.
     w=increment(w,role);
-    if(ordinary(l.suit)&&s.complete_section&&current_grade>=5) w=increment(w,Role::leader);
+    if(ordinary(l.suit)&&current_grade>=5&&(s.complete_section||s.led_survivors>=3))
+        w=increment(w,Role::leader);
     return w;
+}
+inline int personal_leadership(std::uint32_t w,int suit,int grade) noexcept {
+    return ordinary(suit)&&grade>=5?3*tier(w,Role::leader):0;
 }
 inline Stats active_bonus(std::uint32_t w,const Loadout& l,int grade) noexcept {
     Stats out{};
@@ -129,7 +133,7 @@ inline Stats active_bonus(std::uint32_t w,const Loadout& l,int grade) noexcept {
     }
     // Personal leadership is limited to ordinary infantry, in addition
     // to the separately evaluated live squad aura.
-    if(ordinary(l.suit)&&grade>=5) out[1]+=3*tier(w,Role::leader);
+    out[1]+=personal_leadership(w,l.suit,grade);
     return out;
 }
 inline std::uint32_t word(const void* soldier) noexcept {

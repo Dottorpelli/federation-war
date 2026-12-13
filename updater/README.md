@@ -1,13 +1,13 @@
-# Federation War Updater 3.2.0
+# Federation War Updater 3.3.0
 
 A native English Windows updater with a named version selector, local package
 import and the Federation eagle in its header and window icon. It requires an
-existing working re-stta 0.3.1 installation and the owner's original game data.
+existing working re-stta 0.3.2 installation and the owner's original game data.
 It uses only Go's standard library and native Windows controls.
 
-Version 3.2.0 installs the matching G8.2 game DLLs and x64 D3D11 renderer
-together. The 189 files include the runtime, notice and license. Use this
-updater for v0.1.11. Older versions do not recognize the new renderer paths.
+Version 3.3.0 installs the matching G8.10 game DLLs and x64 D3D11 renderer
+together. The 192 files include the runtime, notice and license. Use this
+updater for v0.1.12 and its Sky Marshal artwork.
 For offline installation use **OPEN LOCAL ZIP** with the whole game ZIP.
 
 The game requests DLAA automatically at 2560×1440 on compatible RTX PCs.
@@ -149,7 +149,7 @@ user-supplied feed can redirect the updater to another repository.
 
 The Windows workflow uses Go 1.27.5, GOOS=windows, GOARCH=386 and CGO_ENABLED=0.
 It runs `go vet` and the complete test suite, including the actual reviewed
-G8.2 archive, native UI selection and generated visual evidence.
+G8.10 archive, native UI selection and generated visual evidence.
 
 Build from this directory:
 

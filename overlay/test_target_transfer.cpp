@@ -331,17 +331,22 @@ void transferred_coordinator_does_not_restart_movement() {
 }
 
 void reassigned_follow_order_starts_its_own_movement() {
-    for (int destination_count : {18, 20}) {
+    // All accepted, one accepted, or both rejected. A child always takes priority.
+    for (int destination_count : {18, 19, 20}) {
         Fixture f(destination_count);
         f.child_notification();
         f.follow(0);
         CHECK(at<void*>(data(f.units[0].order), 0x1c) == data(f.child));
         CHECK(at<int>(data(f.units[0].controller), 0xf8) == 1);
         CHECK(deleted_orders.empty());
-        CHECK(at<int>(data(f.source), 0x98) == (destination_count == 18 ? 0 : 2));
+        CHECK(at<int>(data(f.source), 0x98) == destination_count - 18);
         CHECK(at<int>(data(f.destination), 0x98) == 20);
         CHECK(at<void*>(data(f.units[0].controller), 0x10c) ==
+              (destination_count < 20 ? data(f.destination) : data(f.source)));
+        CHECK(at<void*>(data(f.units[1].controller), 0x10c) ==
               (destination_count == 18 ? data(f.destination) : data(f.source)));
+        CHECK(messages.size() == (destination_count == 20 ? 2u : 3u));
+        CHECK(messages.front().kind == 0x33a && messages.front().argument == data(f.child));
         CHECK(route_calls == 0);
         const auto dispatches = messages.size();
         f.follow(0);

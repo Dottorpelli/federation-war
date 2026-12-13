@@ -125,7 +125,7 @@ inline std::uint8_t* render_node(std::uint8_t* node,std::uint32_t lod,void* shad
                     return authored;
             }
             for(unsigned pass=0;pass<passes;++pass) {
-                auto result=refine(source,config.limits);
+                auto result=refine(source,config.limits,remastered::base_curve(family));
                 if(result.faces.empty()) break;
                 source=std::move(result);
             }
@@ -139,7 +139,7 @@ inline std::uint8_t* render_node(std::uint8_t* node,std::uint32_t lod,void* shad
                     if(remaster_records<2048u) {
                         ++remaster_records;
                         const auto name=model_name(type_name);
-                        re::log("FW REMASTER v1: family=%s name=\"%.*s\" node=%d native_f=%u baseline_f=%u candidate_f=%u extra=%u",
+                        re::log("FW REMASTER v1: family=%s name=\"%.*s\" node=%d native_f=%u baseline_f=%u candidate_f=%u extra=%u normals=angle",
                             remastered::label(family),static_cast<int>(name.size()),name.data(),node_index,nf,
                             static_cast<unsigned>(before),static_cast<unsigned>(source.faces.size()),static_cast<unsigned>(added));
                     }

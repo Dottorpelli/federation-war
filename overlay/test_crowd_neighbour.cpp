@@ -69,8 +69,7 @@ void log(const char* format, ...) {
 #include "fw_crowd_neighbour_extract.h"
 
 namespace {
-void saturating_query(Collector collect, uint32_t capacity, uint32_t initial,
-                      bool expect_old_overwrite) {
+void saturating_query(Collector collect, uint32_t capacity, uint32_t initial) {
     Object query{}, candidate{};
     initialize(query, candidate);
     const uint32_t storage = capacity > initial ? capacity : initial;
@@ -82,14 +81,12 @@ void saturating_query(Collector collect, uint32_t capacity, uint32_t initial,
     const uint32_t expected_count = initial > capacity ? initial : capacity;
     CHECK(context.count == expected_count);
     CHECK(at<uint32_t>(candidate.bytes.data(), 0x40) == 0x120);
-    if (initial <= capacity) {
-        for (uint32_t index = 0; index < initial; ++index) CHECK(output[index] == sentinel());
-        for (uint32_t index = initial; index < capacity; ++index)
-            CHECK(output[index] == candidate.bytes.data());
-    }
-    // The pinned predecessor repeatedly writes output[capacity]. The fixture
-    // provides that extra cell deliberately, so reproducing it is bounded.
-    CHECK(output[storage] == (expect_old_overwrite ? candidate.bytes.data() : sentinel()));
+    for (uint32_t index = 0; index < initial; ++index) CHECK(output[index] == sentinel());
+    for (uint32_t index = initial; index < capacity; ++index)
+        CHECK(output[index] == candidate.bytes.data());
+    // Both 0.3.2 and FW must leave the guard cells intact, even if a caller
+    // starts with an already overfull list.
+    CHECK(output[storage] == sentinel());
     CHECK(output[static_cast<std::size_t>(storage) + 1] == sentinel());
 }
 
@@ -110,7 +107,7 @@ void original_predicates() {
                 Context ca{nullptr, a.data(), &capacity, 0};
                 Context cb{nullptr, b.data(), &capacity, 0};
                 CHECK(native_collect_current(query_a.bytes.data(), candidate_a.bytes.data(), &ca) == 1);
-                CHECK(native_collect_legacy(query_b.bytes.data(), candidate_b.bytes.data(), &cb) == 1);
+                CHECK(native_collect_upstream(query_b.bytes.data(), candidate_b.bytes.data(), &cb) == 1);
                 const bool accepted = distance < 2.0f && (!enabled || !(candidate_mask & 2u));
                 CHECK(ca.count == (accepted ? 1u : 0u));
                 CHECK(ca.count == cb.count);
@@ -177,17 +174,17 @@ void packed_variable_lengths() {
 int main() {
     original_predicates();
     for (const uint32_t capacity : {0u, 1u, 99u, 100u}) {
-        saturating_query(&native_collect_legacy, capacity, 0, true);
-        saturating_query(&native_collect_current, capacity, 0, false);
-        saturating_query(&native_collect_current, capacity, capacity, false);
-        saturating_query(&native_collect_current, capacity, capacity + 1, false);
+        for (const uint32_t initial : {0u, capacity, capacity + 1u}) {
+            saturating_query(&native_collect_upstream, capacity, initial);
+            saturating_query(&native_collect_current, capacity, initial);
+        }
     }
     packed_arena();
     packed_variable_lengths();
     CHECK(!log_lines.empty());
     for (const auto& line : log_lines)
         CHECK(line.find("FW CROWD: neighbour-list-full") == 0);
-    std::printf("Crowd neighbour native x86: %d checks, %d failures; legacy overwrite reproduced in guarded fixtures.\n",
+    std::printf("Crowd neighbour native x86: %d checks, %d failures; 0.3.2 and FW guarded lists.\n",
                 checks, failures);
     return failures ? 1 : 0;
 }

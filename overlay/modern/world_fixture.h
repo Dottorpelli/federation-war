@@ -40,6 +40,42 @@ inline bool scene(Frame& f,bool load,bool swap=false) noexcept {
     p.h->commands=4;p.h->vertices=16;p.h->indices=24;
     return p.check(false)&&p.write(commands,4)&&p.write(v,16)&&p.write(indices,24);
 }
+// A magnified diffuse swatch. Its center is 80 with neighbors 60 and
+// 120. An unfiltered center, a cutout and a decal should stay at 80.
+inline bool material(Frame& f,bool upload,unsigned variant=0u) noexcept {
+    using namespace stream;
+    if(!scene(f,upload)) return false;
+    Packet p(f);
+    p.h->epoch=42u;
+    if(upload) {
+        auto* img=p.take<Image>(1);
+        auto* rgba=p.take<U>(16);
+        if(!img||!rgba) return false;
+        *img={1,4,4};
+        constexpr U values[]={60u,80u,120u,180u};
+        for(unsigned j=0;j<16u;++j) rgba[j]=0xff000000u|values[j%4u]*0x010101u;
+    } else {
+        auto* list=p.take<Draw>(4);
+        auto* v=p.take<Vertex>(16);
+        if(!list||!v) return false;
+        for(unsigned j=0;j<4u;++j) {v[j].u=.375f;v[j].v=.375f;}
+        auto& s=list[0].state;
+        if(variant==1u) s.test=1u;
+        if(variant==2u) s.bias=1u;
+        if(variant==3u) s.mag=s.minFilter=1u;
+        if(variant==4u) {s.src=5u;s.dst=6u;}
+        if(variant>=5u) {
+            U light=0xff666666u;
+            if(variant==6u) s.test=1u;
+            if(variant==7u) light=0xff000000u;
+            if(variant==8u) light=0xff663319u;
+            if(variant==9u) {s.fog=1u;s.fogColor=0xff123456u;}
+            if(variant==10u) s.op=2u;
+            for(unsigned j=0;j<4u;++j) v[j].diffuse=light;
+        }
+    }
+    return p.check(upload);
+}
 inline bool verify(Frame& f,bool swap=false) noexcept {
     auto at=[&](unsigned x){
         const auto v=output(&f)[f.width*(f.height/2)+x];

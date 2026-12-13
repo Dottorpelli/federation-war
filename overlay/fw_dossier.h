@@ -1,6 +1,7 @@
 #pragma once
 #include "fw_doctrine.h"
 #include "fw_modules.h"
+#include "fw_command.h"
 #include "fw_arsenal_upgrade.h"
 #include <array>
 #include <cmath>
@@ -12,7 +13,7 @@ enum class Page : unsigned {effective=0,breakdown=1,qualifications=2};
 inline constexpr std::array<const char*,3> tabs{{"Stats","Bonus","Skills"}};
 inline constexpr std::array<const char*,3> tab_tips{{
     "Base and final values. Select a stat to inspect its bonuses.",
-    "Use the arrows to change stat. Gear applies before percentages, flat armour after.",
+    "Select Leader for squad bonuses. Use the arrows to change stat.",
     "Qualifications at 1, 3 and 5 victories. A star marks an active skill."
 }};
 inline constexpr std::array<const char*,7> stat_labels{{"STR:","ACC:","RNG:","HP:","SPD:","PSI:","ARM:"}};
@@ -24,11 +25,20 @@ inline constexpr std::array<const char*,6> short_roles{{"Aslt:","Hvy:","Mrks:","
 struct Selection {
     Page page=Page::effective;
     unsigned stat=0;
+    bool leader_detail=false;
+    void select_tab(Page next) noexcept {
+        page=next;
+        leader_detail=false;
+    }
     void select_row(unsigned index,bool left_half) noexcept {
         if(index>=stat_labels.size()) return;
         if(page==Page::effective) {
             stat=index;
-            page=Page::breakdown;
+            select_tab(Page::breakdown);
+        } else if(page==Page::breakdown&&leader_detail) {
+            if(index==0) leader_detail=false;
+        } else if(page==Page::breakdown&&index==1) {
+            leader_detail=true;
         } else if(page==Page::breakdown&&index==0) {
             const auto count=static_cast<unsigned>(stat_labels.size());
             stat=(stat+(left_half?count-1u:1u))%count;
@@ -104,7 +114,69 @@ inline Row contribution(const char* label,int percent,int flat,const char* sourc
     row.change=percent||flat?1:0;
     return row;
 }
-inline Rows breakdown(const Rules& rules,const void* soldier,const float* effective,unsigned stat) {
+// This page describes the squad's maximum conditional modifiers. Hit
+// probability is a relative roll adjustment. Fire range is not sight (RNG).
+// Neither belongs in the standing ACC or RNG totals.
+inline std::string rate(int value) {
+    return value>0?"+"+std::to_string(value)+"%":"-";
+}
+inline bool has_leader(const command::Preview& p) noexcept {
+    return p.squad>=0&&p.squad<platoon::squad_count&&p.grade>=5&&p.grade<15&&p.bonus.accuracy>0;
+}
+inline std::string command_hint(const command::Preview& p) {
+    if(p.squad<0) return "No active squad assignment. Reserves have no leader bonus.";
+    std::string line="Squad "+std::to_string(p.squad+1)+" | ";
+    if(!has_leader(p)) return line+"The first slot needs a living infantry Sergeant or higher.";
+    line+=p.issuing?"Grants allies ":"Receives from leader ";
+    line+=rate(p.bonus.accuracy)+" hit chance";
+    if(p.bonus.range) line+=", "+rate(p.bonus.range)+" fire range";
+    return line+" within "+std::to_string(static_cast<int>(command::radius(p.uplink)))+" units.";
+}
+inline Row command_summary(const command::Preview& p) {
+    Row row;
+    row.label="Leader:";
+    row.right=p.squad<0?"Reserve":"No leader";
+    if(has_leader(p)) {
+        row.right=rate(p.bonus.accuracy)+" / "+rate(p.bonus.range);
+        row.active=true;
+    }
+    row.tip=command_hint(p)+" Click for details.";
+    return row;
+}
+inline Rows command_details(const command::Preview& p) {
+    Rows rows{};
+    const bool ready=has_leader(p);
+    const auto rank=ready?command::rank_bonus(p.grade):command::Bonus{};
+    const auto link=ready&&p.uplink;
+    const auto reach=static_cast<int>(command::radius(link));
+    rows[0]={"Bonus:","","Leader","Back to the selected stat and its permanent bonuses."};
+    std::string status="Reserve";
+    if(p.squad>=0) {
+        status=std::to_string(p.squad+1);
+        status+=ready?(p.issuing?" Grants":" Receives"):" Inactive";
+    }
+    rows[1]={"Squad:","",status,command_hint(p)};
+    rows[2]={ready?std::to_string(reach)+" u:":"Area:","Hit","Range",
+             "Both soldiers must be alive and within the displayed radius in mission. The leader cannot receive this bonus."};
+    rows[3]={ready?std::string(grade_defaults[static_cast<std::size_t>(p.grade)].short_name)+":":"Rank:",
+             rate(rank.accuracy),rate(rank.range),
+             ready?std::string(grade_defaults[static_cast<std::size_t>(p.grade)].title)+" | Squad bonus from rank.":
+                   "Assign a Sergeant or higher to the first ordinary slot. The attached specialist can receive the bonus."};
+    const int tier=ready?std::clamp(p.tier,0,3):0;
+    rows[4]={"Skill:",rate(command::leadership_hit(tier)),"-",
+             tier?std::string("Combat Leader ")+doctrine::tier_names[static_cast<std::size_t>(tier)]+
+                " | Squad hit bonus. The holder's personal ACC is already included under Skill.":
+                "Combat Leader gives +2%, +4% or +6% relative hit chance at 1, 3 or 5 qualifying victories."};
+    const auto equipment_bonus=command::uplink_bonus(link);
+    rows[5]={"Link:",rate(equipment_bonus.accuracy),rate(equipment_bonus.range),
+             link?"Tactical Uplink equipped. Command radius increases from 30 to 45 units.":
+                  "Equip Tactical Uplink on the leader for +10% hit chance, +5% fire range and 45 units of coverage."};
+    rows[6]={"Max:",ready?rate(p.bonus.accuracy):"-",ready?rate(p.bonus.range):"-",
+             "Hit chance scales relatively up to 100%. Fire range shares the +65% cap. Neither changes standing ACC or sight."};
+    return rows;
+}
+inline Rows breakdown(const Rules& rules,const void* soldier,const float* effective,unsigned stat,
+                      const command::Preview& leader={}) {
     const auto sources_here=sources(rules,soldier);
     const int index=static_cast<int>(stat);
     const float base=arsenal::read<float>(soldier,0x5c+4*index);
@@ -113,12 +185,19 @@ inline Rows breakdown(const Rules& rules,const void* soldier,const float* effect
     const bool armour=stat==6;
     Rows rows{};
     rows[0]={"Stat:","",stat_names[stat],"Choose the previous or next stat. Select Stats for all values."};
-    rows[1]={"Base:","",number(base),"Trooper's original value before equipment and career bonuses."};
+    rows[1]=command_summary(leader);
     rows[2]={"Gear:","",delta(gear),"Equipment adjustment before applying career bonuses.",direction(gear)};
     rows[3]=contribution("Rank:",sources_here.rank[stat],armour?sources_here.rank_armour:0,"Rank");
     rows[4]=contribution("Medal:",sources_here.medals[stat],armour?sources_here.medal_armour:0,"Medals");
     rows[5]=contribution("Skill:",sources_here.qualification[stat],0,"Active qualifications");
-    rows[6]={"Total:","",number(total),"Final value including equipment and career bonuses.",direction(total-base)};
+    if(index==1&&rules.enabled) {
+        const int personal=doctrine::personal_leadership(doctrine::word(soldier),equipment::unit_type(soldier),
+            grade(rules,arsenal::read<int>(soldier,0x54),arsenal::read<int>(soldier,0x7c)));
+        if(personal) rows[5].tip+=" Includes personal Combat Leader ACC "+rate(personal)+".";
+    }
+    rows[6]={"Total:",number(base),number(total),
+             "Base "+number(base)+" to "+number(total)+" with equipment and personal bonuses. Squad effects apply only in mission.",
+             direction(total-base)};
     return rows;
 }
 inline std::string support_tier_label(unsigned wins) {
@@ -161,10 +240,12 @@ inline Rows qualifications(const Rules& rules,const void* soldier) {
              ". Medals at 5, 10 and 20 victories."};
     return rows;
 }
-inline Rows make(Selection selected,const Rules& rules,const void* soldier,const float* effective) {
+inline Rows make(Selection selected,const Rules& rules,const void* soldier,const float* effective,
+                 const command::Preview& leader={}) {
     if(!soldier||!effective||selected.stat>=stat_labels.size()) return {};
     if(selected.page==Page::qualifications) return qualifications(rules,soldier);
-    if(selected.page==Page::breakdown) return breakdown(rules,soldier,effective,selected.stat);
+    if(selected.page==Page::breakdown)
+        return selected.leader_detail?command_details(leader):breakdown(rules,soldier,effective,selected.stat,leader);
     Rows rows{};
     for(int i=0;i<7;++i) {
         const auto k=static_cast<std::size_t>(i);

@@ -14,7 +14,8 @@ struct Record {
     native::Surface source=0,enhanced=0;
     std::uint64_t bytes=0;
     int width=0,height=0,factor=1,attempted_factor=0;
-    bool generated_font=false,authored_rank=false,local_source=false,linear=true,failed=false;
+    bool generated_font=false,authored_rank=false,service_atlas=false,local_source=false,linear=true,failed=false;
+    bool preserve_density() const noexcept {return generated_font||authored_rank||service_atlas;}
     std::vector<Cell> cells;
     CellClampCache clamps;
 };
@@ -183,6 +184,7 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
     record.width=static_cast<int>(w); record.height=static_cast<int>(h);
     record.generated_font=generated_font(name);
     record.authored_rank=authored_rank_v6(name);
+    record.service_atlas=service_atlas_v1(name);
     const auto available=state().used<=state().limit?state().limit-state().used:0;
     pixels::Image original,result;
     bool crisp=false;
@@ -201,13 +203,14 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
         }
         return true;
     };
-    if(record.generated_font||record.authored_rank) {
-        if(record.authored_rank&&(w!=512u||h!=512u)) return false;
+    if(record.preserve_density()) {
+        if((record.authored_rank||record.service_atlas)&&(w!=512u||h!=512u)) return false;
         const auto bytes=surface_bytes(record.width,record.height,1);
         if(!bytes) return false;
         if(bytes>available) { budget_fallback();return false; }
         std::string source;
-        if(!read_local(name,source_file_limit,source)||
+        if(!read_local(name,record.service_atlas?service_file_size:source_file_limit,source)||
+           (record.service_atlas&&!service_source_matches(name,source))||
            !parse_generated_rgba(source,record.width,record.height,result)) return false;
         record.factor=1;
         record.local_source=true;
@@ -246,7 +249,7 @@ inline bool prepare_record(void* owner,void* entry,Record& record,const std::str
     if(!make_surface(owner,result,record.enhanced)) {
         // A driver can reject a larger optional surface despite the byte
         // budget. Keep a smaller faithful copy when that allocation works.
-        if(record.generated_font||record.authored_rank||record.factor!=4||
+        if(record.preserve_density()||record.factor!=4||
            !reconstruct_source(2)||!make_surface(owner,result,record.enhanced)) return false;
         record.factor=2;record.bytes=result.pixels.size();
     }
@@ -270,7 +273,7 @@ inline Record* ready(void* owner,void* entry,int requested_factor=0) noexcept {
             if(lost>=0) {
                 // A larger physical cell can appear after the texture's first
                 // use. Upgrade once; failed allocation keeps the working copy.
-                if(!record->generated_font&&!record->authored_rank&&requested_factor>record->factor&&
+                if(!record->preserve_density()&&requested_factor>record->factor&&
                    requested_factor>record->attempted_factor) {
                     record->attempted_factor=requested_factor;
                     Record candidate; candidate.source=source;
@@ -431,7 +434,7 @@ inline UvClamp prepare_polygon(void* owner,std::uint32_t id,const void* vertices
         const int wanted=density_factor(state().factor,state().adaptive,width,height,
             max_u-min_u,max_v-min_v,drawn_width,drawn_height);
         record=ready(owner,entry,wanted);
-        if(!record||record->generated_font||record->authored_rank) return {};
+        if(!record||record->preserve_density()) return {};
         auto clamp=record->clamps.get(record->cells,record->width,record->height,record->factor,
             min_u,min_v,max_u,max_v,drawn_width,drawn_height);
         if(!clamp.active) record->linear=false; // Unknown subrect retains POINT rather than crossing another cell.

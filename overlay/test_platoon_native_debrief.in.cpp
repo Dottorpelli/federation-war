@@ -3,6 +3,7 @@
 #include "fw_platoon_debrief.h"
 #include "fw_career_rules.h"
 #include "fw_doctrine.h"
+#include "fw_service_record.h"
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -75,6 +76,7 @@ int main() {
     alignas(4) std::array<std::array<std::uint8_t,fw031::equipment::allocation_size>,deployed_count> old_units{},new_units{};
     alignas(4) std::array<std::uint8_t,0x20> session{},root{},mission{};
     for (int casualty_case=0;casualty_case<2;++casualty_case) {
+        clear_mission_results();
         state.fill(0); old_platoon.fill(0); new_platoon.fill(0);
         for (auto& unit:old_units) unit.fill(0);
         for (auto& unit:new_units) unit.fill(0);
@@ -111,6 +113,8 @@ int main() {
                 at<int>(unit,0x44)=2;
                 at<int>(old_units[static_cast<std::size_t>(i)].data(),0x44)=2;
             }
+            begin_health(i,200+i,120.f);
+            sample_health(i,200+i,i%2?30.f:30.5f);
             auto* const result=mission_result(i);
             for (int f=0;f<8;++f) at<int>(result,f*4)=0;
             at<int>(result,8)=i+3;
@@ -148,8 +152,11 @@ int main() {
             for(unsigned role=0;role<5;++role)
                 CHECK(fw031::doctrine::count(word,static_cast<D>(role))==
                     (!dead&&static_cast<D>(role)==expected?1u:0u));
-            CHECK(fw031::doctrine::count(word,D::leader)==(!dead&&i==0&&!casualty_case?1u:0u));
+            CHECK(fw031::doctrine::count(word,D::leader)==(!dead&&i==0?1u:0u));
             const auto progress=fw031::equipment::read_word(unit,fw031::extra::progress_offset);
+            CHECK(fw031::service::mission_bits(unit)==(dead?0u:1u<<18));
+            CHECK(fw031::service::endurance(unit)==(!dead&&i%2!=0));
+            CHECK(!(medals&256u)); // The cosmetic ribbon cannot add HP.
             CHECK(fw031::extra::last_missions(progress)==(dead?2u:3u));
             CHECK(fw031::extra::engineer_wins(progress)==(!dead&&i>=24&&i%2==0?1u:0u));
             CHECK(fw031::extra::medic_wins(progress)==(!dead&&i>=24&&i%2==1?1u:0u));
@@ -157,7 +164,9 @@ int main() {
             if(!dead) {
                 // Repeated career settlement for the same native mission
                 // count must not duplicate doctrine or specialist credit.
-                fw031::settle_soldier(unit,"C3M6",100,true,fw031::doctrine::loadout(unit));
+                fw031::settle_soldier(unit,"C3M6",100,{squad_ordinary_count,true},fw031::doctrine::loadout(unit));
+                fw031::settle_soldier(unit,"C3M7",100,{squad_ordinary_count,true},fw031::doctrine::loadout(unit));
+                CHECK(fw031::service::mission_bits(unit)==(1u<<18));
                 CHECK(fw031::doctrine::word(unit)==word);
                 CHECK(fw031::equipment::read_word(unit,fw031::extra::progress_offset)==progress);
             }
@@ -186,5 +195,36 @@ int main() {
         for (int i=debrief_allocation_size;i<debrief_allocation_size+16;++i)
             CHECK(state[static_cast<std::size_t>(i)]==0xe7);
     }
-    std::puts("Native platoon debrief: PASS (production career and native settlement, 28 units, casualties, real types, promotion snapshot, role counters, memory guards)");
+    // Sparse deployment in the fourth squad. Its own specialist can take it
+    // from two to three. A neighbouring specialist cannot, and casualties
+    // (including the leader) must not be counted.
+    for (int scenario=0;scenario<4;++scenario) {
+        state.fill(0); new_platoon.fill(0);
+        at<void*>(state.data(),0x14)=mission.data();
+        at<void*>(state.data(),0x304)=new_platoon.data();
+        for (int i:{18,22,23,26,27}) {
+            if (i==27&&scenario==0) continue;
+            auto& record=new_units[static_cast<std::size_t>(i)];
+            record.fill(0);
+            auto* const unit=record.data();
+            at<void*>(new_platoon.data(),active_offset+4*i)=unit;
+            at<int>(unit,0x44)=(i==22||(i==27&&scenario==1)||(i==18&&scenario==3))?2:0;
+            at<int>(unit,0x48)=122;
+            at<int>(unit,0x4c)=-1;
+            at<int>(unit,0x50)=i>=24?120:-1;
+            at<int>(unit,0x54)=3;
+            at<int>(unit,0x7c)=5500;
+            at<int>(unit,0x88)=190;
+            at<int>(unit,0x8c)=-1;
+        }
+        slots_add_score_promote_51fad0(state.data());
+        for (int i:{18,22,23,26,27}) {
+            auto* const unit=at<void*>(new_platoon.data(),active_offset+4*i);
+            if (!unit) continue;
+            CHECK((fw031::awards(at<std::uint32_t>(unit,0xb8))&512u)==0);
+            CHECK(fw031::doctrine::count(fw031::doctrine::word(unit),fw031::doctrine::Role::leader)==
+                  (i==18&&scenario==2?1u:0u));
+        }
+    }
+    std::puts("Native platoon debrief: PASS (production career and native settlement, 28 units, casualties, real types, promotion snapshot, sparse command credit, memory guards)");
 }

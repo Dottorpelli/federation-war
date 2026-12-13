@@ -25,7 +25,7 @@ prepared public source snapshot before publication.
    `GO-PATENTS.txt` in the source and updater distribution materials. Retain
    component attribution and the separate artwork scope in `ARTWORK.md`.
 
-The G8.2 update retains every one of the 185 accepted Win32 files,
+The G8.10 update retains every one of the 188 accepted Win32 files,
 including four preserve-mode settings. Add the renderer executable and
 the matching runtime, license and credits from the same run. Only the
 four pinned paths under FederationWar/Renderer are allowed. The versioned
@@ -87,7 +87,7 @@ repository write authorization. Never put tokens or credentials in source,
 release metadata, logs or packages.
 
 After publication, verify anonymous discovery through both `/releases/latest`
-and `/releases/tags/v0.1.11`, then verify the public updater can list and select
+and `/releases/tags/v0.1.12`, then verify the public updater can list and select
 the release and download its expected package. Check the returned tag, runtime
 commit and asset hashes. A successful build or an accessible release page alone
 does not prove that the updater's release feed has been refreshed.

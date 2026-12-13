@@ -26,7 +26,7 @@ foreach(target IN ITEMS fw_renderer fw_renderer_transport)
     target_compile_options(${target} PRIVATE /utf-8 /W4 /permissive-)
 endforeach()
 target_compile_definitions(fw_renderer_transport PRIVATE FW_TRANSPORT_TEST=1)
-target_link_libraries(fw_renderer PRIVATE d3d11 d3dcompiler dxgi)
+target_link_libraries(fw_renderer PRIVATE d3d11 d3dcompiler dxgi windowscodecs ole32 user32)
 include(ngx.cmake)
 add_custom_target(fw_renderer_check
     COMMAND "$<TARGET_FILE:fw_renderer>" --self-test

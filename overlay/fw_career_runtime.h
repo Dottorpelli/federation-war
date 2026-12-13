@@ -1,9 +1,12 @@
 #pragma once
 #include "fw_career_rules.h"
-#include "fw_platoon_layout.h"
+#include "fw_platoon_debrief.h"
 #include "fw_career_extra.h"
 #include "fw_equipment_layout.h"
 #include "fw_doctrine.h"
+#include "fw_service_record.h"
+#include "fw_marshal.h"
+#include "fw_medal_tip.h"
 #include "re.h"
 #include <windows.h>
 #include <cstdio>
@@ -78,7 +81,7 @@ struct Runtime {
         table=levels(rules,old);
         if(!monotonic(table)) { re::log("FW career disabled: non-monotonic level thresholds"); return; }
         rules.enabled=true;
-        re::log("FW career 0.3.1 enabled: native 9 families / 15 grade titles / 20 extension medals");
+        re::log("FW career 0.3.2 enabled: native 9 families / 15 grade titles / 20 extension medals");
     }
 };
 inline Runtime& runtime() { static Runtime instance; return instance; }
@@ -101,7 +104,8 @@ inline const char* title(void* u,bool short_name) {
     return short_name?grade_defaults[g].short_name:grade_defaults[g].title;
 }
 inline bool award_at(void* u,int i) {
-    if(!u||i<0) return false;
+    if(!u||!medal_tip::valid(i)) return false;
+    if(i==medal_tip::marshal_id) return marshal::earned(u);
     if(i<8) return field<int>(u,0x98+i*4)==1;
     if(i-8<static_cast<int>(medal_defaults.size()))
         return (awards(word(u))&(1u<<static_cast<unsigned>(i-8)))!=0;
@@ -110,29 +114,32 @@ inline bool award_at(void* u,int i) {
         (extra::awards(equipment::read_word(u,extra::awards_offset)) &
             (1u<<static_cast<unsigned>(extended)))!=0;
 }
-inline void settle_soldier(void* u,const char* level,int personal,bool section,
-                           const doctrine::Loadout& sortie_loadout) {
+inline void settle_soldier(void* u,const char* level,int personal,platoon::SectionStrength section,
+                           const doctrine::Loadout& sortie_loadout,bool low_health=false) {
     if(!enabled()||!u||!level) return;
     auto& w=field<uint32_t>(u,0xb8);
     if(w!=0&&!valid_word(w)) { re::log("FW career: unrecognized soldier tail; awards skipped"); return; }
-    const uint32_t next=settle(runtime().rules,w,{level,field<int>(u,0x78),field<int>(u,0x80),personal,section,
-                                              field<int>(u,0x7c)});
+    const Sortie sortie{level,field<int>(u,0x78),field<int>(u,0x80),personal,section.complete(),
+                        field<int>(u,0x7c),section.survivors()};
+    const uint32_t next=settle(runtime().rules,w,sortie);
     const std::string names=newly_earned(w,next);
     w=next;
     const auto old_extra=equipment::read_word(u,extra::awards_offset);
     const auto old_progress=equipment::read_word(u,extra::progress_offset);
+    // The host commits the mission count before calling this survivor hook.
+    // Share the specialist watermark, including for non-combat objectives.
+    if(campaign(level)&&extra::valid_progress(old_progress)&&sortie.missions_total>0&&
+       sortie.missions_total<=65535&&static_cast<unsigned>(sortie.missions_total)>extra::last_missions(old_progress))
+        service::credit(u,level,low_health);
     const auto old_doctrine=doctrine::word(u);
-    const auto new_doctrine=doctrine::settle(runtime().rules.enabled,old_doctrine,old_progress,
-        {level,field<int>(u,0x78),field<int>(u,0x80),personal,section,field<int>(u,0x7c)},
+    const auto new_doctrine=doctrine::settle(runtime().rules.enabled,old_doctrine,old_progress,sortie,
         sortie_loadout,grade(runtime().rules,field<int>(u,0x54),field<int>(u,0x7c)));
     if(new_doctrine!=old_doctrine) {
         equipment::write_word(u,doctrine::offset,new_doctrine);
         const auto qualified=doctrine::newly_qualified(old_doctrine,new_doctrine);
         if(!qualified.empty()) re::log("FW qualification: %s: %s",static_cast<const char*>(u),qualified.c_str());
     }
-    const auto new_extra=extra::settle(runtime().rules,old_extra,old_progress,
-        {level,field<int>(u,0x78),field<int>(u,0x80),personal,section,field<int>(u,0x7c)},
-        sortie_loadout.suit,planet_wins(next));
+    const auto new_extra=extra::settle(runtime().rules,old_extra,old_progress,sortie,sortie_loadout.suit,planet_wins(next));
     if(new_extra.word!=old_extra && extra::valid_award_word(old_extra)) {
         const unsigned earned=extra::awards(new_extra.word)&~extra::awards(old_extra);
         for(std::size_t i=0;i<extra::defaults.size();++i) if(earned&(1u<<i))

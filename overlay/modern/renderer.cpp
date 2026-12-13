@@ -2,6 +2,7 @@
 #include "temporal.h"
 #include "world_gpu.h"
 #include "world_fixture.h"
+#include "mission_photo.h"
 #include "ngx_backend.h"
 #include <d3d11.h>
 #include <wrl/client.h>
@@ -48,6 +49,7 @@ class Renderer {
     unsigned input_width_=0,input_height_=0;
     unsigned phase_=0;
     bool software_=false;
+    bool clarity_=true;
     Texture make(UINT w,UINT h,DXGI_FORMAT format,UINT flags) {
         D3D11_TEXTURE2D_DESC desc{};
         desc.Width=w;desc.Height=h;desc.Format=format;
@@ -64,10 +66,10 @@ class Renderer {
     // and eight code values so flat colors and hard silhouettes stay intact.
     bool init_detail() {
         static constexpr char shader[]=R"hlsl(
-cbuffer Layout : register(b0) { uint bgra; float projectionA; uint2 raster; };
+cbuffer Layout : register(b0) { uint flags; float projectionA; uint2 raster; };
 Texture2D<float> sceneZ : register(t1);
 Texture2D<float2> velocity : register(t2);
-float4 encode(float4 c) { return bgra?c.bgra:c; }
+float4 encode(float4 c) { return (flags&1u)?c.bgra:c; }
 Texture2D<float4> image : register(t0);
 RWTexture2D<unorm float4> dest : register(u0);
 [numthreads(8,8,1)]
@@ -91,14 +93,15 @@ void main(uint3 id : SV_DispatchThreadID) {
         float contrast=dot(hi-lo,luma);
         if(contrast<=3.0/255.0) {dest[p]=encode(c);return;}
         int2 q=int2((float2(p)+0.5)*float2(raster)/float2(w,h));
+        if(any(q<1)||any(q>=int2(raster)-1)) {dest[p]=encode(c);return;}
         float z=sceneZ.Load(int3(q,0));
         if(z>=1 || z>=projectionA) {dest[p]=encode(c);return;}
         float2 mv=velocity.Load(int3(q,0));
         float moving=smoothstep(1.0,36.0,dot(mv,mv));
         float2 dzX=abs(float2(sceneZ.Load(int3(q+int2(-1,0),0)),sceneZ.Load(int3(q+int2(1,0),0)))-z);
         float2 dzY=abs(float2(sceneZ.Load(int3(q+int2(0,-1),0)),sceneZ.Load(int3(q+int2(0,1),0)))-z);
-        float2 dz=max(dzX,dzY);
-        float edge=smoothstep(.03,.16,max(dz.x,dz.y)/max(projectionA-z,1e-6));
+        float2 depthJump=float2(max(dzX.x,dzX.y),max(dzY.x,dzY.y))/max(projectionA-z,1e-6);
+        float edge=smoothstep(.03,.16,max(depthJump.x,depthJump.y));
         // Recover soft shoulders that have almost no one-pixel curvature.
         // Admit the wider residual only inside the same depth layer. Keep
         // the immediate 4-neighbor envelope for both scales to avoid halos.
@@ -117,9 +120,25 @@ void main(uint3 id : SV_DispatchThreadID) {
             if(fine*residual>=-1e-7)
                 broad=clamp(residual,-10.0/255.0,10.0/255.0)*same*(1-smoothstep(.18,.40,contrast));
         }
-        float gate=smoothstep(3.0/255.0,14.0/255.0,contrast)*(1-edge)*(1-moving);
+        bool contours=(flags&2u)!=0;
+        float gate=smoothstep(3.0/255.0,14.0/255.0,contrast)*(contours?1.0:1-edge)*(1-moving);
         float detail=gate*(.75*fine+.36*broad);
         float3 enhanced=clamp(c.rgb+clamp(detail,-8.0/255.0,8.0/255.0),lo,hi);
+        // Across a depth boundary, resolve detail only along a continuous
+        // pair of opposite taps. Never borrow contrast from the background.
+        // Reuse the four taps above. Corners have no supported axis.
+        [branch] if(contours && edge>0 && moving<1) {
+            float support=1-smoothstep(.015,.03,min(depthJump.x,depthJump.y));
+            bool alongX=depthJump.x<depthJump.y;
+            float3 a=alongX?l:u, b=alongX?r:d;
+            float3 low=min(c.rgb,min(a,b)), high=max(c.rgb,max(a,b));
+            float span=dot(high-low,luma);
+            float weight=smoothstep(.016,.065,span)*(1-smoothstep(.30,.50,span));
+            float residual=dot(c.rgb-.5*(a+b),luma);
+            float amount=clamp(.50*weight*residual,-4.0/255.0,4.0/255.0);
+            float3 tangent=clamp(c.rgb+amount,low,high);
+            enhanced=lerp(enhanced,lerp(c.rgb,tangent,support*(1-moving)),edge);
+        }
         dest[p]=encode(float4(enhanced,c.a));
         return;
     }
@@ -141,9 +160,9 @@ void main(uint3 id : SV_DispatchThreadID) {
     }
     void apply_detail(unsigned width,unsigned height,bool swap=false,float plane=0.f) {
         auto* ctx=context_.Get();
-        struct Layout {UINT bgra;float projectionA;UINT w,h;};
+        struct Layout {UINT flags;float projectionA;UINT w,h;};
         static_assert(sizeof(Layout)==16);
-        const Layout mode{swap?1u:0u,plane,input_width_,input_height_};
+        const Layout mode{(swap?1u:0u)|(clarity_?2u:0u),plane,input_width_,input_height_};
         ctx->UpdateSubresource(outputMode_.Get(),0,nullptr,&mode,0,0);
         ctx->CSSetConstantBuffers(0,1,outputMode_.GetAddressOf());
         ID3D11ShaderResourceView* src[]{reconstructed_.Get(),plane>0?temporal_.depth_view():nullptr,
@@ -173,6 +192,8 @@ void main(uint3 id : SV_DispatchThreadID) {
 public:
     void start(Frame& f,bool warp,bool dlaa=false) {
         software_=warp;
+        clarity_=warp||GetPrivateProfileIntW(L"Renderer",L"SurfaceClarity",1,
+                                             L".\\FederationWar\\visuals.ini")!=0;
         const D3D_FEATURE_LEVEL levels[]{D3D_FEATURE_LEVEL_11_0};
         // On hybrid PCs the default adapter can be the integrated GPU.
         ComPtr<IDXGIAdapter1> gpu;
@@ -214,7 +235,7 @@ public:
         world_.initialize(device_.Get(),context_.Get(),input_width_,input_height_);
         if(!warp) {
             const auto used=std::strlen(f.detail);
-            std::snprintf(f.detail+used,sizeof(f.detail)-used," | world=G8.2 AF16 detail=%s",detailReady?"dual":"off");
+            std::snprintf(f.detail+used,sizeof(f.detail)-used," | world=G8.10 AF16 detail=dual clarity=%u",clarity_?1u:0u);
         }
         read_=make(f.width,f.height,DXGI_FORMAT_R8G8B8A8_UNORM,0);
         require(temporal_.initialize(device_.Get(),context_.Get(),f.width,f.height,f.source_width,f.source_height),
@@ -228,7 +249,7 @@ public:
                 "Unexpected scene input layout");
         bool swap=false;
         if(f.compact>=stream::draws) {
-            world_.process(f,temporal_.render_color(),temporal_.render_z(),temporal_.incoming());
+            world_.process(f,temporal_.render_color(),temporal_.render_z(),temporal_.incoming(),clarity_);
             if(f.compact==stream::preload) {first_=true;return;}
             swap=stream::Packet(f).h->bgra!=0;
         }
@@ -331,6 +352,64 @@ public:
         }
         std::puts("G8.2 WARP adaptive detail passed: two scales, far depth break, silhouette, motion and sky.");
         std::puts("WARP detail check passed: soft edge, flat field, bounds, alpha and hard edge.");
+        // The middle texel lies on a surface boundary. Cover both axes,
+        // two different background colors, a corner, motion and a flat edge.
+        std::fill_n(data,n,0x974a4a4au);
+        std::fill(z.begin(),z.end(),.5f);
+        std::fill(motion.begin(),motion.end(),0.f);
+        for(unsigned j=0;j<6u;++j) {
+            const unsigned x=16u+16u*j,y=40u;
+            const auto idx=y*f.width+x;
+            const auto q=(y*input_height_/f.height)*input_width_+x*input_width_/f.width;
+            const bool alongX=j==1u;
+            const unsigned step=alongX?1u:f.width;
+            if(j!=5u) {data[idx-step]=0x97404040u;data[idx+step]=0x976c6c6cu;}
+            data[idx+(alongX?f.width:1u)]=j==2u?0x97ffffffu:0x97000000u;
+            z[q+(alongX?input_width_:1u)]=.95f;
+            if(j==3u) z[q+input_width_]=.95f;
+            if(j==4u) motion[2u*q]=8.f;
+        }
+        context_->UpdateSubresource(target_.Get(),0,nullptr,data,f.width*4u,0);
+        context_->UpdateSubresource(temporal_.depth(),0,nullptr,z.data(),input_width_*4u,0);
+        context_->UpdateSubresource(temporal_.motion(),0,nullptr,motion.data(),input_width_*8u,0);
+        for(bool on:{false,true}) {
+            clarity_=on;
+            apply_detail(f.width,f.height,false,1.01f);
+            context_->CopyResource(read_.Get(),scene_.Get());
+            copy_rows(read_.Get(),output(&f),f.width*4u,f.height);
+            for(unsigned j=0;j<6u;++j) {
+                const auto actual=output(&f)[40u*f.width+16u+16u*j];
+                const auto expected=on&&j<3u?0x97464646u:0x974a4a4au;
+                require(actual==expected,"Contour contrast, coverage or background isolation failed");
+            }
+        }
+        std::puts("G8.4 WARP contour detail passed: both axes, background isolation, corner, motion, flat edge, bypass.");
+    }
+    void verify_shadows(Frame& f) {
+        const auto center=f.height/2u*f.width+f.width/2u;
+        const auto nearByte=[](unsigned value,unsigned expected) {
+            return value<=expected+1u&&value+1u>=expected;
+        };
+        for(bool on:{false,true}) {
+            clarity_=on;
+            for(unsigned mode=5u;mode<=10u;++mode) {
+                require(fixture::material(f,false,mode),"Shadow fixture");draw(f);
+                const auto c=output(&f)[center];
+                const auto r=c&255u,g=(c>>8)&255u,b=(c>>16)&255u;
+                std::printf("G8.4 clarity %u mode %u center %08x\n",on?1u:0u,mode,static_cast<unsigned>(c));
+                const auto value=on?37u:31u;
+                if(mode==8u) {
+                    require(nearByte(r,value)&&nearByte(g,on?19u:15u)&&nearByte(b,on?9u:8u),"Shadow hue drift");
+                } else if(mode==9u) {
+                    require((c&0xffffffu)==0x563412u,"Fog changed by shadow detail");
+                } else {
+                    const auto expected=mode==5u?value:mode==6u?32u:mode==7u?0u:76u;
+                    require(r==g&&r==b&&nearByte(r,expected),"Shadow response or bypass failed");
+                }
+                require((c>>24)==255u,"Shadow alpha changed");
+            }
+        }
+        std::puts("G8.4 WARP shadow detail passed: diffuse, cutout, black, hue, fog, unlit, alpha, bypass.");
     }
     void verify_inputs(const Frame& f,float expected) {
         const auto w=f.source_width,h=f.source_height;
@@ -424,6 +503,10 @@ int smoke(bool warp,bool dlaa=false) {
             require(fixture::scene(native,false,true),"QHD scene");full.draw(native);
             require(fixture::verify(native,true),"QHD layout mismatch");
             full.verify_inputs(native,0.f);
+            require(photo::round_trip(native),"BGRA mission PNG round trip");
+            require(fixture::scene(native,false,false),"QHD RGB photo fixture");full.draw(native);
+            require(fixture::verify(native,false)&&photo::round_trip(native),"RGBA mission PNG round trip");
+            std::puts("G8.4 WARP mission photos passed: QHD PNG, RGB/BGR, orientation, held key, focus and alpha.");
             native.compact=1;native.reset=1;
             std::fill_n(rgb(&native),qw*qh,0xff121212u);
             std::fill_n(depth_data(&native),qw*qh,.505f);
@@ -432,6 +515,17 @@ int smoke(bool warp,bool dlaa=false) {
             full.verify_inputs(native,0.f);
             require(std::equal(rgb(&native),rgb(&native)+qw*qh,output(&native)),"QHD resampling detected");
             full.verify_detail(native);
+            require(fixture::material(native,true),"Material upload fixture");full.draw(native);
+            for(unsigned mode=0;mode<5u;++mode) {
+                require(fixture::material(native,false,mode),"Material draw fixture");full.draw(native);
+                const auto color=output(&native)[qh/2u*qw+qw/2u];
+                const auto value=color&255u;
+                std::printf("G8.3 material mode %u center %08x\n",mode,static_cast<unsigned>(color));
+                require((color&0xffffffu)==value*0x010101u&&
+                        (mode==0u?(value>=75u&&value<=78u):value==80u),"Incorrect material filtering");
+            }
+            std::puts("G8.3 WARP material detail passed: opaque, cutout, decal, point and transparency.");
+            full.verify_shadows(native);
             std::puts("G8.2 WARP 2560x1440 native raster, BGRA, exact texels and full-resolution detail passed.");
         }
         // Repeat at UHD with real render targets, row strides and a cut.
@@ -466,6 +560,7 @@ int serve(const wchar_t* id,unsigned w,unsigned h,DWORD pid,bool test,bool dlaa)
     check();
     const HANDLE handles[]{parent.value,incoming.value};
     Renderer renderer;
+    photo::CameraRoll photos;
     try {
         renderer.start(f,test,dlaa);
         f.state=Reply::ready;
@@ -479,6 +574,7 @@ int serve(const wchar_t* id,unsigned w,unsigned h,DWORD pid,bool test,bool dlaa)
             if(f.state==Reply::stop) return 0;
             require(f.request==++serial,"Frame sequence mismatch");
             renderer.draw(f);
+            if(!test) photos.after_world(f,pid);
             f.completed=serial;f.state=Reply::resolved;
             require(SetEvent(outgoing.value)!=FALSE,"Frame response unavailable");
         }

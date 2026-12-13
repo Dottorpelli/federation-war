@@ -221,7 +221,13 @@ inline bool restore_metadata_word(uint32_t current,std::string_view encoded,unsi
     out=saved;
     return true;
 }
-struct Sortie { std::string_view level; int kills_total,missions_total,personal; bool complete_section; int xp_total=0; };
+struct Sortie {
+    std::string_view level;
+    int kills_total,missions_total,personal;
+    bool complete_section;
+    int xp_total=0;
+    int led_survivors=0; // Debrief only. Includes the leader and any surviving attached specialist.
+};
 inline uint32_t settle(const Rules& r,uint32_t old,const Sortie& s) {
     if(!r.enabled || !campaign(s.level) || (old!=0&&!valid_word(old))) return old;
     unsigned a=awards(old),p=planet_wins(old);

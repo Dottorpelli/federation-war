@@ -19,7 +19,11 @@ inline constexpr int career_extra_progress_offset = 0xd0;
 // Extra award and role-progress DWORDs: separate from original 20 award bits.
 inline constexpr int doctrine_offset = 0xd4;
 inline constexpr int modules_offset = 0xd8;
-inline constexpr int allocation_size = 0xdc;
+// This tail travels with the soldier through roster swaps and platoon clones.
+// It is independent of equipment resets, suit changes and mission-local flags.
+inline constexpr int service_offset = 0xdc;
+inline constexpr int marshal_offset = 0xe0;
+inline constexpr int allocation_size = 0xe4;
 inline constexpr int empty_device = -1;
 inline constexpr int catalog_count = 214;
 inline constexpr int catalog_stride = 0x9c;
@@ -38,7 +42,9 @@ static_assert(comm_offset + 4 == career_extra_awards_offset);
 static_assert(career_extra_awards_offset + 4 == career_extra_progress_offset);
 static_assert(career_extra_progress_offset + 4 == doctrine_offset);
 static_assert(doctrine_offset + 4 == modules_offset);
-static_assert(modules_offset + 4 == allocation_size);
+static_assert(modules_offset + 4 == service_offset);
+static_assert(service_offset + 4 == marshal_offset);
+static_assert(marshal_offset + 4 == allocation_size);
 
 constexpr bool valid_device_index(int index) noexcept {
     return index >= 0 && index < device_count;

@@ -64,3 +64,5 @@ Version 3.2.0 adds the 189-file G8.2 release. It verifies the complete ZIP,
 manifest and the six pinned game and renderer files for the new version.
 Renderer files participate in the existing backup and rollback transaction.
 The NVIDIA runtime and license remain separate from the Go updater.
+
+Version 3.3.0 recognizes the 192 files in Operation Service Record. The catalog pairs each renderer with its own DLLs and checks the new medal art. It warns before a downgrade that could lose the FWServiceV1 and FWSkyMarshalV1 records.

@@ -64,6 +64,9 @@ inline constexpr std::array<const char*,11> extra_art_names{{
     "27_FieldEngineerII","28_CombatMedicII","29_FieldEngineerIII","30_CombatMedicIII"
 }};
 static_assert(extra_art_names.size()==extra::defaults.size(),"Extra awards require art");
+inline bool draw_marshal_medal(void* view,void* native_picture,float x,float y) {
+    return draw_medal_by_name(view,native_picture,"31_SkyMarshalCommendation",x,y);
+}
 inline bool draw_medal(void* view,void* native_picture,int index,float x,float y) {
     return index>=0&&index<static_cast<int>(art_names.size())&&
         draw_medal_by_name(view,native_picture,art_names[static_cast<std::size_t>(index)],x,y);

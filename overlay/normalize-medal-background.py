@@ -10,7 +10,7 @@ from statistics import median
 from PIL import Image
 
 SIZE = (128, 256)
-# One exact opaque background for all 31 expansion medals, including both P7 aliases.
+# One exact opaque background for all 32 expansion medals, including both P7 aliases.
 MATTE = (3, 7, 17, 255)
 SUFFIX = "_v3_hd"
 P7_HEADER = b"P7\n128 256\n255\n"
@@ -65,8 +65,8 @@ def normalize(image):
 def publish(stage: Path, output: Path, stems):
     output.mkdir(parents=True, exist_ok=True)
     names = set(stems)
-    if len(names) != 31 or any(name.startswith('V') for name in names):
-        raise ValueError("Expected only 31 unique expansion medal IDs")
+    if len(names) != 32 or {name[:3] for name in names} != {f"{i:02}_" for i in range(32)}:
+        raise ValueError("Expected 32 unique expansion medal IDs from 00 to 31")
     for name in sorted(names):
         with Image.open(stage / (name + "_hd.png")) as source:
             result = normalize(source)

@@ -4,7 +4,8 @@ from typing import Callable
 
 def apply_support_medals(root:Path,change:Callable[[str,str,str],None])->None:
     here=Path(__file__).resolve().parent
-    for name in ("fw_career_extra.h","fw_career_extra_runtime.h"):
+    for name in ("fw_career_extra.h","fw_career_extra_runtime.h",
+                 "fw_service_record.h","fw_service_save.h"):
         (root/"src/re/game"/name).write_text((here/name).read_text(encoding="utf-8"),
                                               encoding="utf-8",newline="\n")
     # Two proven native distance checks: rank + veteran medals, bounded to 65%.
@@ -55,7 +56,8 @@ static int __cdecl fw_support_repair_ramp(void* state,void* target,float limit) 
            '#include "fw_career_runtime.h"\n#include <cmath>')
     source="src/re/game/text_4a.cpp"
     change(source,'#include "fw_career_runtime.h"',
-           '#include "fw_career_runtime.h"\n#include "fw_career_extra_runtime.h"\n#include "fw_arsenal_save.h"')
+           '#include "fw_career_runtime.h"\n#include "fw_career_extra_runtime.h"\n'
+           '#include "fw_arsenal_save.h"\n#include "fw_service_save.h"')
     # The native damage function applies the recovery before dispatching its
     # damage/death notification. Query the original 0x234 maximum-stat block,
     # after authenticating the actor against the deployed player roster.
@@ -101,6 +103,10 @@ static int __cdecl fw_support_repair_ramp(void* state,void* target,float limit) 
         re::log("FW doctrine: invalid qualification record, save aborted before overwrite");
         return 0;
     }
+    if(!fw031::service::prepare_save(reinterpret_cast<const void*>(pl),path)) {
+        re::log("FW service: invalid mission history or backup failure, save aborted before overwrite");
+        return 0;
+    }
     const void* const equipment_catalog = reinterpret_cast<const void*>(global_5b7b3c_get());""")
     # Preserve the old career V1 and V2 projection. V3 is a distinct section,
     # written inside the native save and never changes the legacy checksum.
@@ -123,6 +129,11 @@ static int __cdecl fw_support_repair_ramp(void* state,void* target,float limit) 
         auto* u=at<uint8_t*>(pl,fw031::platoon::slot_offset(i));
         const auto w=u && !(at<uint8_t>(u,0x44)&4)?fw031::doctrine::word(u):0u;
         crt_fprintf(f,"Unit%d=%08X\n",i,static_cast<unsigned>(w));
+    }
+    crt_fprintf(f,"\n[FWServiceV1]\nVersion=1\n");
+    for(int i=0;i<fw031::platoon::total_count;++i) {
+        const auto* u=at<uint8_t*>(pl,fw031::platoon::slot_offset(i));
+        crt_fprintf(f,"Unit%d=%08X\n",i,static_cast<unsigned>(fw031::service::saved_word(u)));
     }
     crt_fprintf(f,"\n[FWArsenalV1]\nVersion=3\nFlags=%u\n",
         static_cast<unsigned>(fw031::arsenal::flags(reinterpret_cast<const void*>(pl))));
@@ -149,7 +160,13 @@ static int __cdecl fw_support_repair_ramp(void* state,void* target,float limit) 
             obj_free_with_slots_4aee70(p);
             return nullptr;
         }
+        if(!fw031::service::finish_load(p,name)) {
+            re::log("FW service: invalid personal mission history, refusing campaign load");
+            obj_free_with_slots_4aee70(p);
+            return nullptr;
+        }
     }""")
+    (root/"fw_service_record_tests.cpp").write_bytes((here/"test_service_record.cpp").read_bytes())
     (root/"fw_extra_medals_tests.cpp").write_text(
         (here/"test_extra_medals.cpp").read_text(encoding="utf-8"),
         encoding="utf-8",newline="\n")
@@ -166,6 +183,8 @@ static int __cdecl fw_support_repair_ramp(void* state,void* target,float limit) 
         (here/"test_command.cpp").read_text(encoding="utf-8"),
         encoding="utf-8",newline="\n")
     with (root/"CMakeLists.txt").open("a",encoding="utf-8") as out:
+        out.write("\nadd_executable(fw_service_record_tests fw_service_record_tests.cpp)\n"
+                  "target_include_directories(fw_service_record_tests PRIVATE src/re/game)\n")
         out.write("\nadd_executable(fw_command_tests fw_command_tests.cpp)\n"
                   "target_include_directories(fw_command_tests PRIVATE src/re/game)\n")
         out.write("\nadd_executable(fw_modules_tests fw_modules_tests.cpp)\n"

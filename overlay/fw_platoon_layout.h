@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -71,6 +72,70 @@ constexpr bool extra_intro_slot(int slot) noexcept {
     return (slot >= 54 && slot < specialist_first) || slot == total_count - 1;
 }
 
+// Transient state only. The native 32-byte result record has no HP fields.
+// Retain the actual deployed maximum, before post-mission promotions, and
+// bind each result to the native actor occupying that deployment slot.
+struct SortieHealth {
+    int actor_id=0;
+    float maximum=0;
+    bool endured=false;
+    const void* actor=nullptr; // Compare only. Never dereference a cached actor.
+
+};
+inline std::array<SortieHealth,deployed_count>& sortie_health() noexcept {
+    static std::array<SortieHealth,deployed_count> data{};
+    return data;
+}
+inline void begin_health(int index,int actor_id,float max_hp,const void* actor=nullptr) noexcept {
+    if(index<0||index>=deployed_count) return;
+    auto& records=sortie_health();
+    auto& slot=records[index];
+    slot={};
+    if(actor_id<=0) return;
+    slot.actor_id=actor_id;
+    slot.actor=actor;
+    if(std::isfinite(max_hp)&&max_hp>0.f) slot.maximum=max_hp;
+    // Two simultaneous owners cannot both be authenticated by this ID.
+    for(auto& other:records) if(&other!=&slot&&other.actor_id==actor_id) {
+        other.maximum=slot.maximum=0.f;
+        other.actor=slot.actor=nullptr;
+        other.endured=false;
+    }
+}
+inline void sample_health(int index,int actor_id,float hp) noexcept {
+    if(index<0||index>=deployed_count) return;
+    auto& slot=sortie_health()[index];
+    // Latest sample wins. A subsequent recovery, death or invalid result
+    // cancels an earlier low reading instead of recording a mission minimum.
+    slot.endured=actor_id>0&&slot.actor_id==actor_id&&slot.maximum>0.f&&
+        std::isfinite(hp)&&hp>0.f&&hp<=slot.maximum*0.25f;
+}
+inline void missing_health(int index,int actor_id,unsigned flags) noexcept {
+    if(index<0||index>=deployed_count) return;
+    auto& slot=sortie_health()[index];
+    // 4f26e0 marks an evacuee before copying their last result and removing
+    // the actor. A later unsuccessful lookup is expected only in that case.
+    if((flags&7u)!=1u||slot.actor_id!=actor_id) slot.endured=false;
+}
+
+// Only count actual kill-credit packets from a deployed trooper. The
+// native personal totals also include non-bug targets. Track attribution
+// at the event so later evacuation, death or roster removal cannot erase it.
+inline constexpr unsigned marshal_goal=10000u;
+inline unsigned& sortie_bug_kills() noexcept {
+    static unsigned kills=0;
+    return kills;
+}
+inline void record_bug_kill(int victim,int credited,const void* actor,int actor_id) noexcept {
+    if(victim<13||victim>28||credited!=1||!actor||actor_id<=0) return;
+    for(const auto& record:sortie_health()) {
+        if(record.actor!=actor||record.actor_id!=actor_id) continue;
+        auto& kills=sortie_bug_kills();
+        if(kills<marshal_goal) ++kills;
+        return;
+    }
+}
+
 // Every translation unit shares one extended result buffer. Native globals
 // immediately following the original 21 records must never be overwritten.
 inline std::uint8_t* mission_results() noexcept {
@@ -79,6 +144,8 @@ inline std::uint8_t* mission_results() noexcept {
 }
 inline void clear_mission_results() noexcept {
     std::memset(mission_results(), 0, static_cast<std::size_t>(result_bytes));
+    sortie_health()={};
+    sortie_bug_kills()=0;
 }
 inline std::uint8_t* mission_result(int index) noexcept {
     return index >= 0 && index < deployed_count

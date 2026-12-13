@@ -1,17 +1,23 @@
 {
-  "build_number": 141,
+  "build_number": 158,
   "files": [
     {
-      "git_blob": "6d5b1293386240acf13a1b6de7787d9a98bb9781",
+      "git_blob": "b4618d27fe163342dbe353a4b89ffc43978163d5",
       "path": "overlay/apply.py",
-      "sha256": "883a33907a8087f33d78e7f88abb65509f5db485a4694e042ca9642379d9ec96",
-      "size": 20322
+      "sha256": "363a81e98c1c6070e62199f0daae178d9e83b9021853b46c39389391bb86011e",
+      "size": 26931
     },
     {
-      "git_blob": "4d5d23dd897790cb163a53de08597bc559d2a17c",
+      "git_blob": "dd1837187b57099c2cbf2454ed278c1f96544c61",
       "path": "overlay/apply_ammo_capacity.py",
-      "sha256": "88d438481dd7c51d0536b55a167eb2e356f0af740c5c7f0855ba4222e39e3006",
-      "size": 7024
+      "sha256": "fbbe9a002b7d738ea1f6e61ccbc739ebc4fe143b7938c9c00ecb35db8768833f",
+      "size": 15028
+    },
+    {
+      "git_blob": "41069e0858f71f0f1a30251ad8c86ddb306fad4f",
+      "path": "overlay/apply_attack_move.py",
+      "sha256": "90f85cf6e0b30c1dfe2bcddbe20f674335994b8aaaaa58a267f8ce8d1b82b3bd",
+      "size": 6069
     },
     {
       "git_blob": "409e87f44e5f2a5a6921add43e6ab81b7aef10c7",
@@ -38,34 +44,40 @@
       "size": 8120
     },
     {
-      "git_blob": "2323ab855b0579eba1e43ccab0c9005a74cb02a9",
+      "git_blob": "2d585fd24ed2f3cc66dfc1b667d5b5695557af12",
       "path": "overlay/apply_crowd_neighbour_tests.py",
-      "sha256": "32cc5ed5f02e50cd5a37b19fb52d5daf7fa7e87763f1d889a3941ec9c8d18b79",
-      "size": 2435
+      "sha256": "666ba05f608b22ef43b528e32de3052c33e913eb28d76fa7d8ad50e876bf912f",
+      "size": 2439
     },
     {
-      "git_blob": "75fa709b89bf5d63b9882d81d7f9315798e62f08",
+      "git_blob": "561bfe9d46fbc2f8486ac0271aa14654c8d7fe37",
       "path": "overlay/apply_crowd_pathfinding.py",
-      "sha256": "2dd2235bd377c59fb272ff9f686b2ae8e87f90e6fff830a3da5d895332c387cb",
-      "size": 6992
+      "sha256": "5ceeac7bde048293ec63660e562f1e2c76a6a4b59dae1952ba48dd80c52f4ee2",
+      "size": 6501
     },
     {
-      "git_blob": "04ba16a71f0e442febd7097e84cb3aea0267e8d7",
+      "git_blob": "c8909c40ac0d6e04d47df7ad9d9bc1a2b1d195fd",
       "path": "overlay/apply_crowd_render_tests.py",
-      "sha256": "76e7d70f6225f6ce4e7e247c873c60d5886429c804edde42d237fb6e58d192c1",
-      "size": 8050
+      "sha256": "d50622cebb8abfd6dace5d332031e04df9c913a43040df7f9c122fa33eec7eb9",
+      "size": 8252
     },
     {
-      "git_blob": "7814666911506386bf6c34c11fd08f32a1f7b967",
+      "git_blob": "769bb2fedc979e7dee097cd14d10b8ab3415dca6",
       "path": "overlay/apply_crowd_spawn.py",
-      "sha256": "7b372e2c76de9a52f071d2c602489372230e787a12dad7f820e72f8d71228ded",
-      "size": 3179
+      "sha256": "1ccb9de9350f7e2b9df0271b409cb4a89b932d23a783f0cea8b803589fadc75e",
+      "size": 2398
     },
     {
-      "git_blob": "bc2b386ed970cd051238400f31b2d700da053590",
+      "git_blob": "983296b3ebe114117df27655ad62466ec123a2b6",
       "path": "overlay/apply_crowd_stability.py",
-      "sha256": "d7a2a3301d3543787146101b9f3e7c7ffa63dfdb00add785a75645e8eb6a12e9",
-      "size": 9577
+      "sha256": "6d73a7d218849f1067559c3f1b616c05d2e172e217d63e906ffa2429e38a385c",
+      "size": 8520
+    },
+    {
+      "git_blob": "fe8ac406dc697cf57d55846bebba27c6280c8e73",
+      "path": "overlay/apply_enemy_ai.py",
+      "sha256": "5abf70f8a2fa173848bd3a426b74f7faef0e86650ada395784c52c9068c33305",
+      "size": 16157
     },
     {
       "git_blob": "1d1f50950b8795734af08275d40f7d8a971b2320",
@@ -110,10 +122,10 @@
       "size": 26444
     },
     {
-      "git_blob": "21d906f986a93c548e0f4ee18b05095260187166",
+      "git_blob": "1c8d6b56a16ca3e50aa0bff4140e294007cfcd77",
       "path": "overlay/apply_final_arsenal.py",
-      "sha256": "df60317b6e23b48071130305cdc335e640f37c426b102497b424afa751fbe899",
-      "size": 6089
+      "sha256": "5be20b20827e1e3d2b619f8948fbe9e880e8dbcb5ab41bf5eb26e704adc0daf4",
+      "size": 7432
     },
     {
       "git_blob": "5e03ae2bc9e4540068f623e287e5724bdcb7e32f",
@@ -122,10 +134,10 @@
       "size": 1625
     },
     {
-      "git_blob": "6ced5b443e127c692fd366526276fe98ada756c9",
+      "git_blob": "1ac139b5b8e3ed64411a191c09ec75553abdfbe4",
       "path": "overlay/apply_frontend_display.py",
-      "sha256": "0eb795723ba82ab14ae8d54614b1e87953bfcb825d3078974413184767361077",
-      "size": 5468
+      "sha256": "8b08239db19eebb6fc64c6e1a3a99595301cd1347b20e6820d552e97e484d3d0",
+      "size": 4903
     },
     {
       "git_blob": "b19b7cccd91b9c827bc6de5ddc90b458a0a2eacb",
@@ -134,10 +146,10 @@
       "size": 11956
     },
     {
-      "git_blob": "1332655aefd819f522c49689dc6f1950478651ed",
+      "git_blob": "86eaaa93091095d9a2e2a469a023e34136a7d1fd",
       "path": "overlay/apply_hive_pressure.py",
-      "sha256": "67f96bf6f8ae1c6a5f06c159e45888c4950f1c2699a8c98448fd0e18a95d2d0e",
-      "size": 5254
+      "sha256": "92443f5c1eb04b831eb0b44ed9b871d53ecc336a80cf9fc3dbafdc789bb28b96",
+      "size": 10580
     },
     {
       "git_blob": "7581024bf35247945b72b21d9cee96e18400effb",
@@ -146,15 +158,15 @@
       "size": 5821
     },
     {
-      "git_blob": "354289f3c89946e4d8285ee8d9132ede29ff976a",
+      "git_blob": "6f0f356501efc7831fd1f3a7d4fb942d1d6d5240",
       "path": "overlay/apply_hud_ranks.py",
-      "sha256": "3f4aefe31f61fd401cf9efdf45943c0d893e233648d862c4c3c90b771e3f7ac2",
+      "sha256": "91f53b6f87719879ef7364eaebe3ecc50e0b9e0d13dfb39652dbef5fe852b11e",
       "size": 8677
     },
     {
-      "git_blob": "a4c271f0f803f54ee28a4160c9468371ad6944e5",
+      "git_blob": "b43dd465ebc1421e165c0ca8b56b9d30a20ca9b5",
       "path": "overlay/apply_hud_scale.py",
-      "sha256": "81e9a8ac45bea0d9b8cf1143922c778d5c9a24795863c7082296f26d35cc1ce7",
+      "sha256": "5552bc26cc0ad1794638f298b586b009bac57e285a11b447ff98d252ac285b21",
       "size": 13638
     },
     {
@@ -164,10 +176,16 @@
       "size": 2621
     },
     {
-      "git_blob": "3552d8f6c032c81afc227d5711bf336d7cd49ecb",
+      "git_blob": "a7aabe7aaeda9abb2e6ddc8c33d7b0add7e680e3",
+      "path": "overlay/apply_marshal.py",
+      "sha256": "23caeee45c2a8aee79124807d1d7095b618ea1ce1ddfee2bf6dc10f2bf4520d9",
+      "size": 2911
+    },
+    {
+      "git_blob": "3d991d8f71f197c3ce47b974110bd1608b31bfdc",
       "path": "overlay/apply_medal_profile_tests.py",
-      "sha256": "e90310dda5ee8001e1479b2eccbd6adda187fc90937a92ce6bc0d81d7b3d2d81",
-      "size": 3065
+      "sha256": "bf866dd74f450b35929581b25d7eb5330f990237311a7c35469eef9e93390b4f",
+      "size": 3819
     },
     {
       "git_blob": "89ad5bd332bad452ca548d6cda128639f649e9cb",
@@ -194,16 +212,16 @@
       "size": 3134
     },
     {
-      "git_blob": "a527d5c8374d0c8be3c7e090832786f47af0e583",
+      "git_blob": "7641e2ccc546873ed5a84446ebaa3b02ac7751a3",
       "path": "overlay/apply_platoon_core.py",
-      "sha256": "5aaab162540b44ad6afcfe25d241fd6e4479ab46bb870cfe3803b2acaaba6a04",
-      "size": 17341
+      "sha256": "c2f75a9a6b4264a79d06d029a19fb97741ff3f15fcea5d754ac0124bc6cdf074",
+      "size": 18241
     },
     {
-      "git_blob": "46f59a1c56a570be3791c06759a3fced71f6eb3b",
+      "git_blob": "a8a77eb4e5b70f4bc9299bef020c52627e66420d",
       "path": "overlay/apply_platoon_debrief.py",
-      "sha256": "80eb0d7ff16be4dec9aa22f09b9f7a7c597ce8b844635abc9e2b478573e3d3ef",
-      "size": 6160
+      "sha256": "d62f4957564e8bf4a126a3c7a1c3105a070d7e66ff404308d6e7964f12e325d0",
+      "size": 5914
     },
     {
       "git_blob": "b22589c4584ae155916645a6e81f07442d68d8b0",
@@ -218,22 +236,34 @@
       "size": 21053
     },
     {
-      "git_blob": "54c44bedc4d13d5447c26f474c2997ea97765807",
+      "git_blob": "e9802f2b7a33113f0ca9e1df9a0cd6033af79133",
+      "path": "overlay/apply_reach_tests.py",
+      "sha256": "1e3b2a35c50afb289927d80fee21acca6022523100245e15d9381c61e917a7cf",
+      "size": 1647
+    },
+    {
+      "git_blob": "6cbc8b9e7f9046ae862f2f5503d0db70a59be671",
       "path": "overlay/apply_stable_display.py",
-      "sha256": "92fdf1373ab25b6ad55b581a6074b34b325e5b802cca3ab58c3eb1f96b4f5f96",
-      "size": 4153
+      "sha256": "a78f310536780ad5c70c364625ba18405d1cb3879c214d0faba695deb44371d9",
+      "size": 4859
     },
     {
-      "git_blob": "767ea1dcd953d073513960dd275b90ac2f36d13c",
+      "git_blob": "1cc0fc85d9f945a4fea88595e216931c74602e15",
+      "path": "overlay/apply_supply_radius.py",
+      "sha256": "a8eb536011f452c5b773e761215bf49f66bd9ddd5da2612c1e0c0b9d84f5f805",
+      "size": 2973
+    },
+    {
+      "git_blob": "5334887e10f323621cbcb8b191bd94ef500cea6e",
       "path": "overlay/apply_support_medals.py",
-      "sha256": "638fc4eb8ef23e9e15cc45e8a14d75f545f80787ea3f6a89b2c792ef0013d999",
-      "size": 10335
+      "sha256": "368f2709d9bb1cd7825a289795627a3baa66d7e1552678395267ba7653943d23",
+      "size": 11436
     },
     {
-      "git_blob": "35a0428fb7bd9576588cbace61fe11b6c7935920",
+      "git_blob": "4a3581da825f24625c186bad4afcfa630c1d5ccc",
       "path": "overlay/apply_target_transfer.py",
-      "sha256": "ca9dfcac4a6ee6f409e70d228cd1ff3cb873814b0010d5cd584550500f93e4e6",
-      "size": 5542
+      "sha256": "ef8c8d6b19b8df63d95bbd75f98cb2e2bd61cb035d919289ce80e1f5abd3410d",
+      "size": 3798
     },
     {
       "git_blob": "3fb0a4364ccf7f439dc299ef6d30c0e17f5bc4b7",
@@ -242,9 +272,15 @@
       "size": 6679
     },
     {
-      "git_blob": "040f3f6c863d92564d65d515195d6797fd965c3a",
+      "git_blob": "11725fbc7a72fefd7d7e3de2e138afc48c565427",
+      "path": "overlay/apply_upstream_tests.py",
+      "sha256": "71a9bccc11087500e1a89a71f862affdc8ddb72908c48000980f1a8d9f656a10",
+      "size": 2681
+    },
+    {
+      "git_blob": "bcb6fb55554b7bdc8a90c85a6aaf4548ddbc04c2",
       "path": "overlay/apply_visual_geometry.py",
-      "sha256": "0459666ce5b3edb6a239c27df80a26298fcf584c14a6fa432052403454ef8586",
+      "sha256": "edd872bbd759725fa0d5d850d1273f10d642adbeb26c086f555759039b27b95b",
       "size": 6448
     },
     {
@@ -264,6 +300,12 @@
       "path": "overlay/apply_visual_texture.py",
       "sha256": "ca1db456e66e0b0c9e9d6171257da9c91098177c7ca44944ad3d932d22a44e97",
       "size": 2701
+    },
+    {
+      "git_blob": "e7b42fd64d774a03bfd1fcb15262be40df43fe2f",
+      "path": "overlay/artwork/command/31_SkyMarshalCommendation_hd.png",
+      "sha256": "2d71fd13fab70fe122386ef2aaa209b94a1861799890a0315e414154286b534a",
+      "size": 50487
     },
     {
       "git_blob": "800422df812823a7ae834395bfac3a13a3a07387",
@@ -404,10 +446,10 @@
       "size": 16704
     },
     {
-      "git_blob": "2ed965ad4e15b19ded408987794409c4cc64b084",
+      "git_blob": "7aa1c996df90ad636927e125f347ccdb522eb1a8",
       "path": "overlay/build-medal-art.py",
-      "sha256": "c73f820914c16997e04ae09f1cb2e3b43f695bd7d69941c869ec35a36b1f4132",
-      "size": 4355
+      "sha256": "b80e08a669af7942ad3101265e2bd583ab47392d0fa2aeecf121b7a44dda6ff5",
+      "size": 4902
     },
     {
       "git_blob": "f6e368a9bd463d3e10aeab3e5502f784f7a3db9a",
@@ -434,10 +476,10 @@
       "size": 3596
     },
     {
-      "git_blob": "d294e2e30216cdd89d69dc489f539814334e8bef",
+      "git_blob": "70687b9f8a9a662de415719856cdcf688dc9615c",
       "path": "overlay/config/enemies.ini",
-      "sha256": "0d8257fb1952cbc8c8118e663a2ba4d77fab25f6ccf8f63857a64c6b95b1bc36",
-      "size": 509
+      "sha256": "a8878341457663c7131cdd7d457b5d04bef063dc3b6bbedfbd5f94b6c31c9da8",
+      "size": 730
     },
     {
       "git_blob": "65b4f9f0e24e65792338d2f2598e7e4a2d043556",
@@ -458,22 +500,22 @@
       "size": 1948
     },
     {
-      "git_blob": "d7565c1ca1c7ab94ffedfcaab99951e28f47b4c7",
+      "git_blob": "113a76ca99018ce2d4ff17ed0d5d519c0b4ce1f1",
       "path": "overlay/config/ui.ini",
-      "sha256": "344321855b987face3daea5c334758713c0ed577421653a1d58022b3c5afb00a",
-      "size": 1332
+      "sha256": "100bc3e0a106689786b381b8c1e03a276c2e36377b44675890a63833f0609bc0",
+      "size": 1497
     },
     {
-      "git_blob": "7924c7a71d350c6014321193a6c9c45904885b5b",
+      "git_blob": "55ca584663e997cdec4769c92ebaee56d54575be",
       "path": "overlay/config/visuals.ini",
-      "sha256": "12e6eb900349dae43d8397487a62076ee17454e06909d56e2cab075f79b3cf15",
-      "size": 6215
+      "sha256": "defdb36726f66cb47e0278dcc4ccc21aa89f10e34c5a6786da73f4ba3ad3c813",
+      "size": 6376
     },
     {
-      "git_blob": "f3aa0169f7ad30206f990d081a03e2c723b4a1bd",
+      "git_blob": "d94e3db0f368d2bf6c1c1eb67052eac7af040fb5",
       "path": "overlay/fw_ammo_capacity.h",
-      "sha256": "910e424779ff124d47424d26e48d8e5407856f3d66ee3e87392a1726567b1546",
-      "size": 1917
+      "sha256": "55e9d88eaf7551bfa603737e2a13ee580b75a7c3edea032531bed4efd175277f",
+      "size": 5189
     },
     {
       "git_blob": "44071696519dee0bdb302bce84c8c63db627fafa",
@@ -494,6 +536,12 @@
       "size": 7652
     },
     {
+      "git_blob": "dcf2729e85d6078267c8b96a9f41c37a4115a6ee",
+      "path": "overlay/fw_attack_move.h",
+      "sha256": "77bb5a2335f32c3b51c07eda8f4c7334163c236e1b07a9f59277f48bd4f92413",
+      "size": 2817
+    },
+    {
       "git_blob": "4b5d25fdd57006e5f3944405a5babebf9eb711be",
       "path": "overlay/fw_bitmap_font_precision.h",
       "sha256": "6cb24fa0a395d6e48c58441bc127b335aaf7db20d1a559ea5e27c7ac0a932af8",
@@ -506,10 +554,10 @@
       "size": 11291
     },
     {
-      "git_blob": "3fbf3054370992f68ec36694f9a18a40a17228f2",
+      "git_blob": "63f8fdc65fa8dff7e4e972f38aaf650bebd6dc1d",
       "path": "overlay/fw_career_extra.h",
-      "sha256": "3cc4278d436ccc40f1124c9e1e4a503f02a202f16b12a8f6803c764c8b56ca83",
-      "size": 6662
+      "sha256": "707b98b2769d344372da4cbfe06e35bc9d39d02721bcf36f4d5d6f27937b5e90",
+      "size": 6813
     },
     {
       "git_blob": "24d106d354b250b803641dd5c84ac3fed025dbf7",
@@ -518,16 +566,16 @@
       "size": 4607
     },
     {
-      "git_blob": "ffc50710903ac3422097d6fb997e5a9fbc7fa0a6",
+      "git_blob": "548003e95368f45baeee71fd57ec8da565b6b5e5",
       "path": "overlay/fw_career_rules.h",
-      "sha256": "1843b9da45c35961825c9ed7cf9698791e9886dfa4151dd04eec9cd1dadc37f1",
-      "size": 16073
+      "sha256": "b3714974534f4f78f08193d56e55727862eb12a49f52afdfbb0b59b9ec3661a2",
+      "size": 16190
     },
     {
-      "git_blob": "12cfd81ed49f8f404006490d6faa92bc25ec3a1f",
+      "git_blob": "bac4933ef3b03347dc2d119423ba2e197749562e",
       "path": "overlay/fw_career_runtime.h",
-      "sha256": "c1461b1b75eeafbdc6cff2e3a86c69983e92369b37c32a3f29b2548d7e048b2d",
-      "size": 9634
+      "sha256": "0337ad9d2216d98102750a9f8311f69a76bfc727ba09064496b5241ed7af1405",
+      "size": 10101
     },
     {
       "git_blob": "2baa16b23924ed20802be7405ed647cf4d355c67",
@@ -542,10 +590,10 @@
       "size": 2621
     },
     {
-      "git_blob": "9555bf8d767c60745d9ec6679a680fac717d8fea",
+      "git_blob": "25d8cbe220ba56f79c692f02c4be17d4b89de994",
       "path": "overlay/fw_command.h",
-      "sha256": "212b037d9e95f97957597f65980fbd5f06891ea7f66018a9a7ff5eeafd094faf",
-      "size": 4109
+      "sha256": "02551340fe6c2525cddf3bc228f065c589194117361c48cdd0c2f0f8c476839e",
+      "size": 5801
     },
     {
       "git_blob": "ef016308b1782b9b6b4e6064b7af1c5a7fc563f6",
@@ -566,28 +614,28 @@
       "size": 889
     },
     {
-      "git_blob": "d2fa04e78bf77803ffbf20ca03b4520c392e2a42",
+      "git_blob": "06c07ef44cd80dde49cc2842286869845bf138f7",
       "path": "overlay/fw_display.h",
-      "sha256": "7a60ed3a255bac9382707944d021d853ea5940d628e279419a938251516ecd3a",
-      "size": 1789
+      "sha256": "3ed7f1368b85da3494429cf4f21cd2705525769bb3ac2da1fa2c2aa8cf704fd3",
+      "size": 2849
     },
     {
-      "git_blob": "6ccb8e49d21e08b7a43bf11cfbcea36ef8293619",
+      "git_blob": "d03e87189871b3981b5b567d2aea2810fdad8d78",
       "path": "overlay/fw_display_win.h",
-      "sha256": "5de28482a7f89dac42a6f821871d7a31cdc1cafd69736a3b067219993e31e3ee",
-      "size": 2109
+      "sha256": "5b15a871e63c809a923566238b267db716f32332328fb5b5f5062a251d5d374a",
+      "size": 1819
     },
     {
-      "git_blob": "05fa6385afd285bce357f1e7042c174697480686",
+      "git_blob": "1aa5fa92670ccf8b75245cf8f6bbefbd20a099ab",
       "path": "overlay/fw_doctrine.h",
-      "sha256": "1a414c8538070c6eb4bc7d6989638064c9e0efedaff80b7bede6ea3dc2b2369c",
-      "size": 7488
+      "sha256": "af0da493f089047489504fdc47443a2367e949e797188d11178a3736222fdeb3",
+      "size": 7642
     },
     {
-      "git_blob": "537e84b8408c3e03a30adc35ca4e512b9b6394c7",
+      "git_blob": "361225716ec9d1028edc44987eefe7db36394984",
       "path": "overlay/fw_dossier.h",
-      "sha256": "a6ad6d7ce412b216aac42bbf78b466be5e0b0b8e8a89753d26e364fb678cecf4",
-      "size": 8526
+      "sha256": "92b2ef6231f38aeb8ffaa884c362c4bb4981958a874841b4dad5b086a670b203",
+      "size": 12976
     },
     {
       "git_blob": "4a880db3bcc3abe19e0e74eeb99208494febe5a3",
@@ -596,16 +644,22 @@
       "size": 2843
     },
     {
-      "git_blob": "170a42fade927a8c32d0a87f640f6798ad2e2ef6",
+      "git_blob": "d69fbcb7ad9084510c853f789443242fe440ea0a",
       "path": "overlay/fw_dossier_text.h",
-      "sha256": "33dfe814916b5835eb0d51c3476945f592b60467a26fcd35a67fc96169a68223",
-      "size": 13263
+      "sha256": "f7b145fceca1d923cf9ae642013ae90428ae3698b2edf12de276682029ba4b2c",
+      "size": 15461
     },
     {
-      "git_blob": "c9eaa920a67c6192e0e250b444bff756e4da8bb4",
+      "git_blob": "c74f1a4d7e3848521244d428f5bc87dfb0aa7d3a",
       "path": "overlay/fw_dossier_ui.h",
-      "sha256": "21b7ddc8c8e604a402a2068c40567e78a02de4dc76bde1c467195436df26836b",
-      "size": 9303
+      "sha256": "dbfe84ea663b43911e13a13e9fdbf8f9f81ea7da3088a765b10f38253a7a5f2e",
+      "size": 16919
+    },
+    {
+      "git_blob": "e74ce7a9e8b7b095eef485e32e41294e6e8d9fdc",
+      "path": "overlay/fw_enemy_ai.h",
+      "sha256": "8deef4792d924a77c701b7e396de27ca05156c173f6d1cf70af6e1297d693f4c",
+      "size": 4623
     },
     {
       "git_blob": "01631ad03c1c3a61f885464e051ed20f52dbf2d2",
@@ -668,10 +722,10 @@
       "size": 2433
     },
     {
-      "git_blob": "198925383481d8451daf1f42dfa72e800c2cf701",
+      "git_blob": "aef7e5e24859736d48acef141246f4abce44985b",
       "path": "overlay/fw_equipment_layout.h",
-      "sha256": "aadfac976d0a0641d4541317235afabd71b7aa382cff608c833179ff18e12cbc",
-      "size": 9960
+      "sha256": "be91797ecc04694f532452c4362f97e9efce7ad0cc56805c6ce75da6e48f3ba5",
+      "size": 10313
     },
     {
       "git_blob": "0239fd1ac03628505472ea28847c2e9506a8c917",
@@ -722,16 +776,16 @@
       "size": 4934
     },
     {
-      "git_blob": "c6d2e49d5715c8108d45b2590daa16dc6f95dfac",
+      "git_blob": "0a3e71c45b73d23b97b2832a77d64820b5722500",
       "path": "overlay/fw_hive_pressure.h",
-      "sha256": "cc5b2609faf38a77066f5114daeea4ee7f3bac9990c2332118f677503bb0c1f1",
-      "size": 11456
+      "sha256": "d8c4bfb9f6fa28cf135270ad2246af68b7bd64205730e6b93f17bfc5be6715d8",
+      "size": 17760
     },
     {
-      "git_blob": "7bea9d5fc9893b4859065cd569d01af2d5bad4fb",
+      "git_blob": "a098889ae76a746db4f6e5878f868c8ed6f6bb92",
       "path": "overlay/fw_hud_detail.h",
-      "sha256": "a650db0bcadd7464acfe657c44c27dce355c101832c01242db2d310bf494d14e",
-      "size": 23139
+      "sha256": "d7b0e9eb81459a28c164a369f2e4de936a48b8aed455c22ada4df2490fea587a",
+      "size": 23368
     },
     {
       "git_blob": "cf1424166d870f8986bc09415b4bda8a95d16afb",
@@ -740,10 +794,10 @@
       "size": 24439
     },
     {
-      "git_blob": "557a32c01d2b2f6dc5e19a431e1c2be0a95ff194",
+      "git_blob": "ab616f6b233d59b65e6cf57b06e84a4963b39cd0",
       "path": "overlay/fw_hud_detail_rules.h",
-      "sha256": "6c8cac9d4e71be999d25fe16c06a4f53b94ae679c3d4e72ca75c04a11423b5c9",
-      "size": 15909
+      "sha256": "569c8729106dfdb54762faaa4bfc6da94aabf9345798f3bb55aa79b55bbc8d28",
+      "size": 17248
     },
     {
       "git_blob": "ec1abaa10219dce854e0b4e54570440fad346054",
@@ -794,16 +848,28 @@
       "size": 24210
     },
     {
-      "git_blob": "7148251cb52f98ccd03969c41267c28adaaa2709",
-      "path": "overlay/fw_medal_render.h",
-      "sha256": "38341bcd0cb06187368ac219b41ce49fea8747d1737da733a77f8edf021d7695",
-      "size": 3731
+      "git_blob": "f462cb213f9fb2078dc36cfb796118b0352b5d62",
+      "path": "overlay/fw_marshal.h",
+      "sha256": "e9eef5d3d27d51cf3f2c37dcd9e18435cf755e0cc3cf14a4ffd724e77f363141",
+      "size": 5138
     },
     {
-      "git_blob": "453227173114d808d25299ec70ea6ae58516f8cc",
+      "git_blob": "0f2fa8e83e6404678357b8ce3d756a02f630fde4",
+      "path": "overlay/fw_marshal_save.h",
+      "sha256": "2221895ed0bb08bac22edcd9b4abba0771b71feb559d9776aa21dc500d2e30d8",
+      "size": 3704
+    },
+    {
+      "git_blob": "f653974725ad6a6d3b7e1687b145ee972a641c57",
+      "path": "overlay/fw_medal_render.h",
+      "sha256": "7ba0e3cf2a171afe3bc4c2be8a98635c653372a00a5bc8eac5716d7eaa10b56e",
+      "size": 3899
+    },
+    {
+      "git_blob": "8b3064595c2ec049a5403b8e94b7e88d35b8a948",
       "path": "overlay/fw_medal_tip.h",
-      "sha256": "d3bcae34c0235407b739a97fc53a12bee19e3ac2f218c54447f3fcb363dfcd03",
-      "size": 5856
+      "sha256": "650f99ecead77670d15681085035abe593be782f3fe5c20c2afe1aac32f5ee63",
+      "size": 6050
     },
     {
       "git_blob": "40cda41ac696583d40cc5ca6038c174fde52fa82",
@@ -812,10 +878,10 @@
       "size": 1355
     },
     {
-      "git_blob": "995e17e6960ee9370bd234cbd89edb4deffc991d",
+      "git_blob": "d2154d7c632701e82202baee7b1b086000db1ecb",
       "path": "overlay/fw_menu_version.h",
-      "sha256": "28ed779f98c9da7eb01882bd9c036816f869f72703f3007e68fdd4ea200a1d83",
-      "size": 1024
+      "sha256": "f485285865dca88362c4598900f2146eb57699a019a5a9613cba2e88a205ee75",
+      "size": 1025
     },
     {
       "git_blob": "317295903b8ff7c999de53406cdbf62085c8f4dc",
@@ -908,10 +974,10 @@
       "size": 5582
     },
     {
-      "git_blob": "4922696a3672f055e9367242b12deb01a883e03d",
+      "git_blob": "e7401d4602659132aefcc0eb68f7668cf80dc3df",
       "path": "overlay/fw_platoon_debrief.h",
-      "sha256": "528ceb485833e8fbc1a42ad919441606284582cef5342e200506ad0caec2f4b4",
-      "size": 1613
+      "sha256": "ed9379d9872d4be760b6b6a07e05028e4474a1765124aa97068ef219ebf394ac",
+      "size": 3657
     },
     {
       "git_blob": "ef92b951625316e161d61f718f802ccd9a591cfc",
@@ -920,10 +986,10 @@
       "size": 8674
     },
     {
-      "git_blob": "6fb3c950d7b66a9885840a7fb11990695a63c605",
+      "git_blob": "734b98b338e4385479768376b17cd1735eca64aa",
       "path": "overlay/fw_platoon_layout.h",
-      "sha256": "bf86304a32600e4f5eb23f3c5162fe34d0c667a74f017eef184fb5213b3488de",
-      "size": 4481
+      "sha256": "1a6a05e3003ceaae317f7c9eef4500909b46b4a876235586bfc8b35de79ea6b6",
+      "size": 7308
     },
     {
       "git_blob": "7f4fd5c6c6d7f7973e68194cfe643a9d63a81b55",
@@ -974,16 +1040,76 @@
       "size": 3513
     },
     {
-      "git_blob": "b5534e82335c49f772beb30070b6ca23e0071846",
+      "git_blob": "2a13b0b37f91c8f704e1133bff413338715a15e2",
+      "path": "overlay/fw_reach.h",
+      "sha256": "2b321544095de32e0abb68b1844b6898cf2914df5e129fdec28d8fc72e29322e",
+      "size": 2227
+    },
+    {
+      "git_blob": "8b8ac005e2328ddd88377f10ea7b0f3f70d43e93",
       "path": "overlay/fw_remastered_models.h",
-      "sha256": "967f9e308b65da5c649c3e2efbe7f5ca1437b9cc0e9bb7c365607965b42d0309",
-      "size": 2789
+      "sha256": "dbbe7f53461aeb1fbe84a055b77c04b456ad3146b2c36dcf5ef381d39a3dbc4c",
+      "size": 2953
+    },
+    {
+      "git_blob": "92762d63ee4ec73d4383a596645da4dbd8e16e15",
+      "path": "overlay/fw_service.h",
+      "sha256": "2913a98663403575344fdf1fdf46a31d989f75bd3cece399616472e374fcce0a",
+      "size": 1210
+    },
+    {
+      "git_blob": "96738744a80d5dbf13c3024c67e84875ad9e6d73",
+      "path": "overlay/fw_service_art.h",
+      "sha256": "5f82c0ce7cd6189b3ae50e003483c9069cf0ad8bcd9d60d0b05c9930eab79aa5",
+      "size": 9603
+    },
+    {
+      "git_blob": "c1a5fafb9c8958c944f4fd6b44b55dae510734bc",
+      "path": "overlay/fw_service_atlas.h",
+      "sha256": "6420ace4fa31beee9a5690f6f5dd1a9fbe9332b14b70d7e21518979dd54d9280",
+      "size": 2186
+    },
+    {
+      "git_blob": "f2d510b6bdbb15fa07635e8fa13c9809b56fe991",
+      "path": "overlay/fw_service_layout.h",
+      "sha256": "9dc0f12cb7f35e450f530e5b431e62ce2eb85f3804d223d2e0cb3d6877c79f6c",
+      "size": 2379
+    },
+    {
+      "git_blob": "5fa03041a6a12817555f5096433b30802c3f5915",
+      "path": "overlay/fw_service_record.h",
+      "sha256": "0f97e0798e61d37530b95affa9d8aec951b7acba955683855ef63fc59e101252",
+      "size": 5477
+    },
+    {
+      "git_blob": "d8e84c309298bf928cc612f469532b208c517cac",
+      "path": "overlay/fw_service_render.h",
+      "sha256": "0bb70bcb9228f8b44f16c24e81458a03ae2aff2d4d39e309065038fdd85cb10d",
+      "size": 4018
+    },
+    {
+      "git_blob": "4be169ce62fb9a7ac60a5d49482dfd7eee3c759b",
+      "path": "overlay/fw_service_rules.h",
+      "sha256": "735609af1a598b64b70665abf07fc0125e382a93632e4c4aad819aa809761e09",
+      "size": 5687
+    },
+    {
+      "git_blob": "335059f8cfacd5ba76b840bbac17da3d0a14ed29",
+      "path": "overlay/fw_service_save.h",
+      "sha256": "06fd5e353a45657d04292f693733dc38a9efd39815f412f7bee745fc53c8ba5f",
+      "size": 2941
     },
     {
       "git_blob": "fced4c5ca99737acdc27a6e896ea11cc396c44f0",
       "path": "overlay/fw_shadow_scene_capture.h",
       "sha256": "36ca0cfbc639b79375dd32e1748303fd81c1e0df2f7f355206b984b8b3836db3",
       "size": 19430
+    },
+    {
+      "git_blob": "10673bba29770e101e01e0d83f51c7bfa120de16",
+      "path": "overlay/fw_supply_radius.h",
+      "sha256": "e84fb85e739b84f5c76e35282a067428da615feb1b7042cee7379c0328318e7d",
+      "size": 451
     },
     {
       "git_blob": "4d2f87df3d1d0d2d8afbe975cd242de45491c530",
@@ -1004,10 +1130,10 @@
       "size": 8771
     },
     {
-      "git_blob": "d2c0038e23b9a27edc6648e09be4132acaecc671",
+      "git_blob": "1efee7d9dc2cb520e043a334a39237369526e45d",
       "path": "overlay/fw_visual_geometry.h",
-      "sha256": "20ea29c59eaeb7ec106e7154cc9f1bbf8d466cc1cf9120f09babda9d7ff266e0",
-      "size": 8774
+      "sha256": "4674e883764325e148f46d1fd4ec0819286b28d6164cf3afd98361cb13b97d62",
+      "size": 8819
     },
     {
       "git_blob": "955ee00703f7c307a2d9954ab1b17ce04bc87ecf",
@@ -1016,10 +1142,10 @@
       "size": 3133
     },
     {
-      "git_blob": "6c5d67dd005c708d4af9a38b74d882989a0a9c83",
+      "git_blob": "aa44095044f36a0a8e40ba7abfe037bfc8a10a44",
       "path": "overlay/fw_visual_geometry_rules.h",
-      "sha256": "bfb3bedcf5f1e3e93190918af3b4639a94d39131b3b3d0a80508bef7ae0b4be9",
-      "size": 12697
+      "sha256": "0188ae7cf85b0c205768c6d3c5dbaa0b5a4ec1f459d726d2a1f5742408d9479d",
+      "size": 13829
     },
     {
       "git_blob": "de13073b69f85852eebcdef63955a878a88648ea",
@@ -1070,16 +1196,16 @@
       "size": 14701
     },
     {
-      "git_blob": "89c3b4e189e3069fb3f5de12abd04b3ff8bc4493",
+      "git_blob": "fd16acc939fe77093303d42e4fcc664c5fbc0108",
       "path": "overlay/modern/CMakeLists.txt",
-      "sha256": "21c0fdad9302c7474918b2bdd5d352f9c08ab8408e2276da8cfd6351eb384149",
-      "size": 3180
+      "sha256": "59d1bceaed5842402439794a48b0aa5cb88dc0a005f90fbeadca6160d12d7c0a",
+      "size": 3207
     },
     {
-      "git_blob": "6be3c864599ecc578802edda72d9c1d0c712f2f5",
+      "git_blob": "e34a09ac49512a1769a66c280ea1c270b13c87bc",
       "path": "overlay/modern/NOTICE.txt",
-      "sha256": "2bc652adf585b4898625d3e24fe6ea3e716140d8285fc3bc9d2c8f4fa45ce575",
-      "size": 770
+      "sha256": "6d1bf817dbf31280abe9e3f4e647d4ac9b063ccdbc5352a74965abc144df1050",
+      "size": 771
     },
     {
       "git_blob": "c7b1245a77dc6713cbdbe6cebb8b0f0a8541002e",
@@ -1112,6 +1238,12 @@
       "size": 33557
     },
     {
+      "git_blob": "82eafbdf7a229bc781293b4840cfa25ee4ce7629",
+      "path": "overlay/modern/mission_photo.h",
+      "sha256": "61a61a0ecc575433c154034ea040d96c32531db5eaffebd348667fb2c338d77c",
+      "size": 7702
+    },
+    {
       "git_blob": "77f7b45a947d7a4d133e9c5eb9a7f7918620912a",
       "path": "overlay/modern/modern_client.h",
       "sha256": "6e7b41a31b2143a55074c233413121fd79b92c9e9bdb089a1023bef24fad68d9",
@@ -1142,10 +1274,10 @@
       "size": 7585
     },
     {
-      "git_blob": "a596d41b0d23e21508bf543440be082520b8eb7c",
+      "git_blob": "796aa9433852ff2c92ee125799b2c8d9d2f442ec",
       "path": "overlay/modern/renderer.cpp",
-      "sha256": "d202d810e40e6464aa6fd66e6ec146647c644c3291060cd90981710facd853a3",
-      "size": 27302
+      "sha256": "c708f3a268f38328ddbfdad660d745f0d28ec59c5f778391d62c159653abf3a7",
+      "size": 33146
     },
     {
       "git_blob": "d3c35ec7f1c0ed6bfefd46b4c04a9888a1d5a731",
@@ -1166,16 +1298,16 @@
       "size": 15773
     },
     {
-      "git_blob": "58b513f168d4ecbb8783d8aaa705e1cea370ad0c",
+      "git_blob": "6f9f92634070d4e95f68947c8237894c57eda49a",
       "path": "overlay/modern/world_fixture.h",
-      "sha256": "8395fb43140284c81722024925a09e0d1620c01502430e94d8966ed439f7175d",
-      "size": 2338
+      "sha256": "036e0e60a4eaa1d1a49e12878e4f1bf9f3f66f8dc529e6a963bf79e86595500a",
+      "size": 3708
     },
     {
-      "git_blob": "241db0294cad89dfe16dc39c278679278c544cb0",
+      "git_blob": "5eb5cfedbdbd03760d7066576e0299254d1aa64d",
       "path": "overlay/modern/world_gpu.h",
-      "sha256": "bd8ccec7b926101697b60ee848f3f11f9b17591f74b7acc9453d2d4d7e15d9d3",
-      "size": 14583
+      "sha256": "ee8d3a26c98ce77c837543f13a49937410d496b18a6d33ba15557f43016776b8",
+      "size": 17000
     },
     {
       "git_blob": "0c92192715d345aa3d81e2d487886fec0e333aa9",
@@ -1184,10 +1316,10 @@
       "size": 4297
     },
     {
-      "git_blob": "a030ab11bdc103d9517219786f84a761e6885715",
+      "git_blob": "5eaf909d95171f471cfe8acc641f4eacf1fcb82d",
       "path": "overlay/normalize-medal-background.py",
-      "sha256": "8278a72f1daf2759de5dad1c2b90f53d7386137ce668e224b91f542e32e1831a",
-      "size": 4119
+      "sha256": "06f5082542618dd6e369e90e09a35637a5f8f377084a90f4b6c9bf0860fe2d55",
+      "size": 4148
     },
     {
       "git_blob": "ce8f454be03f43815c4b7d36af2717c806ea6343",
@@ -1232,22 +1364,28 @@
       "size": 17779
     },
     {
-      "git_blob": "77c9745d164d800866f9e2726bea5261d2b81102",
+      "git_blob": "85ab75744984a6ab983a1fec0eeef86d5b5cea0d",
       "path": "overlay/test_ammo_capacity.cpp",
-      "sha256": "48d44306e1dedb7367d6f7c5adaaa98ead89312de2480f688c150203f5b4db81",
-      "size": 2457
+      "sha256": "ba067a444ee76db4ec7d2397cff71d5a94d936edd25d17e8340764438cb00acc",
+      "size": 4472
     },
     {
-      "git_blob": "c3a65ab2d8611f1cc5f143287ba6467514d75ea7",
+      "git_blob": "be27a0796a609e98de52a8a79611d16528cd58aa",
       "path": "overlay/test_ammo_capacity_native.cpp",
-      "sha256": "bc772274647e981416e46ec0ced6bdd8f9c79a835839a698239cd20a0ac9f2b4",
-      "size": 17939
+      "sha256": "262f4376d888badd5857185a3e592aecfad26081ba75b09140a8c93008aa52a4",
+      "size": 22074
     },
     {
       "git_blob": "99672a7aa8651b7b308799c8182aff1f71ca7593",
       "path": "overlay/test_arsenal_upgrade.cpp",
       "sha256": "acf3085e3464c4fd05ae6fcb054661ca6c4ad57e87c6c1f4ae9cfe5a49612eba",
       "size": 8630
+    },
+    {
+      "git_blob": "c14b6e11fd398357f12104a4a1f01c12e1d20a89",
+      "path": "overlay/test_attack_move.cpp",
+      "sha256": "185a92edc213013cdc4e270c4b671220f332806d149046d81d65723e546cb21e",
+      "size": 8225
     },
     {
       "git_blob": "3d6c0e8aa7c61a8e4a0b708ba067c83df7e706a5",
@@ -1268,10 +1406,10 @@
       "size": 12188
     },
     {
-      "git_blob": "9404097797fbdd586400753d51dc0371d0900689",
+      "git_blob": "3d515b8349eaf75c58186dc63d28f50ea65ed45c",
       "path": "overlay/test_career.cpp",
-      "sha256": "3cbfe343d94038f0a7d360b6b7c2330b87f94bf1f2b5701c6058c21ba04ce2d0",
-      "size": 5659
+      "sha256": "b05c5c6ba96dfa3d789f6f65df18dd1bc741446596ad9d79049574c0f19ee6dd",
+      "size": 7528
     },
     {
       "git_blob": "449b0a6c91b094fadf33031a1063658a4567c163",
@@ -1286,10 +1424,10 @@
       "size": 21197
     },
     {
-      "git_blob": "81c94b6e09771baf9214ee92f916cfd2b6a72c8e",
+      "git_blob": "8b57a35dede83ea13b816945825a414f5ce1dd5c",
       "path": "overlay/test_command.cpp",
-      "sha256": "71f8465676076b8fb4b93d81f837fa04b949fb58bc25f92e45eed6d37fdc1a87",
-      "size": 5159
+      "sha256": "16ecd5b58736294e7f780f1e315fef3b0bf22ec9a29a332a612aeea022ffff17",
+      "size": 8421
     },
     {
       "git_blob": "c28c6f1140e7470aaaa153eb7ca2b20ad8a5b6c3",
@@ -1298,16 +1436,16 @@
       "size": 60404
     },
     {
-      "git_blob": "a68dd506136d12b72ed472032892f16e6caab6fc",
+      "git_blob": "a2797e86980937945c3b01e2e352dedfdc8ac7fa",
       "path": "overlay/test_crowd_neighbour.cpp",
-      "sha256": "5e70fb96431384d1facfa2fb1693439a33acf8cb01345890d54ca769b64e4f5a",
-      "size": 8210
+      "sha256": "96b6fd00e8b72d16c6b6958f27eacbd034d4d34df7b31b8834b8e427a7e52854",
+      "size": 7941
     },
     {
-      "git_blob": "a27fdda3e980d1cbe68e57565e9c9dea2f2ee34e",
+      "git_blob": "676f8e0a5948b550e7d3ac36df63cebc9ec6852c",
       "path": "overlay/test_crowd_pathfinding.cpp",
-      "sha256": "807c7861027d756f02247fc4fb41c958c936dac1a4e8a02725764356e4de932c",
-      "size": 16878
+      "sha256": "2819c927b752329ccb10e7a6e1c8c12bc7ae5ad89be395f457253ef52e9848d3",
+      "size": 16501
     },
     {
       "git_blob": "35e23f44588001a92c6cdce55ef9bde08bd7a66d",
@@ -1316,16 +1454,28 @@
       "size": 35559
     },
     {
-      "git_blob": "573d2c78aa5d0ede1626e81ef956de2573d2d511",
+      "git_blob": "152a562a1abc6ad28a0951453b11c0d410450ced",
       "path": "overlay/test_crowd_spawn.cpp",
-      "sha256": "a1949e65a4ec7fb4c88ad16eb428aa021440f3dec4e55f1b7f134c7daed4d838",
-      "size": 10167
+      "sha256": "3d9c204e014fd40f6ab8fdd7c4948c24a9018830abe53361a80d036baa3174f6",
+      "size": 10403
     },
     {
-      "git_blob": "df8e444a320bf726886703cf6ec83ffcfd05d7f1",
+      "git_blob": "cde7f44393aebed6d73a3a2db2d6c0185a986ce5",
       "path": "overlay/test_doctrine.cpp",
-      "sha256": "cf47ee398c8a66fe9ff97772a06299a922eb2c8389c8c87f2327158df8f76e9a",
-      "size": 7354
+      "sha256": "b7100c13b1cab11e5b6e4426dee0b51db0b08505d0287a7a70d86c495dc743a6",
+      "size": 8083
+    },
+    {
+      "git_blob": "3d84ce5f8c610caa6274ae02bbed918b7cb24b2c",
+      "path": "overlay/test_dossier_reopen.h",
+      "sha256": "09ca064f9eda197a0ff1242d0599b8cce8130274c475ad43c12a6cecb502b2ce",
+      "size": 8517
+    },
+    {
+      "git_blob": "a758e01b76715b6e11f894e3385b445dd279511e",
+      "path": "overlay/test_enemy_ai.cpp",
+      "sha256": "5102cd2ed30103ace8f01d6def18a9f72aacfeea5b2cd60d4c5cac7fe4d45fa7",
+      "size": 18495
     },
     {
       "git_blob": "fe359fffc767cc3a4d242805c99f1e2ea7172c07",
@@ -1412,10 +1562,10 @@
       "size": 7237
     },
     {
-      "git_blob": "bd2405ee371f140a4c8899ef592f50a322cd33c3",
+      "git_blob": "a62129c1f19cb3ec444f3ed5ebf24907276e9808",
       "path": "overlay/test_final_arsenal.cpp",
-      "sha256": "a0fa78e446fabd8a92a979faff11e6824c794be403e3c7353bb0a11cf738a117",
-      "size": 14986
+      "sha256": "c58c42876a84f37195323d3e98e5ce259131036c34659a9df666980a6edcb1bd",
+      "size": 19655
     },
     {
       "git_blob": "57866fa8a3438adddc85b05fd5ee387e65f73ec5",
@@ -1424,10 +1574,10 @@
       "size": 3216
     },
     {
-      "git_blob": "f3a9f0209e7d044fac128bbd486d733113f27ddd",
+      "git_blob": "c8d7f30b2a3fa86f1fb8135ec24bf0f3c80387ff",
       "path": "overlay/test_fw_display.h",
-      "sha256": "6e8f7902d43258b0a13fbdd45ce64158655ba8fb26b9b328d1f7eb60f7df6825",
-      "size": 2832
+      "sha256": "9fe0c720095972b37653cffdbfc1ace6cc644612a9570c8694f20d1847bd42f6",
+      "size": 5668
     },
     {
       "git_blob": "84140bdff0880258975600fa74182b87eaf061ea",
@@ -1448,16 +1598,16 @@
       "size": 7907
     },
     {
-      "git_blob": "9237bdd7c4484d4bf4d884d21456246ceac2a361",
+      "git_blob": "2303b34ee0172a9986f5bb4d99d82042bc28549c",
       "path": "overlay/test_harness_upgrade_native.cpp",
-      "sha256": "baed04023fea66abc03b6840b63bdb648884288644397245571c41779ff193bf",
-      "size": 15818
+      "sha256": "8fe944f7ea5ee105faf56532fe4b2d4ca6bfcc43d6a7426106d9966e4dceccd6",
+      "size": 17605
     },
     {
-      "git_blob": "1792f79e31836bdeaf84c8585271adb0346ce64c",
+      "git_blob": "d46311ae2b594e9b32a781948659caad17786b37",
       "path": "overlay/test_hive_pressure.cpp",
-      "sha256": "944298a9b6b9c1d73e7abcf541066c7cf69f6e510d9285ea6018fd93f52b0c7d",
-      "size": 12134
+      "sha256": "bcfe85cb52cd6ca2e3331690c16a36d8e2c01d5e153e714b5b1b13092b0b6290",
+      "size": 17725
     },
     {
       "git_blob": "85c39530a56f902416e7547e73c64d6bdc337fc7",
@@ -1472,10 +1622,10 @@
       "size": 11605
     },
     {
-      "git_blob": "89e2a91b5a51db15e310e95829145c66d0f76af8",
+      "git_blob": "0aa48ceb60d13d041ee98ef673341688f2ee3c98",
       "path": "overlay/test_hud_icon_density.cpp",
-      "sha256": "7df96d4067176b3a17c3b682a19c1bf37fd077ac845a6a1b0a99a2e311aee504",
-      "size": 22981
+      "sha256": "571776cbfc3a29b72c2905f1f09e9d1f596e68e2dcda7112fedf3c4901f196bf",
+      "size": 25836
     },
     {
       "git_blob": "66dd6e998d260f47b024e3d7e3a186b8718c3022",
@@ -1502,10 +1652,16 @@
       "size": 8352
     },
     {
-      "git_blob": "15977a77760171b9a291d9fa499a04f5bc64cd20",
+      "git_blob": "2111370844634acb3957e63312ac9d7bc7e93c5d",
+      "path": "overlay/test_marshal.h",
+      "sha256": "3da200a9afb4a9786b9a809dcf5a21434f0e468de3e6326790f861629762815d",
+      "size": 8417
+    },
+    {
+      "git_blob": "a6ffaab13f2115eeba1bf95e05aa51251ef2b80e",
       "path": "overlay/test_medal_profile.in.cpp",
-      "sha256": "08c157dfef1030e1e5e1f092bd86e266b2b4a7832c1a71dc8a60643325e80157",
-      "size": 17126
+      "sha256": "89acffb4fe5cc886370fc7f7600586f054f580095025775121812141b9848bb7",
+      "size": 24099
     },
     {
       "git_blob": "2219d90a0aba0ade6c28340b75020eeb9ac46f01",
@@ -1544,10 +1700,10 @@
       "size": 4367
     },
     {
-      "git_blob": "8bb09338c0d2f60f019aaef465beb717451e77b9",
+      "git_blob": "2d84a281fd9c7f236b887bad1b9e326dd61f21e6",
       "path": "overlay/test_platoon_debrief.cpp",
-      "sha256": "317b1fa0cbbcb608a6bec7165b4540430ad062a96e232e576f587a4178d83b59",
-      "size": 2877
+      "sha256": "6d34e8b6125080d49ccae7728f44b5d183c27a9647184a68731a70f24afdba29",
+      "size": 7250
     },
     {
       "git_blob": "958290f9f5c745765dbfd81c04f0460af6f89303",
@@ -1556,16 +1712,16 @@
       "size": 7527
     },
     {
-      "git_blob": "21a0cd4bc8e183007185a68d53f78242bdbdbcf5",
+      "git_blob": "a01ce85d27a531886e290394bdae4fbf2273194b",
       "path": "overlay/test_platoon_native.cpp",
-      "sha256": "36d5cf12b2256e5b78bfa772fd10e5d8a242647c36409775aa3aa0df573484c8",
-      "size": 12771
+      "sha256": "a26084ba89783dbbe715b1e59748b77601dc3dc960b835a3f3be88ab81b2572e",
+      "size": 13690
     },
     {
-      "git_blob": "52e85bbec403175a18da0b1daa5821914e58cfa7",
+      "git_blob": "d19c378c1a4aaba06b190bf5864367b8293e86a0",
       "path": "overlay/test_platoon_native_debrief.in.cpp",
-      "sha256": "233634e2c209710935893707f2855c4b41475ea70d3f1c1cbeda16dd0e2dc203",
-      "size": 9977
+      "sha256": "c17edd987e6c657aedf0615cb41e249bfc0adea7a959e63763861ee0b5b3c403",
+      "size": 12041
     },
     {
       "git_blob": "55c18e5a84f9b87946706e7557815d939c6cbb92",
@@ -1592,10 +1748,40 @@
       "size": 8540
     },
     {
-      "git_blob": "ae420de62bcac62dd1925af2216be046cede1e8b",
+      "git_blob": "47f4453156f9dfe5f450c0a9112d5774f64d0f69",
+      "path": "overlay/test_reach_native.cpp",
+      "sha256": "6ba27f4257ceb6636b7d3282919f373b11c28448d10b9a9adbe9783d75321420",
+      "size": 21208
+    },
+    {
+      "git_blob": "92e45388c7d39a372b565deec083bb860b96122e",
+      "path": "overlay/test_service.cpp",
+      "sha256": "fc2e47a61a80ebdab27fe267d9fcbaebd440ce4224069002a21986ce36a1841b",
+      "size": 8149
+    },
+    {
+      "git_blob": "3dcbcbdf49d74627c87d7a29608084012f17af88",
+      "path": "overlay/test_service_layout.h",
+      "sha256": "81b54a45d1653c907dfb36bd91078a9d4aaa991c97288eba7c20abce426789aa",
+      "size": 4667
+    },
+    {
+      "git_blob": "83cbbb7b120724724b793b4d88ef61cc553f8a22",
+      "path": "overlay/test_service_record.cpp",
+      "sha256": "d34ee97089bfc2f9ececc19e620d44529f9fa30e07d81c125c3e8c2394dd5080",
+      "size": 6720
+    },
+    {
+      "git_blob": "5d509fca13e6b61fc35ac89dbf0e1afa6b1feeea",
+      "path": "overlay/test_supply_radius.h",
+      "sha256": "60ca95c96cf9273b7d47e567e795d65abbbac6338acc01e96cb69b3ad33901b2",
+      "size": 2302
+    },
+    {
+      "git_blob": "c0e908fa571752c46da356286ea555ba7c7f1a14",
       "path": "overlay/test_target_transfer.cpp",
-      "sha256": "b156d273d817cce759ddc387bdbb0b84676adfcd89f8f12a3fb64bdff20a99a5",
-      "size": 17509
+      "sha256": "56f09f3990ec34e9b57d3a010f3d20b81341f2f22ed99b0deba3c1949061d42d",
+      "size": 17893
     },
     {
       "git_blob": "19e500c331580ec38c32f44a83cd4cb91e29ac8f",
@@ -1604,10 +1790,16 @@
       "size": 47747
     },
     {
-      "git_blob": "8a1f5c80a988bd9cae829d307677a5e586692a78",
+      "git_blob": "ae6b729c0f83965c70b57535c7c6bc83b449eb49",
+      "path": "overlay/test_verify_update_archive.py",
+      "sha256": "4e0c5d18fae1545dc7ceb2ff022ebccf63e175f0fb0b25bf2849e0537f9f094b",
+      "size": 3836
+    },
+    {
+      "git_blob": "eb30086117ab27f46259511b3ace6eec50845da0",
       "path": "overlay/test_visual_geometry.cpp",
-      "sha256": "e5d8e9a9ce485aa4a0a3038f59a4253f87235992f34aefd5b6d14cb5e6d23abc",
-      "size": 30090
+      "sha256": "5b72bd448aed41ffcf7413d503301584c3e24f537cb6424ec3d9559461376bd8",
+      "size": 33457
     },
     {
       "git_blob": "be014d68044ae2824c9d8b2698359911e812c361",
@@ -1626,29 +1818,43 @@
       "path": "overlay/test_visual_texture.cpp",
       "sha256": "67b49a6d1c5985f48d2e8673eae4d130cdf1e204af86bbda62577689efa32111",
       "size": 57824
+    },
+    {
+      "git_blob": "cf19ae39d253789cc2472288d6c0bcd1002c844d",
+      "path": "overlay/verify_update_archive.py",
+      "sha256": "409297b22d8009c6d71ae394ba8af7909ef482a54578db62eeef01c74f51f040",
+      "size": 4232
     }
   ],
   "renderer_inputs": [
     "overlay/modern/CMakeLists.txt",
     "overlay/modern/NOTICE.txt",
+    "overlay/modern/apply_modern.py",
+    "overlay/modern/apply_raster.py",
     "overlay/modern/client_test.cpp",
+    "overlay/modern/frame.h",
+    "overlay/modern/legacy_scene.h",
+    "overlay/modern/mission_photo.h",
+    "overlay/modern/modern_client.h",
     "overlay/modern/ngx.cmake",
     "overlay/modern/ngx_backend.cpp",
     "overlay/modern/ngx_backend.h",
+    "overlay/modern/raster.h",
     "overlay/modern/renderer.cpp",
+    "overlay/modern/scene_pixels.h",
     "overlay/modern/temporal.h",
     "overlay/modern/world_capture.h",
     "overlay/modern/world_fixture.h",
     "overlay/modern/world_gpu.h",
     "overlay/modern/world_packet.h"
   ],
-  "runtime_commit": "d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5",
+  "runtime_commit": "5bdf09fef0fd12d75a53331079487fc848835a06",
   "schema": 1,
-  "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
+  "upstream_commit": "4de6dc5cdf23a97ae2becd38c508d2681d1135b1",
   "upstream_notices": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "NOTICE": "bdaef8b8dc591c36b927fa6fd32500aac44013f14bb8626b973beff22c2592e4"
+    "NOTICE": "a832a66ca5172d23c3a8a72bb6a2f767a1fe120b06912cf9c0d50d062d51b164"
   },
   "upstream_repository": "https://github.com/maluramichael/re-stta",
-  "version": "v0.1.11"
+  "version": "v0.1.12"
 }

@@ -201,6 +201,18 @@ inline bool detail(Plan& out,const FontTable& font,const dossier::Row& row,Rect 
     const auto ink=i==1||i==6?ice:row.change?comparison(row.change):secondary;
     return text(out,font,row.right,box,Align::right,ink);
 }
+inline bool leader_detail(Plan& out,const FontTable& font,const dossier::Row& row,
+                          Rect box,std::size_t i,const Picture& sample) {
+    if(i==0)
+        return arrow(out,font,sample,slice(box,0,9),true,accent)&&
+               text(out,font,row.right,slice(box,9,65),Align::center,selected);
+    if(i==1) return text(out,font,row.right,box,Align::center,ice);
+    const auto ink=[i](const std::string& value) {
+        return value=="-"?secondary:i==2?accent:i==6?selected:positive;
+    };
+    return text(out,font,row.left,slice(box,0,31),Align::right,ink(row.left))&&
+           text(out,font,row.right,slice(box,33,65),Align::right,ink(row.right));
+}
 inline bool panel(Plan& out,const FontTable& font,const dossier_geometry::Layout& layout,
                   dossier::Selection selection,const dossier::Rows& rows,const Picture& sample) {
     out.clear();
@@ -213,9 +225,23 @@ inline bool panel(Plan& out,const FontTable& font,const dossier_geometry::Layout
             constexpr std::array<const char*,6> labels{{"Assault:","Heavy:","Marks:","Pioneer:","Recon:","Lead:"}};
             if(!text(out,font,labels[i],line.label,Align::right,caption,0.85f)&&
                !text(out,font,item.label,line.label,Align::right,caption)) return false;
-        } else if(!text(out,font,item.label,line.label,Align::right,caption)) return false;
+        } else if(!text(out,font,item.label,line.label,Align::right,caption)) {
+            if(selection.page!=dossier::Page::breakdown) return false;
+            const char* fallback=item.label=="Leader:"?"Lead:":selection.leader_detail&&i==3?"Rank:":nullptr;
+            if(!fallback||!text(out,font,fallback,line.label,Align::right,caption)) return false;
+        }
         if(selection.page==dossier::Page::breakdown) {
-            if(!detail(out,font,item,box,i,selection.stat,sample)) return false;
+            if(selection.leader_detail) {
+                if(!leader_detail(out,font,item,box,i,sample)) return false;
+            } else if(i==1) {
+                if(!text(out,font,item.right,slice(box,0,56),Align::center,item.active?accent:secondary)||
+                   !arrow(out,font,sample,slice(box,56,65),false,accent)) return false;
+            } else if(i==6) {
+                // Use the Stats page's base-to-total comparison on the same plate.
+                if(!text(out,font,item.left,slice(box,0,27),Align::right,secondary)||
+                   !text(out,font,item.right,slice(box,34,65),Align::right,ice)||
+                   !arrow(out,font,sample,slice(box,28,36),false,item.change?comparison(item.change):dim)) return false;
+            } else if(!detail(out,font,item,box,i,selection.stat,sample)) return false;
         } else if(selection.page==dossier::Page::qualifications&&i<6) {
             if(!skill(out,font,item,box,sample)) return false;
         } else {
@@ -236,6 +262,7 @@ inline bool panel(Plan& out,const FontTable& font,const dossier_geometry::Layout
 class PageCache {
     struct Snapshot {
         dossier::Selection selection{};
+        command::Preview leader{};
         std::array<std::uint8_t,equipment::allocation_size> record{};
         std::array<float,7> effective{};
         std::array<std::uint8_t,sizeof(Rules)> settings{};
@@ -252,7 +279,8 @@ public:
     void invalidate() noexcept {valid=false;}
     bool prepare(dossier::Selection selection,const Rules& rules,const void* soldier,
                  const float* effective,const FontTable& font,
-                 const dossier_geometry::Layout& layout,const Picture& sample) {
+                 const dossier_geometry::Layout& layout,const Picture& sample,
+                 const void* owner=nullptr) {
         if(!soldier||!effective) {
             invalidate();
             return false;
@@ -260,7 +288,12 @@ public:
         if(!last) last=std::make_unique<Snapshot>();
         auto& old=*last;
         const bool uses_rules=selection.page!=dossier::Page::effective;
+        // The squad can be rearranged and its leader promoted or equipped
+        // without changing a single byte of the selected soldier's record.
+        const auto leader=selection.page==dossier::Page::breakdown?
+            command::preview(rules,owner,soldier):command::Preview{};
         if(valid&&selection.page==old.selection.page&&selection.stat==old.selection.stat&&
+           selection.leader_detail==old.selection.leader_detail&&leader==old.leader&&
            !std::memcmp(old.record.data(),soldier,old.record.size())&&
            !std::memcmp(old.effective.data(),effective,7*sizeof(float))&&
            !std::memcmp(&old.layout,&layout,sizeof(layout))&&
@@ -269,9 +302,10 @@ public:
            !std::memcmp(&old.font,&font,sizeof(font))) return true;
         // Never reuse a partially rebuilt plan after a failed layout or allocation.
         invalidate();
-        rows=dossier::make(selection,rules,soldier,effective);
+        rows=dossier::make(selection,rules,soldier,effective,leader);
         if(!panel(plan,font,layout,selection,rows,sample)) return false;
         old.selection=selection;
+        old.leader=leader;
         std::memcpy(old.record.data(),soldier,old.record.size());
         std::memcpy(old.effective.data(),effective,7*sizeof(float));
         if(uses_rules) std::memcpy(old.settings.data(),&rules,sizeof(rules));

@@ -1,33 +1,27 @@
-# Federation War v0.1.11 — Operation Clear Horizon
+# Federation War v0.1.12 — Operation Service Record
 
-Federation War expands the **Starship Troopers: Terran Ascendancy** campaign on
-[re-stta 0.3.1](https://github.com/maluramichael/re-stta/releases/tag/v0.3.1).
-Lead up to four squads, develop your troopers across missions and unlock
-specialist roles, equipment and awards. You need the original game data and
-a working re-stta 0.3.1 installation on Windows.
+Federation War expands the **Starship Troopers: Terran Ascendancy** campaign on [re-stta 0.3.2](https://github.com/maluramichael/re-stta/releases/tag/v0.3.2).
+Lead up to four squads and follow each trooper from their first deployment to command.
+Specialist roles, equipment research and individual awards carry across missions.
+You need your own game data and a working Windows installation of re-stta.
 
-## What changed
+## What's new since Clear Horizon
 
-- **New renderer enabled by default.** Mission geometry now runs through Direct3D 11 on compatible RTX systems. At 2560×1440, DLAA uses the full pixel grid. At 4K the default is DLSS Quality. Menus and HUD remain separate. The game can fall back to its original rendering path.
-- **Sharper terrain and uniforms.** Opaque surfaces can use up to 16× anisotropic filtering. The detail filter adapts to motion and depth changes to protect silhouettes.
-- **Engineer update.** A standard use of Lay Mines now places ten mines. The base cooldown is 2.5 seconds and placement reach and spread increase by 50%. Existing campaign progress carries over.
-- **FW Updater 3.2.0** installs and backs up the paired renderer and game files in the same transaction.
+- **Trooper profiles** show four service ribbons at a time, with arrows and hover text for missions, campaigns and qualifications. Reopening a decorated trooper’s profile now reconnects the controls and handles delayed tooltips. The Leader view explains squad bonuses.
+- **Sky Marshal Commendation** honors the original lieutenant once the campaign reaches both 20 victories and 10,000 platoon bug kills. Existing careers start from the records still available in the save.
+- **Larger swarms** grow from a 160-bug allowance to 1,000 across the campaign. Autonomous combat bugs search up to 1.8× their usual radius and pursue up to 2×. Scripted encounters retain their orders.
+- **Field orders and logistics** let ordinary moves pause for targets and resume. Command credit counts squads with three survivors including the leader. Supply drops reach twice as far and refill partially used magazines. Eligible ranged equipment gains 25% reach, or 30% for the Chaincannon.
+- **Display and graphics** use the updated ultrawide launcher settings and refine surfaces and shadow detail. With the D3D11 renderer active, press **Ctrl+F11** during a mission to save a HUD-free PNG in `FederationWar/Screenshots`.
+
+## Install build 158
+
+1. Close the game, launcher and renderer. Install or update re-stta to **0.3.2 first**. Running its installer afterwards replaces the mod DLLs.
+2. Download [FW Updater 3.3.0](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.12/FW-Updater.exe) and select the game folder. Choose **REFRESH LIST → v0.1.12 → VERIFY SELECTED → INSTALL SELECTED**.
+3. Choose **START RE-STTA**, then **Play**. The main menu should show **Federation War G8.10 #158**.
+
+For offline installation use **OPEN LOCAL ZIP** with the [complete game ZIP](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.12/Federation-War-v0.1.12.zip). Keep a separate campaign checkpoint before downgrading. Older builds can discard ribbon history and Sky Marshal progress when saving.
 
 The game package includes the x64 D3D11 renderer and NVIDIA DLSS / NGX components for compatible NVIDIA systems. Review the [NVIDIA RTX SDKs license](https://github.com/NVIDIA/DLSS/blob/9981c6350dc58c0ce21f024fd65e31e851c31689/LICENSE.txt) before installing. The enclosed NVIDIA components are subject to those terms and may only be used with this application. See `FederationWar/Renderer/NOTICE.txt` for credits.
-
-### How to install
-
-Close the game, launcher and renderer. Replace the old updater with
-[FW Updater 3.2.0](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.11/FW-Updater.exe).
-Older updaters cannot install the new renderer files.
-
-1. Browse to your existing re-stta 0.3.1 folder.
-2. Choose **REFRESH LIST → v0.1.11 → VERIFY SELECTED → INSTALL SELECTED**.
-3. Choose **START RE-STTA**, set your display preferences, and press **Play**.
-   The main menu shows **Federation War G8.2 #141**.
-
-For offline use, open the [complete game ZIP](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.11/Federation-War-v0.1.11.zip) with **OPEN LOCAL ZIP**.
-Keep the archive intact. Your existing graphics switches, saves, portraits and launcher settings are preserved.
 
 ## Documentation
 

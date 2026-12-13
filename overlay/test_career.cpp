@@ -1,10 +1,41 @@
 #include "fw_career_rules.h"
 #include "fw_rank_layout.h"
+#include "fw_reach.h"
+#include <limits>
 #include "test_medal_progression.h"
 #include <cstdio>
 using namespace fw031;
 int main() {
     if(!test_extended_medals()) return 36;
+    // Catalog from the pinned 0.3.2 release, including both Chaincannon
+    // variants and all verified ranged equipment of the player roster.
+    constexpr int catalog[]={156,157,158,159,160,161,165,166,167,168,170,171,172,173,
+                             176,177,178,179,185,188,189,190,191,192,197,198,199,200};
+    for(int id=-1;id<=220;++id) {
+        bool expected=false;
+        for(int item:catalog) if(id==item) expected=true;
+        const float reach100=reach::extend(100.f,id,true);
+        if(reach::ranged(id)!=expected||reach100!=(expected?(id==156||id==157?130.f:125.f):100.f)) return 60;
+        if(reach::extend(100.f,id,false)!=100.f||reach::extend(-1.f,id,true)!=-1.f||
+           reach::extend(0.f,id,true)!=0.f) return 61;
+        float sight=105.f;
+        {
+            reach::QueryRadius query(sight,reach100);
+            if(sight!=(expected?reach100:105.f)) return 62;
+            { reach::QueryRadius inner(sight,250.f); if(sight!=250.f) return 63; }
+            if(sight!=(expected?reach100:105.f)) return 64;
+        }
+        if(sight!=105.f) return 65;
+    }
+    // Exercise the runtime conversion with the same memory load used for
+    // an equipment record. MSVC otherwise folds even the out-of-range cast
+    // on the guarded branch while compiling the constant boundary case.
+    const volatile float extreme_input=(std::numeric_limits<float>::max)();
+    const float max_float=extreme_input;
+    if(reach::extend(max_float,156,true)!=max_float||reach::extend(max_float,190,true)!=max_float||
+       reach::extend(max_float*0.5f,190,true)<=max_float*0.5f||reach::contact(0.f,140.f)!=0.f||
+       reach::contact(25.f,std::numeric_limits<float>::infinity())!=25.f) return 66;
+    std::puts("FW reach: 28 catalog entries, noncombat exclusions, overflow and nested grid restoration passed");
     Rules r;
     r.enabled=true;
     if(!r.valid()) return 1;

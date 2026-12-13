@@ -1,12 +1,9 @@
-"""Yield a native AI target handoff when its receiver cannot accept a member.
+"""Keep a reassigned native follow order alive after a target handoff.
 
-The destination retains its native twenty-entry array and the existing 0x337
-receiver. A rejected transfer leaves the source count unchanged; retrying it in
-the same synchronous drain cannot make progress. Keep the pending memberships
-and let the owning follow order resume on a later simulation update.
-
-The fixture extracts only the corrected production functions. Engine message
-dispatch is a reviewed boundary model, not an execution of the defective loop.
+re-stta 0.3.2 yields on a full destination and retains pending orders. Its
+0x33a callback may also reuse the same order for a child. In that case the
+new order must start moving even if the previous source still has members.
+The fixture uses the production functions with a modeled receiver boundary.
 """
 from pathlib import Path
 from typing import Callable
@@ -32,36 +29,14 @@ def apply_target_transfer(root: Path, change: Callable[[str, str, str], None]) -
     here = Path(__file__).resolve().parent
     notify_path = "src/re/game/text_43.cpp"
     follow_path = "src/re/game/text_43_w151.cpp"
-    native = (root / notify_path).read_text(encoding="utf-8")
-    original = _function(native, "43f190")
-    old_loop = """    while (at<int>(p, 0x98) > 0) {
-        void* t = send_11a_49ad60(at<int>(p, 0x48));
-        if (t && at<int>(t, 0xcc)) {
-            input_dispatch(at<int>(t, 0xcc), 0x337, q, nullptr);
-        } else {
-            array_remove_43ee40(p, at<int>(p, 0x44 + at<int>(p, 0x98) * 4));
-        }
-    }"""
-    new_loop = """    while (at<int>(p, 0x98) > 0) {
-        const int pending_before = at<int>(p, 0x98);
-        void* t = send_11a_49ad60(at<int>(p, 0x48));
-        if (t && at<int>(t, 0xcc)) {
-            input_dispatch(at<int>(t, 0xcc), 0x337, q, nullptr);
-        } else {
-            array_remove_43ee40(p, at<int>(p, 0x44 + at<int>(p, 0x98) * 4));
-        }
-        // ABWEICHUNG: a full native destination rejects 0x337 without removing
-        // the source member. Yield unless the callback actually reduced work.
-        if (at<int>(p, 0x98) >= pending_before) return at<int>(p, 0x98);
-    }"""
-    if original.count(old_loop) != 1:
-        raise RuntimeError("Target transfer: native notification drain changed")
-    change(notify_path, original, original.replace(old_loop, new_loop, 1))
+    notify_source = (root / notify_path).read_text(encoding="utf-8")
+    notify = _function(notify_source, "43f190")
+    if notify.count("if (at<int>(p, 0x98) >= before) break;") != 1:
+        raise RuntimeError("Target transfer: expected the 0.3.2 bounded drain")
 
     native = (root / follow_path).read_text(encoding="utf-8")
     original = _function(native, "437790")
-    old_call = """                    targets_notify_43f190(t, e);
-                    list_delete_wrapped_4392a0(node);"""
+    old_call = "                    if (targets_notify_43f190(t, e) != 0) {"
     new_call = """                    const int pending = targets_notify_43f190(t, e);
                     // ABWEICHUNG: 0x33a can reuse this keyed order for a child.
                     // Preserve that new destination and start its own movement phase.
@@ -69,24 +44,15 @@ def apply_target_transfer(root: Path, change: Callable[[str, str, str], None]) -
                         at<int>(p, 0xf8) = 1;
                         return;
                     }
-                    if (pending != 0) {
-                        // ABWEICHUNG: this order coordinates the remaining source
-                        // members even when its own actor already moved. A successful
-                        // 0x337 may reset that actor to phase 1; keep this phase complete.
-                        at<int>(p, 0xf8) = 4;
-                        return;
-                    }
-                    list_delete_wrapped_4392a0(node);"""
+                    if (pending != 0) {"""
     if original.count(old_call) != 1:
         raise RuntimeError("Target transfer: native follow completion changed")
     change(follow_path, original, original.replace(old_call, new_call, 1))
 
-    notify_source = (root / notify_path).read_text(encoding="utf-8")
     follow_source = (root / follow_path).read_text(encoding="utf-8")
-    notify = _function(notify_source, "43f190")
     follow = _function(follow_source, "437790")
-    if notify.count(new_loop) != 1 or follow.count(new_call) != 1:
-        raise RuntimeError("Target transfer: production corrections were not applied")
+    if follow.count(new_call) != 1:
+        raise RuntimeError("Target transfer: reassignment guard was not applied")
     pieces = [_function(notify_source, address) for address in ("43edf0", "43ee40")]
     pieces += [_helper(follow_source, signature) for signature in (
         "float* fptr(void* p, int offset) {",

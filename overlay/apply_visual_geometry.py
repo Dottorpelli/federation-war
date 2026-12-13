@@ -1,4 +1,4 @@
-"""Apply bounded, render-only PDO refinement to pinned legacy re-stta 0.3.1."""
+"""Apply bounded, render-only PDO refinement to pinned legacy re-stta 0.3.2."""
 
 from pathlib import Path
 from typing import Callable

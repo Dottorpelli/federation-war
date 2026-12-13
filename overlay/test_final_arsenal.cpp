@@ -19,12 +19,18 @@ static void check_medal_tips() {
     const auto tip=[&](int id,const char* name=nullptr) {
         return medal_tip::make(r,id,name,0u,Role::ordinary);
     };
-    assert(tip(0).empty());
+    static_assert(medal_tip::count==40&&medal_tip::marshal_id==39);
+    assert(tip(0).empty()&&tip(39).empty());
     r.enabled=true;
-    assert(tip(-1).empty()&&tip(39).empty());
-    for(int id=0;id<39;++id) {
+    assert(tip(-1).empty()&&tip(40).empty());
+    for(int id=0;id<medal_tip::count;++id) {
         const auto text=tip(id);
         assert(text.size()<=95&&text.find_first_of("\r\n")==std::string::npos);
+        if(id==39) {
+            assert(text=="Sky Marshal Commendation | Commander, 20 missions, 10,000 platoon bug kills");
+            assert(medal_tip::make(r,id,"ignored",extra::pack(extra::award_mask),Role::medic)==text);
+            continue;
+        }
         assert(std::count(text.begin(),text.end(),'|')==2);
         assert(text.find('+')!=std::string::npos);
     }
@@ -60,7 +66,7 @@ static void check_medal_tips() {
     assert(tip(4).ends_with("STR/ACC/RNG/HP/SPD/PSI/ARM+100% ARM+100pt"));
     r.vanilla_bonus[4]={100,99,98,97,96,95,94};
     assert(tip(4).ends_with("STR+100% ACC+99% RNG+98% HP+97% SPD+96% PSI+95% ARM+94% ARM+100pt"));
-    std::cout<<"Medal hover: 39 IDs, custom rules, base vs flat and support tiers passed\n";
+    std::cout<<"Medal hover: 40 IDs, commendation, custom rules, base vs flat and support tiers passed\n";
 }
 
 int main() {
@@ -219,6 +225,85 @@ int main() {
     const auto native_before=font;
     const auto sample=dt::solid_sample(font);
     assert(sample.texture==19&&sample.du==0&&sample.dv==0);
+#if UINTPTR_MAX == UINT32_MAX || defined(FW_TEST_LOW_POINTERS)
+    // The host encodes pointers as 32-bit words. Native Win32 and the
+    // low-address Linux fixture can exercise the real planning roster.
+    // A leader change must invalidate the member's preview even without
+    // changing their own Soldier, effective values, view or font.
+    {
+        static std::array<std::uint8_t,platoon::allocation_size> team{};
+        static std::array<std::uint8_t,equipment::allocation_size> chief{},member{};
+        const auto place=[](int slot,void* unit) {
+            ar::write(team.data(),platoon::slot_offset(platoon::deployed_slot(slot)),
+                      static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(unit)));
+        };
+        for(auto* unit:{chief.data(),member.data()}) {
+            unit[0]='A';equipment::clear_loadout(unit);
+            equipment::write_word(unit,0x48,122);
+            equipment::write_word(unit,0x4c,0xffffffffu);
+            equipment::write_word(unit,0x50,0xffffffffu);
+            ar::write(unit,0x60,10.f);
+        }
+        place(0,chief.data());place(1,member.data());
+        d::Selection choice{d::Page::breakdown,1};
+        dt::PageCache page;
+        const auto prepare=[&](void* unit) {
+            assert(page.prepare(choice,rules,unit,effective,font,layout,sample,team.data()));
+            for(const auto& item:page.rows) assert(!item.tip.empty()&&item.tip.size()<192);
+        };
+        const auto& lines=page.rows;
+        prepare(member.data());
+        assert(lines[1].label=="Leader:"&&lines[1].right=="No leader");
+        const auto initial_total=lines[6].right;
+        assert(lines[6].left=="10");
+        equipment::write_word(chief.data(),0x54,3);
+        equipment::write_word(chief.data(),0x7c,3500);
+        prepare(member.data());
+        assert(lines[1].right=="+5% / -"&&lines[1].tip.find("30 units")!=std::string::npos);
+        choice.select_row(1,false);
+        assert(choice.leader_detail);
+        prepare(member.data());
+        assert(lines[1].right=="1 Receives"&&lines[3].label=="Sgt:"&&lines[6].left=="+5%");
+        equipment::write_word(chief.data(),0x7c,5500);
+        for(int i=0;i<5;++i)
+            equipment::write_word(chief.data(),doctrine::offset,
+                doctrine::increment(doctrine::word(chief.data()),doctrine::Role::leader));
+        prepare(member.data());
+        assert(lines[3].left=="+20%"&&lines[3].right=="+10%"&&lines[4].left=="+6%");
+        assert(lines[2].label=="30 u:"&&lines[6].left=="+26%"&&lines[6].right=="+10%");
+        ar::write(team.data(),platoon::upgrade_offset+206*4,1);
+        ar::write(team.data(),platoon::modules_offset,10u);
+        assert(modules::assign(team.data(),chief.data(),0,modules::Kind::uplink));
+        prepare(member.data());
+        assert(lines[2].label=="45 u:"&&lines[5].left=="+10%"&&lines[5].right=="+5%");
+        assert(lines[6].left=="+36%"&&lines[6].right=="+15%");
+        auto wide=font;
+        for(auto& glyph:wide.glyphs) if(glyph.width>0) glyph.width=6;
+        dt::Plan layout_check;
+        assert(dt::panel(layout_check,wide,layout,choice,lines,sample));
+        prepare(chief.data());
+        assert(lines[1].right=="1 Grants"&&lines[1].tip.find("Grants allies")!=std::string::npos);
+        choice.select_row(0,true);
+        assert(!choice.leader_detail&&choice.stat==1);
+        prepare(chief.data());
+        assert(lines[5].tip.find("personal Combat Leader ACC +9%")!=std::string::npos);
+        prepare(member.data());
+        assert(lines[6].right==initial_total&&lines[1].right=="+36% / +15%");
+        assert(dt::panel(layout_check,wide,layout,choice,lines,sample));
+        place(1,nullptr);place(25,member.data());
+        prepare(member.data());
+        assert(lines[1].right=="No leader"&&lines[1].tip.starts_with("Squad 2"));
+        place(25,nullptr);
+        prepare(member.data());
+        assert(lines[1].right=="Reserve");
+        choice.select_row(1,false);
+        prepare(member.data());
+        assert(lines[6].left=="-"&&lines[6].right=="-");
+        choice.select_tab(d::Page::breakdown);
+        assert(!choice.leader_detail&&choice.stat==1);
+        std::puts("Leader dossier: grants, recipients, range, personal ACC, roster swaps, Uplink, cache and navigation passed");
+    }
+#endif
     const auto soldier_before=soldier;
     dt::Plan plan;
     dt::PageCache cached;

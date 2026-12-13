@@ -1,6 +1,7 @@
 // Win32 integration of bodies extracted from the patched production source.
 // Only engine/global memory, the renderer and unit messages are test doubles.
 #include "fw_platoon_layout.h"
+#include "fw_platoon_debrief.h"
 #include "fw_equipment_layout.h"
 #include <array>
 #include <cstdint>
@@ -224,12 +225,28 @@ int main() {
         CHECK(attached.size() == static_cast<std::size_t>(equipment::device_count));
         for (int device = 0; device < equipment::device_count; ++device)
             CHECK(attached[static_cast<std::size_t>(device)] == equipment::read_device(soldier, device));
+        // The native actor's live HP and the Soldier's portrait occupy
+        // different records at the same offset. Keep them distinct here.
+        at<float>(bodies[static_cast<std::size_t>(i)].data(),0x84)=i%2?0.25f:0.26f;
         std::memset(bodies[static_cast<std::size_t>(i)].data() + 0x158, i + 20, result_stride);
     }
     for (int i = 0; i < result_bytes; ++i) CHECK(mission_results()[i] == 0);
     unit_copy_all_blocks_4f26b0(platoon);
     for (int i = 0; i < result_bytes; ++i)
         CHECK(mission_results()[i] == static_cast<uint8_t>(i / result_stride + 20));
+
+    std::array<uint8_t,debrief_allocation_size> report{};
+    const uint32_t victory=1;
+    initialize_debrief_results(report.data(),&victory);
+    for(int i=0;i<deployed_count;++i) CHECK(debrief_endurance(report.data(),i)==(i%2!=0));
+    // A recovered trooper and a recycled ID must both lose earlier credit.
+    at<float>(bodies[1].data(),0x84)=1.f;
+    at(bodies[3].data(),0x10)=9999;
+    unit_copy_all_blocks_4f26b0(platoon);
+    initialize_debrief_results(report.data(),&victory);
+    CHECK(!debrief_endurance(report.data(),1)&&!debrief_endurance(report.data(),3));
+    CHECK(debrief_endurance(report.data(),27));
+    at(bodies[3].data(),0x10)=1003;
 
     // Program 0 is all 28. Programs 1..4 are disjoint 6+1 memberships.
     progs_assign_units_48f270(77, platoon);

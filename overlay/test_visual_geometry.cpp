@@ -386,6 +386,19 @@ void replacement_tests() {
 
 void remastered_tests() {
     namespace r=fw_visual::geometry::remastered;
+    const Vec3 x{1,0,0},y{0,1,0},z{0,0,1},diagonal{4,.125f,0};
+    require(std::abs(corner_angle(x,y)-corner_angle(x,diagonal)-corner_angle(diagonal,y))<1.e-6f,
+            "subdividing a fan leaves its angular weight unchanged");
+    const Vec3 tilt=normalize({.12f,.1f,1.f});
+    const Vec3 fit=surface_normal(z,tilt,tilt,x,.8f);
+    require(std::abs(length(fit)-1.f)<1.e-6f&&std::abs(fit.x)<1.e-6f&&fit.y>0.f&&fit.y<tilt.y,
+            "surface fit removes along-edge slope and blends only part of the correction");
+    require(point(surface_normal(z,x,y,x,.8f))==point(z)&&
+            point(surface_normal(z,y,y,x,.8f))==point(z)&&
+            point(surface_normal(z,x,x,x,.8f))==point(z),
+            "sharp, misoriented or unsupported fits preserve authored normals");
+    require(!r::base_curve(r::Family::none).angle_weighted&&!r::curve(r::Family::none).angle_weighted,
+            "unreviewed models retain legacy weights");
     require(r::family("tcapmamanims")==r::Family::cap_trooper&&
             r::family("TCAPFEMANIMS")==r::Family::cap_trooper&&
             r::family("tcapmahsetup")==r::Family::cap_trooper&&
@@ -407,7 +420,40 @@ void remastered_tests() {
             std::memcmp(repeat.faces.data(),baseline.faces.data(),baseline.faces.size()*sizeof(Face))==0,
             "default policy retains previous refinement path");
     for(const auto family:{r::Family::cap_trooper,r::Family::warrior,r::Family::tanker}) {
+        const auto base=r::base_curve(family);
+        require(base.angle_weighted&&r::curve(family).angle_weighted,"weighted profile on all targeted passes");
+        const auto pass1=refine(source,{},base),pass2=refine(pass1,{},base);
+        const auto final_mesh=r::extra(pass2,source.faces.size(),family,{});
+        require(!pass2.faces.empty()&&!final_mesh.faces.empty()&&
+                final_mesh.faces.size()<=source.faces.size()*r::multiplier(family)&&
+                std::memcmp(final_mesh.vertices.data(),source.vertices.data(),source.vertices.size()*sizeof(Vertex))==0,
+                "full targeted path preserves the input vertex prefix and face budget");
+        std::map<EdgeKey,unsigned> adjacency;
+        for(const auto& f:final_mesh.faces) {
+            for(unsigned j=0;j<3u;++j)
+                ++adjacency[edge_key(final_mesh.vertices[f.index[j]].position,
+                    final_mesh.vertices[f.index[(j+1u)%3u]].position)];
+        }
+        for(const auto& e:adjacency) require(e.second==2,"full targeted path preserves UV seam closure");
+        for(const auto& v:final_mesh.vertices)
+            require(dot(v.position,v.position)<=1.00001f&&std::abs(length(v.normal)-1.f)<1.e-5f&&
+                    dot(v.position,v.normal)>.75f,"weighted model retains bounds, unit length and orientation");
+        auto legacy_rule=r::curve(family);
+        legacy_rule.angle_weighted=false;
+        // A regular sphere has exact radial normals on symmetric edges.
+        // Shear the fixture to exercise correction on all profiles.
+        auto uneven=baseline;
+        for(auto& v:uneven.vertices) v.position.x+=v.position.y*.16f+v.position.z*.09f;
+        const auto legacy=refine(uneven,{4096,source.faces.size()*r::multiplier(family)},legacy_rule);
+        const auto weighted=r::extra(uneven,source.faces.size(),family,{4096,4096});
         const auto candidate=r::extra(baseline,source.faces.size(),family,{4096,4096});
+        require(weighted.vertices.size()==legacy.vertices.size(),"same density for the same final-pass input");
+        bool new_shape=false,new_normals=false;
+        for(std::size_t j=uneven.vertices.size();j<weighted.vertices.size();++j) {
+            if(length(weighted.vertices[j].position-legacy.vertices[j].position)>1.e-5f) new_shape=true;
+            if(length(weighted.vertices[j].normal-legacy.vertices[j].normal)>1.e-5f) new_normals=true;
+        }
+        require(new_shape&&new_normals,"both generated geometry and shading respond to corner weighting");
         require(!candidate.faces.empty()&&candidate.faces.size()>baseline.faces.size(),
                 "targeted final pass produces additional curved triangles");
         require(candidate.faces.size()<=source.faces.size()*r::multiplier(family)&&

@@ -58,8 +58,7 @@ std::uintptr_t restore_pointer(uint32_t value) {
 #endif
 
 template<class T = int> T& at(void* value, int offset) {
-    // The legacy comparison throws at its first bad access, before touching
-    // invalid memory. Neither the test nor CI deliberately executes a fault.
+    // Any null access in either search fails the test before touching memory.
     if (!value) throw CheckedNullAccess{};
 #if UINTPTR_MAX == UINT32_MAX
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(value) + offset);
@@ -300,35 +299,30 @@ void queue_equivalence() {
         list_append_all(field(fixture.ctx, 0x28), head);
         return states;
     };
-    const auto previous = run(legacy_sorted_insert_f20_48b250, legacy_list_reinsert_by_f20_48b1e0);
+    const auto previous = run(upstream_sorted_insert_f20_48b250, upstream_list_reinsert_by_f20_48b1e0);
     CHECK(previous == run(sorted_insert_f20_48b250, list_reinsert_by_f20_48b1e0));
 }
 
-void unavailable_start(bool legacy) {
+void unavailable_start(Search search) {
     Fixture fixture(0);
     void* start = fixture.vertex(0);
     void* goal = fixture.vertex(1);
     fixture.connect(start, goal);
-    bool trapped = false;
-    int result = -1;
-    try { result = fixture.run(legacy ? legacy_path_search : native_path_search, start, goal); }
-    catch (const CheckedNullAccess&) { trapped = true; }
-    CHECK(trapped == legacy);
-    if (legacy) return;
-    CHECK(result == 0);
+    CHECK(fixture.run(search, start, goal) == 0);
     CHECK(x7_g_5b313c == nullptr);
-    CHECK(pf_diagnostic_phases == std::vector<int>({0}));
+    if (search == upstream_path_search) CHECK(pf_diagnostic_phases.empty());
+    else CHECK(pf_diagnostic_phases == std::vector<int>({0}));
     fixture.check_reclaimed();
     fixture.check_path({});
     // A subsequently available pool is usable after the failed request.
     fixture.add_search_node();
     fixture.add_search_node();
-    CHECK(fixture.run(native_path_search, start, goal) == 1);
+    CHECK(fixture.run(search, start, goal) == 1);
     fixture.check_path({start, goal});
     fixture.check_reclaimed(6);
 }
 
-void exhausted_during_expansion(bool legacy, bool wrap) {
+void exhausted_during_expansion(Search search, bool wrap) {
     Fixture fixture(3);
     void* start = fixture.vertex(0);
     void* middle = fixture.vertex(1);
@@ -341,56 +335,51 @@ void exhausted_during_expansion(bool legacy, bool wrap) {
         at<uint32_t>(fixture.ctx, 0x10) = 0xfffffffeu;
         at<uint32_t>(fixture.ctx, 0x14) = 0xffffffffu;
     }
-    bool trapped = false;
-    int result = -1;
-    try { result = fixture.run(legacy ? legacy_path_search : native_path_search, start, goal); }
-    catch (const CheckedNullAccess&) { trapped = true; }
-    CHECK(trapped == legacy);
-    if (legacy) return;
-    CHECK(result == 0);
+    CHECK(fixture.run(search, start, goal) == 0);
     CHECK(x7_g_5b313c == nullptr);
-    CHECK(pf_diagnostic_phases == std::vector<int>({1}));
+    if (search == upstream_path_search) CHECK(pf_diagnostic_phases.empty());
+    else CHECK(pf_diagnostic_phases == std::vector<int>({1}));
     fixture.check_reclaimed(wrap ? 2 : 4);
     fixture.check_path({});
     if (wrap) for (void* n : fixture.vertices) CHECK(at<uint32_t>(n, 0x20) == 0);
     // All three records are returned, including the detached current node.
     // Reuse the same graph nodes and their old cached pointers/generation tags.
-    CHECK(fixture.run(native_path_search, start, middle) == 1);
+    CHECK(fixture.run(search, start, middle) == 1);
     fixture.check_path({start, middle});
     fixture.check_reclaimed(wrap ? 4 : 6);
     fixture.recycle_path();
-    CHECK(fixture.run(native_path_search, start, goal) == 0);
+    CHECK(fixture.run(search, start, goal) == 0);
     fixture.check_reclaimed(wrap ? 6 : 8);
     fixture.check_path({});
 }
 
-void normal_no_path_and_admission() {
+void normal_no_path_and_admission(Search search) {
     Fixture fixture(4);
     void* start = fixture.vertex(0);
     void* blocked = fixture.vertex(1);
     void* goal = fixture.vertex(2);
     fixture.connect(start, blocked, 1, 50);
     fixture.connect(blocked, goal);
-    CHECK(fixture.run(native_path_search, start, goal, 49) == 0);
+    CHECK(fixture.run(search, start, goal, 49) == 0);
     fixture.check_reclaimed();
     fixture.check_path({});
     CHECK(x7_g_5b313c == nullptr);
     CHECK(pf_diagnostic_phases.empty());
     at<float>(blocked, 0x1c) = 0.5f;
-    CHECK(fixture.run(native_path_search, start, goal, 50) == 0);
+    CHECK(fixture.run(search, start, goal, 50) == 0);
     fixture.check_reclaimed(6);
     CHECK(pf_diagnostic_phases.empty());
     at<float>(blocked, 0x1c) = 10.0f;
     at<uint32_t>(blocked, 0xc) = 0x10000;
-    CHECK(fixture.run(native_path_search, start, goal, 50) == 0);
+    CHECK(fixture.run(search, start, goal, 50) == 0);
     fixture.check_reclaimed(8);
     at<uint32_t>(blocked, 0xc) = 0;
-    CHECK(fixture.run(native_path_search, start, goal, 50) == 1);
+    CHECK(fixture.run(search, start, goal, 50) == 1);
     fixture.check_path({start, blocked, goal});
     fixture.check_reclaimed(10);
 }
 
-void native_capacity_boundary() {
+void native_capacity_boundary(Search search) {
     // Exactly the normal 800-record native pool, independent of enemy count.
     Fixture fixture(800, 804);
     void* start = fixture.vertex(0);
@@ -400,11 +389,12 @@ void native_capacity_boundary() {
         fixture.connect(previous, n);
         previous = n;
     }
-    CHECK(fixture.run(native_path_search, start, previous) == 0);
+    CHECK(fixture.run(search, start, previous) == 0);
     fixture.check_reclaimed();
     fixture.check_path({});
-    CHECK(pf_diagnostic_phases == std::vector<int>({1}));
-    CHECK(fixture.run(native_path_search, start, fixture.vertices[799]) == 1);
+    if (search == upstream_path_search) CHECK(pf_diagnostic_phases.empty());
+    else CHECK(pf_diagnostic_phases == std::vector<int>({1}));
+    CHECK(fixture.run(search, start, fixture.vertices[799]) == 1);
     fixture.check_path(std::vector<void*>(fixture.vertices.begin(), fixture.vertices.begin() + 800));
     fixture.check_reclaimed(6);
 }
@@ -413,15 +403,14 @@ void native_capacity_boundary() {
 int main() {
     try {
         queue_equivalence();
-        ordinary_routes(legacy_path_search);
-        ordinary_routes(native_path_search);
-        unavailable_start(true);
-        unavailable_start(false);
-        exhausted_during_expansion(true, false);
-        exhausted_during_expansion(false, false);
-        exhausted_during_expansion(false, true);
-        normal_no_path_and_admission();
-        native_capacity_boundary();
+        for (Search search : {upstream_path_search, native_path_search}) {
+            ordinary_routes(search);
+            unavailable_start(search);
+            exhausted_during_expansion(search, false);
+            exhausted_during_expansion(search, true);
+            normal_no_path_and_admission(search);
+            native_capacity_boundary(search);
+        }
     } catch (const CheckedNullAccess&) {
         CHECK(false);
         std::fprintf(stderr, "Unexpected checked null access in corrected search\n");

@@ -164,6 +164,21 @@ G82_RENDERER = {
 }
 
 
+G810_COMMIT = "5bdf09fef0fd12d75a53331079487fc848835a06"
+G810_PACKAGE = "9a82139131c3a179ab68952194ce4c2e7fb864a616c9516361e010e346943d0e"
+G810_RENDERER = {
+    "FederationWar/Renderer/FW-Renderer.exe": "f28b2737b34865dcd38b74059da1c1a85ff84b44511ff17f4e74ac2dc98e15eb",
+    "FederationWar/Renderer/NOTICE.txt": "6d1bf817dbf31280abe9e3f4e647d4ac9b063ccdbc5352a74965abc144df1050",
+    "FederationWar/Renderer/NVIDIA-DLSS-LICENSE.txt": "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0",
+    "FederationWar/Renderer/nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e"
+}
+G810_MEDALS = {
+    "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd.png": "ad3093c16ab296c139c847b004d0bbb6dc5221bea475d2501d8a34367616f759",
+    "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd.ppm": "191d77583309dfc217e81435d9e398b307e706ce5c03bab013301622ce7f57b9",
+    "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd_l.ppm": "191d77583309dfc217e81435d9e398b307e706ce5c03bab013301622ce7f57b9"
+}
+
+
 def payload_modes() -> dict[str, str]:
     replace = {
         "stta-re.dll", "d3d.dll", "federationwar/progression.ini", "federationwar/ranks.ini",
@@ -227,6 +242,11 @@ def verify_runtime(data: bytes, descriptor: dict) -> tuple[dict, dict[str, bytes
         for path, pin in G82_RENDERER.items():
             check(path in files and digest(files[path]) == pin, "Incorrect G8.2 renderer component")
             policy[path.casefold()] = "replace"
+    if descriptor["commit"] == G810_COMMIT:
+        check(package["sha256"] == G810_PACKAGE and len(manifest["files"]) == 192, "Incomplete G8.10 release")
+        for path, pin in (G810_RENDERER | G810_MEDALS).items():
+            check(path in files and digest(files[path]) == pin, "Incorrect G8.10 renderer or medal")
+            policy[path.casefold()] = "replace"
     for entry in manifest["files"]:
         check(isinstance(entry, dict) and set(entry) == {"path", "sha256", "mode"}, "Invalid runtime manifest entry")
         path = entry["path"]
@@ -279,6 +299,8 @@ def reviewed_source_path(path: str, runtime_input: bool) -> bool:
         # equipment adapter. Do not admit unrelated .inc or original data files.
         # Reviewed CPU shadow headers, Win32 bridge and optional host source only.
         if path in {
+            "overlay/artwork/command/31_SkyMarshalCommendation_hd.png",
+            "overlay/modern/mission_photo.h",
             "overlay/modern/CMakeLists.txt",
             "overlay/modern/NOTICE.txt",
             "overlay/modern/apply_modern.py",

@@ -117,13 +117,28 @@ inline std::uint32_t average_color(std::uint32_t a,std::uint32_t b) {
     return (a&b)+(((a^b)&0xfefefefeu)>>1);
 }
 
-// The default is the exact previous two-pass rule. Family-specific
-// final refinement uses an explicit conservative curve policy.
+// The default keeps the previous two-pass rule for unclassified models.
 struct CurvePolicy {
     float min_alignment=.5f,max_alignment=.9995f;
     float strength=.18f,max_offset_ratio=.095f;
     bool preserve_reserved=false;
+    bool angle_weighted=false;
 };
+// An incident patch has the same influence even when its triangles have
+// been split unevenly. Use the actual corner angle, in radians.
+inline float corner_angle(Vec3 a,Vec3 b) {
+    a=normalize(a);b=normalize(b);
+    return std::atan2(length(cross(a,b)),dot(a,b));
+}
+inline Vec3 surface_normal(Vec3 authored,Vec3 na,Vec3 nb,Vec3 delta,float alignment) {
+    // Fit a normal perpendicular to the shared chord. Reject poorly
+    // supported fits and respect the artist's hard edges and orientation.
+    if(dot(na,nb)<alignment) return authored;
+    const Vec3 axis=normalize(delta),sum=na+nb;
+    const Vec3 fit=normalize(sum-axis*dot(sum,axis));
+    if(dot(fit,authored)<.90f) return authored;
+    return normalize(authored*2.f+fit);
+}
 inline NormalKey normal_key(Vec3 p,const Face& f,const CurvePolicy& policy) {
     return {point(p),{f.material,f.flags,policy.preserve_reserved?f.reserved:0u}};
 }
@@ -154,7 +169,11 @@ inline Mesh refine(const Mesh& source,Limits limits={},CurvePolicy policy={}) {
             const auto p=source.vertices[face.index[j]].position;
             const auto q=source.vertices[face.index[(j+1)%3]].position;
             const auto nk=normal_key(p,face,policy);
-            normals[nk]=normals[nk]+n;
+            auto& accumulated=normals[nk];
+            if(policy.angle_weighted) {
+                const auto r=source.vertices[face.index[(j+2)%3]].position;
+                accumulated=accumulated+n*corner_angle(q-p,r-p);
+            } else accumulated=accumulated+n;
             auto& e=edges[edge_key(p,q)];
             if(e.uses==0) {
                 e.normal=n;e.material=face.material;e.flags=face.flags;e.reserved=face.reserved;
@@ -227,6 +246,8 @@ inline Mesh refine(const Mesh& source,Limits limits={},CurvePolicy policy={}) {
             }
             if(length(p-midpoint)>1.0e-6f*std::max(1.f,length(delta))) changed_shape=true;
             v.position=p;v.normal=normalize(a.normal+b.normal);
+            if(policy.angle_weighted&&dot(normalize(a.normal),normalize(b.normal))>=policy.min_alignment)
+                v.normal=surface_normal(v.normal,na,nb,delta,policy.min_alignment);
             v.u=(a.u+b.u)*0.5f;v.v=(a.v+b.v)*0.5f;
             v.color=average_color(a.color,b.color);
             const auto index=static_cast<std::uint32_t>(result.vertices.size());

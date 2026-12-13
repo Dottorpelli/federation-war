@@ -35,10 +35,7 @@ def apply_platoon_debrief(root: Path, change: Callable[[str, str, str], None]) -
     def settle(code: str) -> str:
         code = _replace(code, "reinterpret_cast<int*>(p + 0x48)",
                         "reinterpret_cast<int*>(fw031::platoon::debrief_results(p) + 0x14)")
-        code = _replace(code, "int n = 0x15", "int n = fw031::platoon::deployed_count")
-        code = _replace(code, "const int i=0x15-n;", "const int i=fw031::platoon::deployed_count-n;")
-        return _replace(code, "bool section=i<18 && i%6==0;",
-                        "bool section=fw031::platoon::ordinary_squad_leader(i);")
+        return _replace(code, "int n = 0x15", "int n = fw031::platoon::deployed_count")
     _function(root, path, "51fad0", settle, change)
     _function(root, path, "51f080", lambda c: _replace(c, "p + idx * 32 + 0x34",
               "fw031::platoon::debrief_result(p,idx)"), change)

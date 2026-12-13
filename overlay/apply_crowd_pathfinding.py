@@ -1,8 +1,8 @@
 """Keep the native path search's finite node-pool failure recoverable.
 
 No graph, cost, heuristic, route ordering, capacity or successful path changes.
-The focused test extracts the real search and its list/pool helpers. Its legacy
-comparison traps a checked null access before dereferencing invalid memory.
+The focused test compares the real upstream and optimized searches, including
+recovery after both allocation failures handled by re-stta 0.3.2 (#3989).
 """
 from pathlib import Path
 from typing import Callable
@@ -35,7 +35,7 @@ def _inline_walk(code: str, *reads: tuple[str, ...]) -> str:
     return code
 
 
-def build_crowd_pathfinding_test(root: Path, legacy: str, original_queue: str) -> None:
+def build_crowd_pathfinding_test(root: Path, upstream: str, original_queue: str) -> None:
     here = Path(__file__).resolve().parent
     native = (root / "src/re/game/text_48.cpp").read_text(encoding="utf-8")
     start = "void* pop_first(void* p, int offset) {"
@@ -59,13 +59,13 @@ def build_crowd_pathfinding_test(root: Path, legacy: str, original_queue: str) -
     ]
     helpers.extend(_function(root, file, address) for file, address in functions)
     current = _function(root, "text_48_w161.cpp", "48b3c0")
-    if legacy.count("fn_48b3c0(") != 1 or current.count("fn_48b3c0(") != 1:
+    if upstream.count("fn_48b3c0(") != 1 or current.count("fn_48b3c0(") != 1:
         raise RuntimeError("Crowd pathfinding: native entry signature changed")
     extracted = "// Generated from current production sources. Do not edit.\n"
     extracted += "\n\n".join(helpers)
-    baseline = original_queue + "\n\n" + legacy.replace("fn_48b3c0(", "legacy_path_search(", 1)
+    baseline = original_queue + "\n\n" + upstream.replace("fn_48b3c0(", "upstream_path_search(", 1)
     for symbol in ("sorted_insert_f20_48b250", "list_reinsert_by_f20_48b1e0"):
-        baseline = baseline.replace(symbol + "(", "legacy_" + symbol + "(")
+        baseline = baseline.replace(symbol + "(", "upstream_" + symbol + "(")
     extracted += "\n\n" + baseline
     extracted += "\n\n" + current.replace("fn_48b3c0(", "native_path_search(", 1) + "\n"
     (root / "fw_crowd_pathfinding_extract.h").write_text(
@@ -86,13 +86,13 @@ target_include_directories(fw_crowd_pathfinding_tests PRIVATE src/re/game)
 def apply_crowd_pathfinding(root: Path, change: Callable[[str, str, str], None]) -> None:
     root = Path(root)
     file = "src/re/game/text_48_w161.cpp"
-    legacy = _function(root, "text_48_w161.cpp", "48b3c0")
+    upstream = _function(root, "text_48_w161.cpp", "48b3c0")
     queue = "src/re/game/text_48.cpp"
     insert = _function(root, "text_48.cpp", "48b250")
     reorder = _function(root, "text_48.cpp", "48b1e0")
     change(queue, insert, _inline_walk(insert, ("last", "list"), ("first", "list"), ("next", "list", "n")))
     change(queue, reorder, _inline_walk(reorder, ("prev", "l", "node"), ("prev", "l", "n")))
-    current = _inline_walk(legacy, ("first", "n"), ("next", "n", "it"))
+    current = _inline_walk(upstream, ("first", "n"), ("next", "n", "it"))
     for src in (queue, file):
         change(src, '#include "re.h"', '''#include "re.h"
 #include "list.h"
@@ -101,31 +101,19 @@ inline re::list::Node* fw_path_link(void* p) { return static_cast<re::list::Node
 inline void* fw_path_token(re::list::Node* n) { return n; }
 }  // namespace
 ''')
-    current = _replace_once(current, """    void* const n0 = list_pop_first_28_48b190(ctx);
-    at<int>(n0, 0x18) = 0;""", """    void* const n0 = list_pop_first_28_48b190(ctx);
-    if (!n0) {
-        // ABWEICHUNG: an empty native search pool is a failed route, not a
-        // null record. The existing caller already accepts no-path (zero).
-        fw_crowd_path_pool_empty(ctx, 0);
-        lists_merge_bump_48af10(ctx);
+    # Upstream #3989 already recycles the search lists and clears the goal.
+    # Record the exhausted phase before its cleanup, including the detached
+    # node returned during expansion. Keep both guards and their bodies intact.
+    start_cleanup = """        lists_merge_bump_48af10(ctx);
         x7_g_5b313c = nullptr;
-        return 0;
-    }
-    at<int>(n0, 0x18) = 0;""")
-    current = _replace_once(current, """                void* const m = list_pop_first_28_48b190(ctx);
-                at<void*>(m, 0x14) = cur;""", """                void* const m = list_pop_first_28_48b190(ctx);
-                if (!m) {
-                    // ABWEICHUNG: cur was detached from the open list. Return
-                    // it before the native merge recycles open/closed records
-                    // and advances the generation used by graph-node tags.
-                    fw_crowd_path_pool_empty(ctx, 1);
-                    list_push_front_at28_48b2f0(ctx, cur);
-                    lists_merge_bump_48af10(ctx);
-                    x7_g_5b313c = nullptr;
-                    return 0;
-                }
-                at<void*>(m, 0x14) = cur;""")
-    change(file, legacy, current)
+        return 0;"""
+    expand_cleanup = """                    list_push_front_at28_48b2f0(ctx, cur);
+                    lists_merge_bump_48af10(ctx);"""
+    current = _replace_once(current, start_cleanup,
+                            "        fw_crowd_path_pool_empty(ctx, 0);\n" + start_cleanup)
+    current = _replace_once(current, expand_cleanup,
+                            "                    fw_crowd_path_pool_empty(ctx, 1);\n" + expand_cleanup)
+    change(file, upstream, current)
     change(file, '#include "re.h"', '''#include "re.h"
 
 namespace {
@@ -143,4 +131,4 @@ void __cdecl fw_crowd_path_pool_empty(const void* context, int expanding) {
 }
 }  // namespace
 ''')
-    build_crowd_pathfinding_test(root, legacy, insert + "\n\n" + reorder)
+    build_crowd_pathfinding_test(root, upstream, insert + "\n\n" + reorder)

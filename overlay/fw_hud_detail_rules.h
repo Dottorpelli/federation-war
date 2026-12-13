@@ -28,6 +28,31 @@ inline bool authored_rank_v6(std::string_view name) {
     name.remove_prefix(2u);
     return name=="_v6.ppm"||name=="_v6_l.ppm";
 }
+inline constexpr std::string_view service_prefix="federationwar/cache/hud-fonts/fw_service_v1_";
+inline bool service_atlas_v1(std::string_view name) {
+    if(!name.starts_with(service_prefix)) return false;
+    name.remove_prefix(service_prefix.size());
+    if(name.size()<16u||name.substr(0,16).find_first_not_of("0123456789abcdef")!=std::string_view::npos)
+        return false;
+    name.remove_prefix(16);
+    return name==".ppm"||name=="_l.ppm";
+}
+// A stale or edited cache file must never replace a valid native surface.
+// Match both aliases against the RGBA fingerprint used by the game writer.
+inline constexpr std::string_view service_header="P7\n512 512\n255\n";
+inline constexpr std::size_t service_file_size=service_header.size()+512u*512u*4u;
+inline bool service_source_matches(std::string_view name,std::string_view bytes) {
+    if(!service_atlas_v1(name)||bytes.size()!=service_file_size||!bytes.starts_with(service_header))
+        return false;
+    std::uint64_t hash=14695981039346656037ull;
+    for(unsigned char c:bytes.substr(service_header.size())) {hash^=c;hash*=1099511628211ull;}
+    constexpr std::string_view hex="0123456789abcdef";
+    for(std::size_t i=16;i>0;--i) {
+        if(name[service_prefix.size()+i-1]!=hex[static_cast<std::size_t>(hash&15u)]) return false;
+        hash>>=4;
+    }
+    return true;
+}
 inline unsigned detail_budget_mib(unsigned requested,bool reconstruct) {
     // Only the former shipped default follows the stronger quality profile.
     // Explicit lower/custom budgets and the legacy profile remain literal.

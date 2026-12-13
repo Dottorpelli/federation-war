@@ -1,4 +1,4 @@
-"""Exercise the actual bounded neighbour callback and its pinned predecessor.
+"""Exercise the actual bounded neighbour callback and pinned re-stta 0.3.2.
 
 Only the two original global filter addresses are bound to fixture globals.
 Windows x86 executes the unchanged extracted x87 predicates and list writes.
@@ -33,13 +33,13 @@ def apply_crowd_neighbour_tests(root: Path, change) -> None:
     here = Path(__file__).resolve().parent
     relative = "src/re/game/text_w23_2.cpp"
     current = (root / relative).read_text(encoding="utf-8")
-    legacy = subprocess.check_output(
+    upstream = subprocess.check_output(
         ["git", "-C", str(root), "show", "HEAD:" + relative], text=True, encoding="utf-8")
     diagnostic = _section(current, "void __cdecl fw_crowd_neighbour_limit(",
                           "\n}  // namespace\n")
     generated = "// Generated from the applied source and exact pinned upstream.\nnamespace {\n"
     generated += diagnostic + "\n" + _callback(current, "native_collect_current") + "\n"
-    generated += _callback(legacy, "native_collect_legacy") + "\n} // namespace\n"
+    generated += _callback(upstream, "native_collect_upstream") + "\n} // namespace\n"
     (root / "fw_crowd_neighbour_extract.h").write_text(generated, encoding="utf-8", newline="\n")
     shutil.copyfile(here / "test_crowd_neighbour.cpp", root / "fw_crowd_neighbour_tests.cpp")
     cmake = root / "CMakeLists.txt"

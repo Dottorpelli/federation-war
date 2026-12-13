@@ -185,6 +185,7 @@ void run_position(int mode, int ground, bool tanker, int random_distance, int ra
     spawn_expected_output = output.value.data();
 
     spawn_pos_random_439940(h, e, output.value.data());
+    spawn_expected_output = nullptr;
 
     CHECK(spawn_rng_calls == 2);
     CHECK(spawn_cos_calls == 2 && spawn_sin_calls == 2);
@@ -225,7 +226,11 @@ void run_position(int mode, int ground, bool tanker, int random_distance, int ra
 } // namespace
 
 int main() {
-    const std::array<uint32_t, 5> heights{0u, 0x80000000u, 0x42c80000u, 0xc1200000u, 0x7fc12345u};
+    // Check bit preservation across the upstream scalar assignment, including
+    // both signs of zero, finite extremes and quiet NaN payloads.
+    const std::array<uint32_t, 8> heights{
+        0u, 0x80000000u, 0x42c80000u, 0xc1200000u, 0x7f7fffffu, 0xff7fffffu, 0x7fc12345u, 0xffc54321u
+    };
     for (int mode : {0, 1, 2}) for (int ground : {0, 71}) for (bool tanker : {false, true})
         for (const auto& random : {std::array<int, 2>{0, 0}, std::array<int, 2>{32767, 32767},
                                   std::array<int, 2>{12345, 16384}})

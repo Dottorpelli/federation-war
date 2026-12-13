@@ -1,4 +1,4 @@
-"""Pinned v0.3.1 mission rank presentation patches.
+"""Pinned v0.3.2 mission rank presentation patches.
 
 Called by apply.py after its shared runtime include has been added. Gameplay
 families, selection/status codes, and the original draw order stay native.

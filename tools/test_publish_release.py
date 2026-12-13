@@ -469,7 +469,7 @@ class ReleaseDirectoryTests(unittest.TestCase):
             release.verify_directory(fixture.assets)
 
     @unittest.skipUnless(os.environ.get("FW_PUBLIC_PACKAGE"), "FW_PUBLIC_PACKAGE not supplied")
-    def test_actual_g82_package_matches_reviewed_source(self):
+    def test_actual_g810_package_matches_reviewed_source(self):
         for candidate in ("overlay/modern/unknown.cpp", "overlay/modern/nvsdk_ngx.h",
                           "overlay/shadow-lab/test_shadow_gpu.cpp", "overlay/modern/nvngx_dlss.dll"):
             self.assertFalse(release.reviewed_source_path(candidate, True))
@@ -479,30 +479,33 @@ class ReleaseDirectoryTests(unittest.TestCase):
         descriptor = release.strict_json((root / "fw-stable.json").read_bytes(), "candidate descriptor")
         metadata = release.strict_json((root / "release.json").read_bytes(), "candidate metadata")
         manifest, files = release.verify_runtime(Path(os.environ["FW_PUBLIC_PACKAGE"]).read_bytes(), descriptor)
-        self.assertEqual(len(manifest["files"]), 189)
-        self.assertEqual(descriptor["version"], "v0.1.11")
-        self.assertEqual(metadata["updater_validation"]["version"], "3.2.0")
+        self.assertEqual(len(manifest["files"]), 192)
+        self.assertEqual(descriptor["version"], "v0.1.12")
+        self.assertEqual(metadata["updater_validation"]["version"], "3.3.0")
         self.assertTrue(metadata["renderer_default"])
         self.assertEqual({n for n in files if n.lower().endswith(".exe")}, {"FederationWar/Renderer/FW-Renderer.exe"})
         self.assertEqual({n for n in files if n.lower().endswith(".dll")}, {"stta-re.dll", "D3D.dll", "FederationWar/Renderer/nvngx_dlss.dll"})
-        self.assertEqual({n:release.digest(b) for n,b in files.items() if n.startswith("FederationWar/Renderer/")}, release.G82_RENDERER)
-        self.assertIn(b"world=G8.2", files["FederationWar/Renderer/FW-Renderer.exe"])
+        self.assertEqual({n:release.digest(b) for n,b in files.items() if n.startswith("FederationWar/Renderer/")}, release.G810_RENDERER)
+        self.assertIn(b"world=G8.10", files["FederationWar/Renderer/FW-Renderer.exe"])
         self.assertIn("--scene-dlaa".encode("utf-16le"), files["D3D.dll"])
         self.assertIn(b"DLAA=2", files["FederationWar/visuals.ini"])
         self.assertEqual(files["SHA256.txt"].decode("ascii").splitlines(),
                          [release.digest(files[name]) + "  " + name for name in ("stta-re.dll", "D3D.dll")])
-        label = "Federation War G8.2  #" + str(metadata["accepted_windows_build"])
+        label = "Federation War G8.10  #" + str(metadata["accepted_windows_build"])
         self.assertIn(label.encode("ascii"), files["stta-re.dll"])
         self.assertIn("StableDisplay".encode("utf-16le"), files["D3D.dll"])
         self.assertIn(b"Display | %s %s | launcher=", files["D3D.dll"])
         self.assertIn(b"Adaptive DLSS | native", files["D3D.dll"])
         self.assertIn(b"FW FLIGHT: type=", files["stta-re.dll"])
+        self.assertIn(b"FW profile: open", files["stta-re.dll"])
+        self.assertIn(b"FWSkyMarshalV1", files["stta-re.dll"])
+        self.assertIn(b"FWServiceV1", files["stta-re.dll"])
         for name in ("stta-re.dll", "D3D.dll"):
             self.assertIn(b"FWModernSceneV1", files[name])
         for file in ("frame.h", "scene_pixels.h", "renderer.cpp", "ngx.cmake", "NOTICE.txt"):
             path = "overlay/modern/" + file
             self.assertTrue(release.reviewed_source_path(path, True) and (root / path).is_file())
-        self.assertEqual(len(files), 190)
+        self.assertEqual(len(files), 193)
         self.assertEqual(manifest["commit"], metadata["runtime_commit"])
         self.assertEqual({e["path"] for e in manifest["files"] if e["mode"] == "preserve"},
                          {f"FederationWar/{name}.ini" for name in ("medals","ui","enemies","visuals")})
@@ -513,7 +516,7 @@ class ReleaseDirectoryTests(unittest.TestCase):
             generated = {p.relative_to(folder).as_posix():p.read_bytes() for p in (folder/"FederationWar").rglob("*") if p.is_file()}
             actual = {name: data for name,data in files.items() if name.startswith(("FederationWar/medals/","FederationWar/ranks/","FederationWar/modules/"))}
             self.assertEqual(set(generated), set(actual))
-            self.assertEqual(len(actual), 165)
+            self.assertEqual(len(actual), 168)
             for name,data in actual.items():
                 self.assertEqual(generated[name], data, name)
         for name in ("stta-re.dll","D3D.dll"):

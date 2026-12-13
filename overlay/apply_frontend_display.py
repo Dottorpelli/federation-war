@@ -1,34 +1,14 @@
-"""Private G7.1 menu and the re-stta fullscreen pointer fix for pinned 0.3.1."""
+"""Integrate the menu footer and single-sample cursor with re-stta 0.3.2."""
 import os
 from pathlib import Path
 import re
 
 
 def apply_frontend_display(root, change):
-    # Adapted from Michael Malura's re-stta change #3788 (Apache-2.0),
-    # c1192257c1a46a6ca3a60e8fe2dec9a15a73c3a5. Keep the one successful
-    # GetCursorPos sample, including when a display has a negative origin.
+    # Upstream #3788 supplies ImageBox, aspect_fit and the fullscreen path.
+    # Add only the monitor origin, reusing the checked sample from this poll.
     end = "}  // namespace re\n"
     change("src/re/game/cursor.h", end, r"""
-// Fullscreen dgVoodoo stretched_ar centers the game on the actual monitor.
-// Only fullscreen without an explicit renderer viewport uses this transform.
-struct ImageBox {
-    int x, y, w, h;
-};
-
-inline ImageBox aspect_fit(int mw, int mh, int gw, int gh) {
-    mw = std::max(mw, 1);
-    mh = std::max(mh, 1);
-    gw = std::max(gw, 1);
-    gh = std::max(gh, 1);
-    if (static_cast<int64_t>(mw) * gh >= static_cast<int64_t>(mh) * gw) {
-        const int w = std::max(1, static_cast<int>(static_cast<int64_t>(mh) * gw / gh));
-        return {(mw - w) / 2, 0, w, mh};
-    }
-    const int h = std::max(1, static_cast<int>(static_cast<int64_t>(mw) * gh / gw));
-    return {0, (mh - h) / 2, mw, h};
-}
-
 inline ImageBox fullscreen_view(int left, int top, int mw, int mh, int gw, int gh) {
     const auto box = aspect_fit(mw, mh, gw, gh);
     return {left + box.x, top + box.y, box.w, box.h};
@@ -38,14 +18,13 @@ inline ImageBox fullscreen_view(int left, int top, int mw, int mh, int gw, int g
     path = "src/re/game/input.cpp"
     spot = "        if (!GetCursorPos(&pt)) continue;\n"
     change(path, spot, spot + "        const POINT screen_pt = pt;\n")
-    spot = """        }
-        auto p = re::cursor_to_game(pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top, dev[kMouseMinX],"""
-    change(path, spot, r"""        } else if (!(GetWindowLongA(window, GWL_STYLE) & WS_CAPTION)) {
-            // The window client can still be 640x480 while the display is QHD.
-            // Keep the native client fallback if monitor information is unavailable.
-            MONITORINFO mi{sizeof mi};
-            if (GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi)) {
-                const RECT& m = mi.rcMonitor;
+    change(path, """                POINT sp;
+                GetCursorPos(&sp);
+                const auto box = re::aspect_fit(mi.rcMonitor.right - mi.rcMonitor.left,
+                                                mi.rcMonitor.bottom - mi.rcMonitor.top, dev[kMouseW], dev[kMouseH]);
+                pt.x = sp.x - mi.rcMonitor.left - box.x;
+                pt.y = sp.y - mi.rcMonitor.top - box.y;
+                rc = {0, 0, box.w, box.h};""", r"""                const RECT& m = mi.rcMonitor;
                 const auto box = re::fullscreen_view(m.left, m.top, m.right - m.left, m.bottom - m.top,
                                                      dev[kMouseW], dev[kMouseH]);
                 pt.x = screen_pt.x - box.x;
@@ -57,9 +36,11 @@ inline ImageBox fullscreen_view(int left, int top, int mw, int mh, int gw, int g
                     last = area;
                     re::log("FW POINTER v1: fullscreen image=(%d,%d) %dx%d logical=%dx%d\n",
                             box.x, box.y, box.w, box.h, dev[kMouseW], dev[kMouseH]);
-                }
-            }
-""" + spot)
+                }""")
+    source = (Path(root) / path).read_text(encoding="utf-8")
+    if (source.count("GWL_STYLE) & WS_CAPTION") != 1 or
+            source.count("GetCursorPos(") != 1 or source.count("re::fullscreen_view(") != 1):
+        raise RuntimeError("Expected one fullscreen path and one absolute mouse sample")
 
     # Deliver the same label to the Win32 renderer and its tests.
     build = os.getenv("GITHUB_RUN_NUMBER", "")

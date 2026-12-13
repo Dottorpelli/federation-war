@@ -65,7 +65,42 @@ float4 pixel(Out i):SV_TARGET {
     float4 c=i.light;
     if(colorOp.w!=0) {
         float4 tex=image.Sample(filtering,i.uv);
+        // Work in material space before fog, lighting and reconstruction.
+        // The extra taps fade out for minification. The center and neighbors
+        // use the same addressing rules, including tiled terrain at UV seams.
+        [branch] if(colorOp.w>=2) {
+            uint w,h;
+            image.GetDimensions(w,h);
+            float2 sz=float2(w,h);
+            float2 dx=ddx(i.uv)*sz,dy=ddy(i.uv)*sz;
+            float footprint=max(dot(dx,dx),dot(dy,dy));
+            [branch] if(footprint<2.25) {
+                float2 stepUV=rcp(sz);
+                float3 l=image.SampleLevel(filtering,i.uv-float2(stepUV.x,0),0).rgb;
+                float3 r=image.SampleLevel(filtering,i.uv+float2(stepUV.x,0),0).rgb;
+                float3 t=image.SampleLevel(filtering,i.uv-float2(0,stepUV.y),0).rgb;
+                float3 b=image.SampleLevel(filtering,i.uv+float2(0,stepUV.y),0).rgb;
+                float3 lo=min(tex.rgb,min(min(l,r),min(t,b)));
+                float3 hi=max(tex.rgb,max(max(l,r),max(t,b)));
+                const float3 lum=float3(.2126,.7152,.0722);
+                float span=dot(hi-lo,lum);
+                float band=smoothstep(.015,.08,span)*(1-smoothstep(.32,.68,span));
+                float gain=.70*band*(1-smoothstep(.25,2.25,footprint));
+                float boost=dot(tex.rgb-.25*(l+r+t+b),lum)*gain;
+                tex.rgb=clamp(tex.rgb+clamp(boost,-6.0/255.0,6.0/255.0),lo,hi);
+            }
+        }
         c=saturate(float4(stage(colorOp,i.light,tex).rgb,stage(alphaOp,i.light,tex).a));
+        // Only a diffuse-modulated opaque surface can request this curve.
+        // A shared multiplier keeps the chromaticity and leaves emissive
+        // specular and fog outside this correction. Preserve black and white.
+        [branch] if(colorOp.w==3) {
+            float peak=max(c.r,max(c.g,c.b));
+            float lightPeak=max(i.light.r,max(i.light.g,i.light.b));
+            float shadow=(1-smoothstep(.45,.90,lightPeak))*smoothstep(.015,.07,peak);
+            float lift=.22*shadow*(1-smoothstep(.16,.42,peak));
+            c.rgb*=1+min(lift,(9.0/255.0)/max(.01,peak));
+        }
     }
     if(!acceptAlpha(effects.x,(uint)round(c.a*255),effects.y)) discard;
     if(effects.z) c.rgb=saturate(c.rgb+i.secondary.rgb);
@@ -153,7 +188,7 @@ class World {
         }
         return static_cast<D3D11_BLEND>(value);
     }
-    void bind(const State& s,bool textured,const Frame& f) {
+    void bind(const State& s,bool textured,const Frame& f,bool clarity) {
         auto& rs=raster_[s.cull+s.fill*4+s.bias*16];
         if(!rs) {
             D3D11_RASTERIZER_DESC d{};
@@ -187,9 +222,11 @@ class World {
         ctx_->OMSetBlendState(bs.Get(),nullptr,0xffffffffu);
         // Preserve point sampling, decals and translucent particles. Keep
         // linear, mipmapped opaque surfaces legible at grazing angles.
-        const bool anisotropic=s.mag==2&&s.minFilter==2&&s.mip!=1&&s.write&&s.z&&
-                               (!s.blend||(s.src==2&&s.dst==1));
-        auto& sampler=samplers_[(anisotropic?1024u:0u)+s.addrU+4*s.addrV+16*s.mag+64*s.minFilter+256*s.mip];
+        const bool solid=s.mag==2&&s.minFilter==2&&s.write&&s.z&&
+                         (!s.blend||(s.src==2&&s.dst==1));
+        const bool anisotropic=solid&&s.mip!=1;
+        const bool detail=solid&&!s.test&&!s.bias&&s.fill==3;
+        auto& sampler=samplers_[(detail?2048u:0u)+(anisotropic?1024u:0u)+s.addrU+4*s.addrV+16*s.mag+64*s.minFilter+256*s.mip];
         if(!sampler) {
             D3D11_SAMPLER_DESC d{};
             d.AddressU=static_cast<D3D11_TEXTURE_ADDRESS_MODE>(s.addrU);
@@ -201,12 +238,15 @@ class World {
             d.MaxLOD=s.mip==1?0.f:D3D11_FLOAT32_MAX;
             // Preserve the full output texel footprint at the smaller DLSS raster.
             d.MipLODBias=std::log2(static_cast<float>(w_)/static_cast<float>(f.width));
+            if(detail&&anisotropic) d.MipLODBias-=.25f;
             ensure(SUCCEEDED(dev_->CreateSamplerState(&d,sampler.GetAddressOf())),"World sampler");
         }
         ctx_->PSSetSamplers(0,1,sampler.GetAddressOf());
+        const bool diffuse=s.op==4&&((s.arg1==2&&s.arg2<=1)||(s.arg2==2&&s.arg1<=1));
+        const U mode=!textured?0u:!detail?1u:(clarity&&diffuse?3u:2u);
         Params p{2.f/static_cast<float>(f.width),-2.f/static_cast<float>(f.height),
                  2.f*f.jitter_x/static_cast<float>(w_),-2.f*f.jitter_y/static_cast<float>(h_),
-                 {s.op,s.arg1,s.arg2,textured?1u:0u},{s.alpha,s.a1,s.a2,s.fog},
+                 {s.op,s.arg1,s.arg2,mode},{s.alpha,s.a1,s.a2,s.fog},
                  {s.test?s.func:0u,s.ref,s.spec,s.fogColor}};
         ctx_->UpdateSubresource(constants_.Get(),0,nullptr,&p,0,0);
     }
@@ -233,7 +273,7 @@ public:
         ensure(SUCCEEDED(dev->CreateTexture2D(&d,nullptr,depth_.GetAddressOf()))&&
                SUCCEEDED(dev->CreateDepthStencilView(depth_.Get(),&ds,dsv_.GetAddressOf())),"World depth");
     }
-    void process(Frame& f,ID3D11Texture2D* color,ID3D11Texture2D* z,U slot) {
+    void process(Frame& f,ID3D11Texture2D* color,ID3D11Texture2D* z,U slot,bool clarity) {
         Packet p(f);
         const bool loading=f.compact==preload;
         ensure(p.check(loading)&&slot<2&&f.source_width==w_&&f.source_height==h_&&
@@ -277,8 +317,8 @@ public:
                 auto* srv=d.texture?it->second.Get():nullptr;
                 ctx->PSSetShaderResources(0,1,&srv);
             }
-            if(!prev||(!prev->texture)!=(!d.texture)||std::memcmp(&prev->state,&d.state,sizeof(State)))
-                bind(d.state,d.texture!=0,f);
+            if(!prev||prev->lines!=d.lines||(!prev->texture)!=(!d.texture)||std::memcmp(&prev->state,&d.state,sizeof(State)))
+                bind(d.state,d.texture!=0,f,clarity&&!d.lines);
             ctx->DrawIndexed(d.indices,d.first,static_cast<INT>(d.base));
             prev=&d;
         }

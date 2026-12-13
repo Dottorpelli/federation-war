@@ -24,22 +24,15 @@ inline Profile read_launcher() noexcept {
     if (!w || !h || mode > 2) return {};
 
     // Use the same first 64 distinct resolutions as the settings dialog.
-    U32 modes[64]{};
-    unsigned count = 0;
-    const auto listed = [&](U32 width, U32 height) {
-        for (unsigned j = 0; j < count; ++j)
-            if (modes[j] == ((width << 16) | height)) return true;
-        return false;
-    };
+    Modes modes;
     DEVMODEW dm{};
     dm.dmSize = static_cast<WORD>(sizeof dm);
-    for (DWORD i = 0; count < 64 && EnumDisplaySettingsW(nullptr, i, &dm); ++i) {
+    for (DWORD i = 0; modes.count < 64 && EnumDisplaySettingsW(nullptr, i, &dm); ++i) {
         if (dm.dmPelsWidth < 640 || dm.dmPelsHeight < 480 ||
             (dm.dmBitsPerPel != 16 && dm.dmBitsPerPel != 32)) continue;
-        if (!listed(dm.dmPelsWidth, dm.dmPelsHeight))
-            modes[count++] = (dm.dmPelsWidth << 16) | dm.dmPelsHeight;
+        modes.add(dm.dmPelsWidth, dm.dmPelsHeight);
     }
-    return choose(w, h, mode, ui, listed);
+    return choose(w, h, mode, ui, modes);
 }
 inline const Profile& profile() noexcept {
     static const Profile settings = read_launcher();

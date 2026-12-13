@@ -7,7 +7,9 @@
 namespace fw031::medal_tip {
 inline constexpr int original_count=static_cast<int>(vanilla_defaults.size());
 inline constexpr int veteran_start=original_count+static_cast<int>(medal_count);
-inline constexpr int count=veteran_start+static_cast<int>(extra::defaults.size());
+inline constexpr int marshal_id=veteran_start+static_cast<int>(extra::defaults.size());
+inline constexpr int count=marshal_id+1;
+static_assert(marshal_id==39);
 inline constexpr std::array<const char*,7> labels{{"STR","ACC","RNG","HP","SPD","PSI","ARM"}};
 inline constexpr std::array<const char*,8> fallback{{
     "Klendathu Badge","Mars Badge","Sirius Badge","Claw of Courage",
@@ -80,6 +82,8 @@ inline std::string modifiers(const Stats& values,int flat=0) {
 inline std::string make(const Rules& rules,int id,const char* native_title,
                         std::uint32_t veteran_word,extra::Role role) {
     if(!rules.enabled||!valid(id)) return {};
+    if(id==marshal_id)
+        return "Sky Marshal Commendation | Commander, 20 missions, 10,000 platoon bug kills";
     std::string title,reason,effects;
     if(id<original_count) {
         const auto i=static_cast<std::size_t>(id);

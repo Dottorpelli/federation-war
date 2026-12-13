@@ -2,8 +2,136 @@
 
 #include <array>
 #include <cstdio>
+#include <vector>
 
 using fw_enemy::HiveParameters;
+
+// Runtime offsets are for x86. Use memcpy for pointer fixtures so the
+// same policy can also be checked under a 64-bit alignment sanitizer.
+void store_ptr(void* p,int offset,void* value) {
+    std::memcpy(static_cast<std::uint8_t*>(p)+offset,&value,sizeof(value));
+}
+
+bool child_storage_lifecycle() {
+    using namespace fw_enemy;
+    alignas(void*) std::array<std::uint8_t,hive_bytes+16> state{};
+    alignas(void*) std::array<std::uint8_t,0x100> unit{};
+    alignas(void*) std::array<std::uint8_t,0x50> self{};
+    alignas(void*) std::array<std::uint8_t,0x10> ref{};
+    auto* p=state.data();
+    state.fill(0x5a);
+    store_ptr(p,0,unit.data());
+    store_ptr(unit.data(),0xcc,self.data());
+    native_field<int>(self.data(),0xc)=0xb5;
+    store_ptr(self.data(),0x2c,ref.data());
+    store_ptr(ref.data(),8,p);
+    native_field<int>(ref.data(),4)=native_hive_bytes;
+    native_field<std::uint32_t>(p,0x18)=0;
+    int& count=native_field<int>(p,0x144);
+    reset_children(p,self.data());
+    auto add=[&](int id) {
+        if(!can_register(p)) return false;
+        child_id(p,count)=id;
+        ++count;
+        return true;
+    };
+    for(int id=1;id<=40;++id) if(!add(id)) return false;
+    if(add(41)||storage_capacity(p)!=40) return false;
+    for(int i=0x1e8;i<hive_bytes+16;++i) if(p[i]!=0x5a) return false;
+    native_field<int>(ref.data(),4)=hive_bytes;
+    native_field<std::uint32_t>(p,0x18)=protected_designators;
+    if(can_register(p)) return false;
+    native_field<std::uint32_t>(p,0x18)=0;
+    store_ptr(ref.data(),8,unit.data());
+    if(can_register(p)) return false;
+    store_ptr(ref.data(),8,p);
+    if(storage_capacity(p)!=80) return false;
+    store_ptr(unit.data(),0xcc,nullptr);
+    if(can_register(p)) return false;
+    {
+        InitialWave outer(p,self.data());
+        if(!can_register(p)) return false;
+        {
+            InitialWave nested(p,nullptr);
+            if(can_register(p)) return false;
+        }
+        if(!can_register(p)) return false;
+    }
+    if(can_register(p)) return false;
+    store_ptr(unit.data(),0xcc,self.data());
+    for(int pass=0;pass<3;++pass) {
+        reset_children(p,self.data());
+        if(count!=0) return false;
+        for(int i=40;i<80;++i) if(child_id(p,i)!=0) return false;
+        for(int id=1;id<=80;++id) if(!add(id)) return false;
+        if(add(81)||remove_child(p,self.data(),999)||count!=80) return false;
+        if(!remove_child(p,self.data(),40)||child_id(p,39)!=41||
+           child_id(p,78)!=80||child_id(p,79)!=0||!add(81)) return false;
+        if(!remove_child(p,self.data(),81)||count!=79) return false;
+        for(int k=1;k<=80;++k) {
+            if(k==40) continue;
+            if(child_id(p,0)!=k||!remove_child(p,self.data(),k)) return false;
+        }
+        if(count||remove_child(p,self.data(),1)) return false;
+        for(int i=0x1e8;i<native_hive_bytes;++i) if(p[i]!=0x5a) return false;
+        for(int i=hive_bytes;i<hive_bytes+16;++i) if(p[i]!=0x5a) return false;
+    }
+    return true;
+}
+
+bool scenario_admission() {
+    using namespace fw_enemy;
+    alignas(void*) std::array<std::uint8_t,0x280> manager{};
+    auto* mgr=manager.data();
+    std::vector<std::uint8_t> slots(expanded_pools.units*unit_stride);
+    native_field<int>(mgr,0x90)=expanded_pools.units;
+    store_ptr(mgr,0xa4,slots.data());
+    auto type=[&](int i,int value) {
+        native_field<int>(slots.data(),i*unit_stride+0x1c)=value;
+    };
+    // Include all species, workers, and records outside the original pool.
+    // No nest counters are supplied. Initial placements already cost slots.
+    for(int i=0;i<999;++i) type(i*4,13+i%16);
+    type(1,12);type(2,29);type(3,hive_type);
+    int free_units=200,free_models=200,remaining=0;
+    auto first=[&](void* list)->void* {
+        remaining=list==mgr+4?free_units:free_models;
+        return remaining?list:nullptr;
+    };
+    auto next=[&](void* list,void*)->void* {return --remaining?list:nullptr;};
+    int observed=0;
+    auto admit=[&](int limit,bool scripted=false) {
+        return spawn_allowed(mgr,limit,scripted,first,next,&observed);
+    };
+    Census progress{};
+    if(!admit(1000)||observed!=999||progress.milestone(observed)!=900||
+        progress.milestone(98)!=0||progress.milestone(999)!=0) return false;
+    for(int kind:{0x12,0x17}) {
+        if(counter_allows(false,false,kind)||!counter_allows(true,false,kind)||
+           !admit(867,true)||observed!=999) return false;
+    }
+    if(counter_allows(true,false,0)||counter_allows(true,false,29)||
+       !counter_allows(false,true,0)) return false;
+    if(!admit(1000)||admit(999)||admit(160)||!admit(160,true)) return false;
+    for(int species=13;species<=28;++species) {
+        type(3999,species);
+        if(admit(1000)||admit(1200)||admit(1000,true)||admit(867,true)||observed!=1000) return false;
+        if(progress.milestone(observed)!=(species==13?1000:0)) return false;
+        type(3999,0xd6);
+        if(!admit(1000)) return false;
+    }
+    free_units=128;
+    if(admit(1000)||!admit(1000,true)) return false;
+    free_units=129;free_models=128;
+    if(admit(1000)||!admit(1000,true)) return false;
+    free_models=129;
+    if(!admit(1000)) return false;
+    free_units=0;
+    if(admit(1000,true)) return false;
+    return !world_has_room(nullptr,4000,1000)&&!world_has_room(slots.data(),4001,1000)&&
+           !world_has_room(slots.data(),0,1000)&&classic_pools.extra_bytes()==0&&
+           expanded_pools.extra_bytes()==37*mib;
+}
 
 bool runtime_owned_subspace_unchanged() {
     // Every byte outside the seven quota/timer/budget words and unit radius
@@ -129,8 +257,8 @@ int main() {
     for(int stage=0;stage<=final_stage;++stage) {
         if(campaign_stage(missions[static_cast<std::size_t>(stage)])!=stage) return 16;
         const auto p=pressure(stage);
-        if(p.passive<6||p.alert<24||p.alert>native_child_limit||p.special>native_child_limit||
-           p.live_limit<160||p.live_limit>500||p.combat_ms<550||p.passive_ms<2000) return 17;
+        if(p.passive<6||p.alert<24||p.alert>child_limit||p.special>child_limit||
+           p.live_limit<160||p.live_limit>1000||p.combat_ms<550||p.passive_ms<2000) return 17;
         if(stage>0) {
             const auto prior=pressure(stage-1);
             if(p.live_limit<=prior.live_limit||p.passive<prior.passive||p.alert<prior.alert||
@@ -158,10 +286,11 @@ int main() {
     if(campaign_stage("c3m7")!=19||campaign_stage("ENDGAME")!=19||
        campaign_stage("C1M1C")!=0||campaign_stage("C3M7-extra")!=0||
        campaign_stage("FW7K01")!=19||campaign_stage("FW1K01")!=0||
-       tune_live_limit(900,true,19)!=500||tune_live_limit(900,false,19)!=900) return 24;
+       tune_live_limit(900,true,19)!=1000||tune_live_limit(1100,true,19)!=1000||
+       tune_live_limit(1100,false,19)!=1100) return 24;
     const auto final=pressure(19);
-    if(final.passive!=12||final.alert!=36||final.special!=36||final.finite_budget!=500||
-       final.passive_ms!=2000||final.combat_ms!=550||final.live_limit!=500) return 25;
+    if(final.passive!=24||final.alert!=72||final.special!=72||final.finite_budget!=1000||
+       final.passive_ms!=2000||final.combat_ms!=550||final.live_limit!=1000) return 25;
 
     // Real state-field adapter for the native 0x21a damage-query hook.
     alignas(void*) std::array<std::uint8_t,0x200> state{};
@@ -206,10 +335,12 @@ int main() {
     native_field<int>(state.data(),0x1e8)=15000;native_field<int>(state.data(),0x1ec)=10000;
     native_field<int>(state.data(),0x1f0)=20000;native_field<float>(unit.data(),0x88)=60.f;
     apply_loaded_hive(state.data(),true,19);
-    if(native_field<int>(state.data(),0x134)!=12||native_field<int>(state.data(),0x138)!=36||
-       native_field<int>(state.data(),0x13c)!=36||native_field<int>(state.data(),0x140)!=500||
+    if(native_field<int>(state.data(),0x134)!=24||native_field<int>(state.data(),0x138)!=72||
+       native_field<int>(state.data(),0x13c)!=72||native_field<int>(state.data(),0x140)!=1000||
        native_field<int>(state.data(),0x1ec)!=550||native_field<std::uint32_t>(state.data(),0x18)!=flags||
        native_field<int>(state.data(),0xc)!=2) return 32;
-    std::puts("Hive pressure policy: baseline to 500 live cap, 20 missions, native controls, and Fort Smith Hopper damage guards passed.");
+    if(!child_storage_lifecycle()) return 33;
+    if(!scenario_admission()) return 34;
+    std::puts("Hive pressure passed: 20 missions, 80 child IDs, 1000 insects across the world, pool reserves and Hopper guards.");
     return 0;
 }

@@ -2,11 +2,11 @@
 
 | Component | Origin |
 | --- | --- |
-| Public baseline | [re-stta 0.3.1](https://github.com/maluramichael/re-stta/tree/86b09fb9666b5cdabc0cf05d503260a80d25c5e6) by Michael Malura |
+| Public baseline | [re-stta 0.3.2](https://github.com/maluramichael/re-stta/tree/4de6dc5cdf23a97ae2becd38c508d2681d1135b1) by Michael Malura |
 | Fullscreen pointer adaptation | [re-stta upstream change](https://github.com/maluramichael/re-stta/commit/c1192257c1a46a6ca3a60e8fe2dec9a15a73c3a5) |
-| Cumulative revision | `d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5` · build 141 |
+| Cumulative revision | `5bdf09fef0fd12d75a53331079487fc848835a06` · build 158 |
 | Default renderer | `overlay/modern/` includes the host, Win32 interface, CMake files and component credits |
-| Updater | English 3.2.0, anonymous public Releases only |
+| Updater | English 3.3.0, anonymous public Releases only |
 
 `source-inputs.json` identifies the overlay and renderer by SHA-256,
 size and Git blob ID. `distribution-inputs.json` inventories the public

@@ -169,14 +169,26 @@ def apply_platoon_core(root: Path, change: Callable[[str, str, str], None]) -> N
         ("    const int mc = at(obj, 0x94);",
          "    fw031::platoon::clear_mission_results();\n    const int mc = at(obj, 0x94);"),
         ("ebx < 0x39", "ebx < " + total),
+        ("        add_slot_block_4b1470(u, buf);",
+         "        add_slot_block_4b1470(u, buf);\n"
+         "        fw031::platoon::begin_health(ebx - fw031::platoon::reserve_count, at(o, 0x10), buf[3], o);"),
     ])
     function("text_4f.cpp", "4f2640", [
         ("if (idx >= 0x24)", "if (fw031::platoon::deployed_slot_valid(idx))"),
-        ("reinterpret_cast<void*>(0x5b7bdc + (idx - 0x24) * 0x20)",
-         "fw031::platoon::mission_result(idx - fw031::platoon::reserve_count)"),
+        ("                std::memcpy(reinterpret_cast<void*>(0x5b7bdc + (idx - 0x24) * 0x20), s + 0x158, 0x20);",
+         """                const int deployed_index = idx - fw031::platoon::reserve_count;
+                const int actor_id = at(s, 0x10);
+                const bool valid = actor_id == at(node, 0x40) && !(at<uint8_t>(node, 0x44) & 2);
+                fw031::platoon::sample_health(deployed_index, actor_id, valid ? at<float>(s, 0x84) : 0.f);
+                std::memcpy(fw031::platoon::mission_result(deployed_index), s + 0x158, 0x20);"""),
     ])
-    for address in ("4f26b0", "4f1740"):
-        function("text_4f.cpp", address, [("i < 0x15", "i < " + deployed)])
+    function("text_4f.cpp", "4f26b0", [
+        ("i < 0x15", "i < " + deployed),
+        ("        if (n) unit_copy_block_158_4f2640(a, n);",
+         """        if (!n || !unit_copy_block_158_4f2640(a, n))
+            fw031::platoon::missing_health(i, n ? at(n, 0x40) : 0, n ? at<uint8_t>(n, 0x44) : 0u);"""),
+    ])
+    function("text_4f.cpp", "4f1740", [("i < 0x15", "i < " + deployed)])
     function("text_4f.cpp", "4f3470", [("off < 0x248", "off < fw031::platoon::upgrade_offset")])
     function("text_49.cpp", "497ba0", [("off < 0x248", "off < fw031::platoon::upgrade_offset")])
     function("text_49.cpp", "496f30", [
