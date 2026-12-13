@@ -60,8 +60,8 @@ with this mod and its notices. No broader waiver of artwork or third-party
 rights is made here.
 
 The release's asset hashes and build-input identities are recorded in
-`source-inputs.json` and `release.json`. The v0.1.9 runtime ZIP preserves
-the exact accepted `4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb` artifact bytes.
+`source-inputs.json` and `release.json`. The v0.1.10 runtime ZIP preserves
+the exact accepted `f523bc0121303c6ccb3ce4c0d1f6ee855a580d62` artifact bytes.
 Source preparation and publication do not repaint or re-encode that package.
 
 ## Arsenal & Doctrine artwork

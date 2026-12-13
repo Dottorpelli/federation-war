@@ -3,6 +3,18 @@
 int main() {
     constexpr unsigned w=640,h=360;
     using namespace fw::modern;
+    BridgeBudget budget;
+    budget.select(2560,1440);
+    for(unsigned i=0;i<24u;++i)
+        if(budget.record(i<17u?40000:12000)) return 10;
+    for(unsigned i=0;i<23u;++i)
+        if(budget.record(i<17u?15000:8000)) return 11;
+    if(!budget.record(15000)||!budget.native) return 12;
+    budget.select(2560,1440);
+    if(!budget.native||budget.record(1000)) return 13;
+    budget.select(1440,1080);
+    if(budget.native||budget.slow||budget.samples) return 14;
+    std::puts("Adaptive DLSS: sustained cost, transient spikes and resolution reset passed.");
     bool ok=false;
     for(unsigned i=0;i<1000u&&!ok;++i) {
         ok=ready(w,h);

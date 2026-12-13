@@ -17,7 +17,7 @@ using Surface = IDirectDrawSurface7;
 // Do not infer steady DLSS operation from a one-off successful frame.
 // Each scene contributes to a bounded reporting window even if NGX never runs.
 enum class Boundary { end_scene, registered_hud, physical_hud };
-enum class Skip { none, camera, changed, overlay, host, backoff, target, transfer };
+enum class Skip { none, camera, changed, overlay, host, backoff, target, transfer, native };
 struct Scene {
     void* owner = nullptr;
     void* device = nullptr;
@@ -46,17 +46,18 @@ struct History {
         return s.owner==owner && s.color==color && s.z==z && s.width==width && s.height==height;
     }
 };
+inline BridgeBudget& budget() noexcept { static BridgeBudget b; return b; }
 inline History& history() noexcept { static History value; return value; }
 struct Continuity {
     unsigned count=0, rendered=0, reduced=0, physical=0, registered=0, at_end=0;
     unsigned camera=0, changed=0, overlay=0, host=0, backoff=0, target=0, transfer=0;
-    unsigned vertices=0, scale=0, idle=0;
+    unsigned vertices=0, scale=0, idle=0, native=0;
     void flush() noexcept {
         if (!count) return;
         char line[240]{};
         std::snprintf(line,sizeof line,
-            "DLSS window | scenes=%u ok=%u reduced=%u physical=%u root=%u end=%u no_camera=%u mixed=%u early_hud=%u host=%u backoff=%u target=%u transfer=%u early_vb=%u scale=%u",
-            count,rendered,reduced,physical,registered,at_end,camera,changed,overlay,host,backoff,target,transfer,vertices,scale);
+            "DLSS window | scenes=%u ok=%u reduced=%u physical=%u root=%u end=%u no_camera=%u mixed=%u early_hud=%u host=%u backoff=%u target=%u transfer=%u early_vb=%u scale=%u native=%u",
+            count,rendered,reduced,physical,registered,at_end,camera,changed,overlay,host,backoff,target,transfer,vertices,scale,native);
         client::log(line);
         *this={};
     }
@@ -76,6 +77,7 @@ struct Continuity {
             else ++at_end;
         } else {
             switch (s.reason) {
+                case Skip::native: ++native; break;
                 case Skip::camera: ++camera; break;
                 case Skip::changed: ++changed; break;
                 case Skip::overlay: ++overlay; break;
@@ -141,6 +143,28 @@ inline void world(void* owner, const float* view) noexcept {
     s.z = field<Surface*>(owner,0x36c);
     s.width = field<unsigned>(owner,0x3ac);
     s.height = field<unsigned>(owner,0x3b0);
+    if (client::adaptive() && fw::modern::extent(s.width,s.height)) {
+        auto& b=budget();
+        if (b.width!=s.width || b.height!=s.height) {
+            b.select(s.width,s.height);
+            char size[112]{};
+            std::snprintf(size,sizeof(size),"Adaptive DLSS | output %ux%u | checking scene cost",s.width,s.height);
+            client::log(size);
+        }
+        if (b.native) { s.reason=Skip::native;return; }
+        // A world batch already queued at full density cannot be retroactively
+        // reduced. Keep its exact pixels instead of sampling down and back up.
+        density::Extent logical{};
+        s.early_vertices=raster::pass().early;
+        s.incompatible_scale=!s.early_vertices && (!field<void*>(owner,0x164) ||
+            !raster::logical_extent(owner,{static_cast<int>(s.width),static_cast<int>(s.height)},logical));
+        if (s.early_vertices||s.incompatible_scale) {
+            s.reason=Skip::native;
+            notice(s.early_vertices?"Native scene: world vertices already committed":
+                                    "Native scene: incompatible native or SceneHD transform");
+            return;
+        }
+    }
     // Capture the mission projection before any overlay changes render state.
     // 0x1000ca70 uses RHW=k/Z and normalized depth a-b*RHW.
     const auto* vp = &d3d::global<float>(0x100baa94);
@@ -232,13 +256,18 @@ inline void try_reduce(Scene& s) noexcept {
     if (prev.streak<3u || !prev.same(s) || s.early_hud || s.mixed ||
         !dimensions(s) || !legacy_camera(s.camera) || !bound(s)) return;
     auto* const slot=client::link().staging();
-    if (!slot || slot->width!=s.width || slot->height!=s.height ||
+    if (!slot || slot->width!=s.width || slot->height!=s.height) return;
+    if (slot->source_width<320u || slot->source_height<200u ||
         slot->source_width>=s.width || slot->source_height>=s.height ||
-        slot->source_width<s.width/2 || slot->source_height<s.height/2) return;
+        slot->source_width<s.width/2 || slot->source_height<s.height/2) {
+        if (client::adaptive()) s.reason=Skip::native;
+        return;
+    }
     const auto jx=jitter(prev.phase,2),jy=jitter(prev.phase,3);
     if (!raster::arm(s.owner,slot->source_width,slot->source_height,jx,jy)) {
         s.early_vertices=raster::pass().early;
         s.incompatible_scale=!s.early_vertices;
+        if (client::adaptive()) s.reason=Skip::native;
         notice(s.early_vertices?"Keeping full raster: world vertices already committed":
                               "Keeping full raster: incompatible native or SceneHD transform");
         return;
@@ -416,6 +445,7 @@ inline bool eligible(void* owner, Boundary boundary=Boundary::end_scene) noexcep
     if (!dimensions(s)) { s.reason=Skip::target;return false; }
     s.attempted=true;
     s.boundary=boundary;
+    if (!s.low_width && s.reason==Skip::native) return false;
     s.reason=Skip::transfer;
     if (s.low_width) return true; // Always finish a reduced raster, including host failures.
     auto& gate=access_state();
@@ -440,7 +470,11 @@ inline void resolve_before_hud(Stop stop,Start start) noexcept {
     const auto z=describe(s.z,s,depth)?zformat(depth):ZFormat{};
     auto* const slot=client::link().staging();
     if ((!slot||!z.bytes) && !s.low_width) { notice("No scene slot or unsupported depth format"); return; }
-    LARGE_INTEGER before{},after{},frequency{};
+    LARGE_INTEGER before{},after{};
+    static const long long ticks_per_second=[] {
+        LARGE_INTEGER frequency{};
+        return QueryPerformanceFrequency(&frequency)?frequency.QuadPart:0LL;
+    }();
     QueryPerformanceCounter(&before);
     if (stop(s.owner)!=1) { notice("D3D7 EndScene failed"); return; }
     const char* error=nullptr;
@@ -471,19 +505,37 @@ inline void resolve_before_hud(Stop stop,Start start) noexcept {
         if (prev.streak<3u) ++prev.streak;
         if (s.low_width) ++prev.phase;
         static unsigned composited=0,window=0,reduced=0;
-        static long long ticks=0;
+        static long long ticks=0,end_ticks=0;
+        static unsigned ends=0;
         QueryPerformanceCounter(&after);
-        ticks+=after.QuadPart-before.QuadPart;
+        const auto elapsed=after.QuadPart-before.QuadPart;
+        if (client::adaptive() && ticks_per_second>0 && before.QuadPart>0 && elapsed>0 &&
+            elapsed<=ticks_per_second*60 && budget().record(elapsed*1000000LL/ticks_per_second)) {
+            char info[192]{};
+            std::snprintf(info,sizeof(info),"Adaptive DLSS | native %ux%u next frame | bridge above 12 ms for at least 18/24 frames",
+                          s.width,s.height);
+            client::log(info);
+        }
+        ticks+=elapsed;
+        if(s.boundary==Boundary::end_scene) {
+            end_ticks+=after.QuadPart-before.QuadPart;
+            ++ends;
+        }
         ++window;
         if (s.low_width) ++reduced;
-        if (++composited==1u || composited%240u==0u) {
+        if (++composited==1u || composited%240u==0u || budget().native) {
             char info[200]{};
-            QueryPerformanceFrequency(&frequency);
-            const auto us=frequency.QuadPart>0?ticks*1000000/(frequency.QuadPart*window):0;
+            const auto us=ticks_per_second>0?ticks*1000000/(ticks_per_second*window):0;
             std::snprintf(info,sizeof(info),"DLSS Quality composited before HUD | frames=%u %ux%u reduced=%u/%u mean_bridge_us=%lld",
                           composited,s.width,s.height,reduced,window,us);
             client::log(info);
-            ticks=0;window=0;reduced=0;
+            const auto mean_us=[](long long sum,unsigned n) {
+                return n&&ticks_per_second>0?sum*1000000/(ticks_per_second*n):0LL;
+            };
+            std::snprintf(info,sizeof(info),"DLSS timing | hud_frames=%u hud_us=%lld end_frames=%u end_us=%lld",
+                          window-ends,mean_us(ticks-end_ticks,window-ends),ends,mean_us(end_ticks,ends));
+            client::log(info);
+            ticks=0;window=0;reduced=0;ends=0;end_ticks=0;
         }
     }
 }

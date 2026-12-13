@@ -1,7 +1,7 @@
 # Install Federation War
 
-Use **FW Updater 3.1.3** for G7.3. Replace an older updater manually.
-Choose **OPEN LOCAL ZIP** to verify a downloaded `Federation-War-v0.1.9.zip`
+Use **FW Updater 3.1.4** for G7.6. Replace an older updater manually.
+Choose **OPEN LOCAL ZIP** to verify a downloaded `Federation-War-v0.1.10.zip`
 before installation. The public release list only displays published versions.
 The core works without the optional x64 renderer. If a separate renderer is
 already installed, set `DLSS=0` under `[Renderer]` in `FederationWar/visuals.ini`
@@ -22,16 +22,35 @@ established by this release. The mod does not supply the retail executable,
 
 ## Recommended: public updater
 
-1. Download `FW-Updater.exe` 3.1.3 from the
+1. Download `FW-Updater.exe` 3.1.4 from the
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest),
    replacing your older public updater executable.
 2. Use **BROWSE** to select your existing re-stta game installation.
-3. Use **REFRESH LIST** and choose **v0.1.9 — Federation War G7.3**. Its runtime
-   revision is **4ed5b65**.
+3. Use **REFRESH LIST** and choose **v0.1.10 — Operation Steady View**. Its runtime
+   revision is **f523bc0**.
 4. Use **VERIFY SELECTED** to download and validate that exact package.
 5. Close the game and launcher, review the changes and use **INSTALL SELECTED**.
    The updater backs up changed files and snapshots current campaign saves.
-6. Use **LAUNCH STTA** or your existing re-stta launcher.
+6. Choose **START RE-STTA**, select your resolution and UI scale, then press
+   **Play**. Look for **Federation War G7.6 #137** in the main menu.
+
+On a standard installation this opens the installed re-stta settings window.
+If the button still reads **LAUNCH STTA**, replace the old updater and check
+the shortcut you opened. Manual installations without the settings window
+retain the direct launch path. The activity log names the executable used.
+
+## Display settings
+
+With a valid saved launcher profile, re-stta controls the game resolution.
+Changing the original in-game resolution no longer overrides that choice.
+Full screen uses a borderless window at the Windows desktop resolution.
+For 4K, set the desktop and launcher to 3840×2160. The menu keeps its 4:3
+layout within 2880×2160 and widescreen missions can use the full display.
+Window mode keeps its usual resize behavior. To restore legacy mode switching,
+set `StableDisplay=0` under `[HUD]` in `FederationWar/ui.ini` and restart.
+The legacy path also applies with `Detail=0` or an invalid launcher profile.
+The display entries in `FederationWar/renderer.log` distinguish logical size,
+raster, monitor and visible image dimensions.
 
 Refreshing the list, choosing a version and verifying a package do not install
 files. Changing the folder or selected version clears the prepared install.
@@ -79,12 +98,12 @@ Useful settings, applied after restarting the game:
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.9.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.10.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.9.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.10.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and

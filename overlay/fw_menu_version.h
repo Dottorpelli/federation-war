@@ -4,7 +4,7 @@
 // native tests and stta-re.dll. No file reads, string formatting or allocations
 // at draw time. The original game's four-byte version field is never changed.
 namespace fw031::menu {
-inline constexpr char label[] = "Federation War G7.3@BUILD@";
+inline constexpr char label[] = "Federation War G7.6@BUILD@";
 
 struct Footer {
     float right;

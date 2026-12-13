@@ -1,21 +1,25 @@
-# Federation War v0.1.9 — Operation Clear Sight
+# Federation War v0.1.10 — Operation Steady View
 
 A cumulative Windows mod for **Starship Troopers: Terran Ascendancy** running on
 [re-stta 0.3.1](https://github.com/maluramichael/re-stta/releases/tag/v0.3.1).
 You need the original game data and an existing working installation.
 
-The trooper profile has clearer Stats, Bonus and Skills tabs. Point at an award
-to read its description and bonus. The fullscreen menu uses corrected pointer
-mapping and shows the game version beside **Federation War G7.3 #134**.
-Mission shadows reuse terrain work. Older career, equipment, research, squad
-and HD interface improvements are included.
+Lead up to four squads through the original campaign. Develop your troopers
+across missions, research equipment and specialize their roles. Their profiles
+show skill progress, stat bonuses and medal tooltips.
+
+**Operation Steady View** uses the resolution and UI scale saved in re-stta.
+Full screen uses a desktop-sized borderless window to avoid mode switches
+between the 4:3 menu and widescreen missions, including at 4K.
+The main menu shows **Federation War G7.6 #137**.
 
 ## Play
 
-Close the game and launcher. Use the English **FW Updater 3.1.3** to
-select your existing game folder and verify the update. Choose **OPEN LOCAL ZIP**
-for a downloaded `Federation-War-v0.1.9.zip` or **REFRESH LIST** for published versions.
-Check the selected build, install it, then use the usual launcher.
+Close the game and your old updater. Get [FW Updater 3.1.4](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.10/FW-Updater.exe)
+and replace the old executable. Select your existing game folder and choose
+**REFRESH LIST**, then **v0.1.10**. You can also use **OPEN LOCAL ZIP** with
+the downloaded game ZIP. Verify and install, then choose **START RE-STTA**
+and press **Play** in the settings window.
 
 The core runs on the native rendering path. The optional x64 renderer and
 NVIDIA binaries are separate from the public game update. The updater does

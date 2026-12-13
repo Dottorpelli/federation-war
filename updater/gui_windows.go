@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -941,19 +940,21 @@ func onCommand(id, notification int) {
 			alert(e.Error())
 			return
 		}
-		launcher, e := nativeLauncherPath(r)
+		c, e := gameCommand(r)
 		if e != nil {
 			alert(e.Error())
 			return
 		}
-		c := exec.Command(launcher)
-		c.Dir = r
 		if e = c.Start(); e != nil {
 			alert(e.Error())
 			return
 		}
 		go c.Wait()
-		appendLog("STTA launcher started.")
+		if filepath.Base(c.Path) == displayLauncher {
+			appendLog("Opened restta-launcher.exe. Choose Play to apply your display settings.")
+		} else {
+			appendLog("Direct launch: " + filepath.Base(c.Path) + " (re-stta settings dialog unavailable).")
+		}
 	}
 }
 func buildUI() {
@@ -980,7 +981,7 @@ func buildUI() {
 	remoteLabel = txt("Not verified", 465, 325, 390, 26, fontBody)
 	button(idCheck, "01   VERIFY SELECTED", 28, 371, 263, 45)
 	button(idInstall, "02   INSTALL SELECTED", 303, 371, 280, 45)
-	button(idLaunch, "03   LAUNCH STTA", 595, 371, 277, 45)
+	button(idLaunch, "03   START RE-STTA", 595, 371, 277, 45)
 	statusLabel = txt("READY", 28, 430, 844, 24, fontButton)
 	progressLabel = txt("Choose a version, then verify its package", 28, 477, 844, 21, fontSmall)
 	txt("UPDATE LOG", 28, 507, 420, 21, fontSmall)

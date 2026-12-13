@@ -64,6 +64,14 @@ static void check_medal_tips() {
 }
 
 int main() {
+    using fw031::ammunition_damage::flight_window;
+    for(int id=0;id<220;++id) {
+        assert(flight_window(id,8000,false)==8000);
+        assert(flight_window(id,8000,true)==((id>=86&&id<=88)?16000:8000));
+    }
+    assert(flight_window(87,12500,true)==25000);
+    assert(flight_window(86,-1,true)==-1 && flight_window(88,0,true)==0);
+    assert(flight_window(87,0x40000000,true)==0x40000000);
     check_medal_tips();
     using namespace fw031;
     namespace ar=arsenal;

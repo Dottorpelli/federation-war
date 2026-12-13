@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Prepared draft release tag, for example v0.1.9'
+        description: 'Prepared draft release tag, for example v0.1.10'
         required: true
         type: string
 
@@ -63,6 +63,10 @@ jobs:
         run: |
           python -m pip install Pillow==11.3.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Generated CMake lines can use CRLF on a Windows checkout.
+          $env:GIT_CONFIG_COUNT = '1'
+          $env:GIT_CONFIG_KEY_0 = 'core.whitespace'
+          $env:GIT_CONFIG_VALUE_0 = 'cr-at-eol'
           python tools/build_runtime.py --work build-release-validation 2>&1 | Tee-Object -FilePath native-windows-tests.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Verify the optional D3D11 host and Win32 transport without the NVIDIA SDK
@@ -120,11 +124,12 @@ jobs:
           require(len(programs) == len(set(programs)) == metadata["windows_runtime_test_programs"] and built["passed_test_programs"] == programs, "Native regression inventory is incomplete")
           native = Path("native-windows-tests.log").read_text(encoding="utf-8-sig")
           require(re.search(r"(?im)\b(?:warning|error) (?:C|LNK)\d+|fatal error|##\[error\]", native) is None, "Native compiler warnings or errors were reported")
+          require("FW stable display tests passed:" in native, "Stable display regression did not run")
           publisher = Path("publisher-windows-tests.log").read_text(encoding="utf-8-sig")
-          require(re.search(r"(?m)^test_actual_g73_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
+          require(re.search(r"(?m)^test_actual_g76_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
           updater = Path("updater-windows-tests.log").read_text(encoding="utf-8-sig")
           passed = re.findall(r"(?m)^--- PASS: (\w+) \(", updater)
-          required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock", "TestG73PublicCoreCompatibility"}
+          required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock", "TestG73PublicCoreCompatibility", "TestG76PublicCoreCompatibility", "TestInstalledDisplayLauncher", "TestDisplayLauncherProcess"}
           require(required <= set(passed), "Actual package, rollback or native updater tests were skipped")
           exe = Path("review-updater/FW-Updater.exe")
           require(metadata["updater_validation"]["binary"] == {"name": "FW-Updater.exe", "sha256": sha(exe), "size": exe.stat().st_size}, "Reproduced updater differs from reviewed metadata")

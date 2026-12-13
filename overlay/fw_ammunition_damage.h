@@ -3,6 +3,10 @@
 #include <cmath>
 
 namespace fw031::ammunition_damage {
+// Only the three AF projectile variants in the pinned game catalog.
+constexpr int flight_window(int type,int ms,bool active) noexcept {
+    return active && type>=86 && type<=88 && ms>0 && ms<=0x3fffffff ? ms*2 : ms;
+}
 // Original game entity categories; do not infer ownership of detached
 // projectiles from a shared unit type, side number or notification recipient.
 constexpr bool compatible(int weapon,unsigned source_flags,unsigned target_flags) noexcept {

@@ -89,7 +89,7 @@ repository write authorization. Never put tokens or credentials in source,
 release metadata, logs or packages.
 
 After publication, verify anonymous discovery through both `/releases/latest`
-and `/releases/tags/v0.1.9`, then verify the public updater can list and select
+and `/releases/tags/v0.1.10`, then verify the public updater can list and select
 the release and download its expected package. Check the returned tag, runtime
 commit and asset hashes. A successful build or an accessible release page alone
 does not prove that the updater's release feed has been refreshed.

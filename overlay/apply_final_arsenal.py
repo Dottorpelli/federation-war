@@ -7,6 +7,46 @@ def apply_final_arsenal(root,change):
     for name in ("fw_ammunition_damage.h","fw_dossier.h","fw_dossier_geometry.h","fw_dossier_text.h",
                  "fw_medal_tip.h","fw_dossier_ui.h"):
         (root/"src/re/game"/name).write_bytes((here/name).read_bytes())
+    # AF uses the same four timer arguments for targeted and ground shots.
+    # Extend only its expiry, preserving native collision and victim selection.
+    path="src/re/game/text_w24_3.cpp"
+    change(path,'#include "switch_tables.h"', '#include "switch_tables.h"\n#include "fw_career_runtime.h"\n#include "fw_ammunition_damage.h"')
+    timer='auto* const timer_ms_add_e0_537530 = re::orig<void* __cdecl(int, int, int*, int)>(0x537530);'
+    change(path,timer,timer+"""
+__declspec(noinline) void* __cdecl fw_af_timer(void* obj,int receiver,int ms,int* context,int flags) {
+    const int type=obj?fw031::field<int>(obj,0x1c):-1;
+    const int window=fw031::ammunition_damage::flight_window(type,ms,fw031::enabled());
+    if(window!=ms) re::log("FW FLIGHT: type=%d native_ms=%d allowed_ms=%d",type,ms,window);
+    return timer_ms_add_e0_537530(receiver,window,context,flags);
+}
+__declspec(noinline) void __cdecl fw_af_impact(void* state) {
+    void* obj=fw031::field<void*>(state,0);
+    if(!obj||!fw031::enabled()) return;
+    const int type=fw031::field<int>(obj,0x1c);
+    if(type>=86&&type<=88)
+        re::log("FW FLIGHT: type=%d expired=%d candidates=%u",type,fw031::field<int>(state,0x24),
+                fw031::field<unsigned>(obj,0xf4));
+}
+""")
+    for label in ('L_45854b','L_45862a'):
+        change(path,label+""":
+        call dword ptr [timer_ms_add_e0_537530]
+        mov dword ptr [esi + 0x28], eax
+        mov eax, dword ptr [esi + 0x3c]
+        add esp, 0x10""",label+""":
+        push dword ptr [esi]
+        call fw_af_timer
+        mov dword ptr [esi + 0x28], eax
+        mov eax, dword ptr [esi + 0x3c]
+        add esp, 0x14""")
+    anchor="""        xor edi, edi
+        cmp dword ptr [ecx + 0xf4], ebx
+        jbe L_457f9d"""
+    change(path,anchor,"""        push esi
+        call fw_af_impact
+        add esp, 0x4
+        mov ecx, dword ptr [esi]
+"""+anchor)
     path="src/re/game/text_4a.cpp"
     change(path,'#include "fw_arsenal_save.h"',
            '#include "fw_arsenal_save.h"\n#include "fw_ammunition_damage.h"\n#include "fw_command.h"')

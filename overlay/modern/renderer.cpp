@@ -33,6 +33,9 @@ class Renderer {
     ComPtr<ID3D11Device> device_;
     ComPtr<ID3D11DeviceContext> context_;
     Texture scene_,z_,target_,read_;
+    ComPtr<ID3D11ComputeShader> detail_;
+    ComPtr<ID3D11ShaderResourceView> reconstructed_;
+    ComPtr<ID3D11UnorderedAccessView> detailed_;
     Temporal temporal_;
     Ngx ngx_;
     Camera last_{};
@@ -50,6 +53,54 @@ class Renderer {
         Texture texture;
         require(SUCCEEDED(device_->CreateTexture2D(&desc,nullptr,texture.GetAddressOf())),"D3D11 texture unavailable");
         return texture;
+    }
+    // Reuse the otherwise idle full-size scene during a compact draw.
+    // No additional CPU readback. Clamp each correction to the neighborhood
+    // and eight code values so flat colors and hard silhouettes stay intact.
+    bool init_detail() {
+        static constexpr char shader[]=R"hlsl(
+Texture2D<float4> image : register(t0);
+RWTexture2D<unorm float4> dest : register(u0);
+[numthreads(8,8,1)]
+void main(uint3 id : SV_DispatchThreadID) {
+    uint w,h;
+    image.GetDimensions(w,h);
+    if(id.x>=w || id.y>=h) return;
+    int2 p=int2(id.xy);
+    float4 c=image.Load(int3(p,0));
+    if(id.x==0||id.y==0||id.x+1>=w||id.y+1>=h) {dest[p]=c;return;}
+    float3 l=image.Load(int3(p+int2(-1,0),0)).rgb;
+    float3 r=image.Load(int3(p+int2(1,0),0)).rgb;
+    float3 u=image.Load(int3(p+int2(0,-1),0)).rgb;
+    float3 d=image.Load(int3(p+int2(0,1),0)).rgb;
+    float3 lo=min(c.rgb,min(min(l,r),min(u,d)));
+    float3 hi=max(c.rgb,max(max(l,r),max(u,d)));
+    float3 gain=saturate(((hi-lo)*255.0-3.0)/12.0);
+    float3 correction=0.5*gain*(c.rgb-0.25*(l+r+u+d));
+    float3 result=clamp(c.rgb+clamp(correction,-8.0/255.0,8.0/255.0),lo,hi);
+    dest[p]=float4(result,c.a);
+}
+)hlsl";
+        ComPtr<ID3DBlob> code;
+        if(FAILED(D3DCompile(shader,sizeof(shader)-1,"FW detail",nullptr,nullptr,"main","cs_5_0",
+            D3DCOMPILE_ENABLE_STRICTNESS|D3DCOMPILE_OPTIMIZATION_LEVEL3,0,code.GetAddressOf(),nullptr))) return false;
+        return SUCCEEDED(device_->CreateShaderResourceView(target_.Get(),nullptr,reconstructed_.GetAddressOf())) &&
+            SUCCEEDED(device_->CreateUnorderedAccessView(scene_.Get(),nullptr,detailed_.GetAddressOf())) &&
+            SUCCEEDED(device_->CreateComputeShader(code->GetBufferPointer(),code->GetBufferSize(),nullptr,
+                                                   detail_.GetAddressOf()));
+    }
+    void apply_detail(unsigned width,unsigned height) {
+        auto* ctx=context_.Get();
+        auto* src=reconstructed_.Get();
+        auto* dst=detailed_.Get();
+        ctx->CSSetShader(detail_.Get(),nullptr,0);
+        ctx->CSSetShaderResources(0,1,&src);
+        ctx->CSSetUnorderedAccessViews(0,1,&dst,nullptr);
+        ctx->Dispatch((width+7u)/8u,(height+7u)/8u,1);
+        src=nullptr;dst=nullptr;
+        ctx->CSSetShaderResources(0,1,&src);
+        ctx->CSSetUnorderedAccessViews(0,1,&dst,nullptr);
+        ctx->CSSetShader(nullptr,nullptr,0);
     }
     void copy_rows(ID3D11Texture2D* staging,void* out,UINT pitch,UINT height) {
         D3D11_MAPPED_SUBRESOURCE map{};
@@ -95,11 +146,18 @@ public:
         }
         require(f.source_width&&f.source_height&&f.source_width<=f.width&&f.source_height<=f.height,
                 "Invalid temporal dimensions");
-        scene_=make(f.width,f.height,DXGI_FORMAT_R8G8B8A8_UNORM,D3D11_BIND_SHADER_RESOURCE);
+        scene_=make(f.width,f.height,DXGI_FORMAT_R8G8B8A8_UNORM,
+                    D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_UNORDERED_ACCESS);
         z_=make(f.width,f.height,DXGI_FORMAT_R32_FLOAT,D3D11_BIND_SHADER_RESOURCE);
         input_width_=f.source_width;input_height_=f.source_height;
         target_=make(f.width,f.height,DXGI_FORMAT_R8G8B8A8_UNORM,
                      D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_UNORDERED_ACCESS);
+        const bool detailReady=init_detail();
+        if(warp) require(detailReady,"Detail pass unavailable");
+        if(!warp) {
+            const auto used=std::strlen(f.detail);
+            std::snprintf(f.detail+used,sizeof(f.detail)-used," | detail=%s",detailReady?"on":"off");
+        }
         read_=make(f.width,f.height,DXGI_FORMAT_R8G8B8A8_UNORM,0);
         require(temporal_.initialize(device_.Get(),context_.Get(),f.width,f.height,f.source_width,f.source_height),
                 "Temporal input initialization failed");
@@ -125,7 +183,10 @@ public:
             require(ngx_.evaluate(temporal_.color(),temporal_.depth(),temporal_.motion(),
                 target_.Get(),jx,jy,reset,f.delta_ms),ngx_.status());
             context_->ClearState();
-            context_->CopyResource(read_.Get(),target_.Get());
+            if(compact && detail_) {
+                apply_detail(f.width,f.height);
+                context_->CopyResource(read_.Get(),scene_.Get());
+            } else context_->CopyResource(read_.Get(),target_.Get());
         }
         if(software_&&compact) {
             // Expand the WARP diagnostic pattern solely to test output layout.
@@ -135,6 +196,30 @@ public:
                 dst[y*f.width+x]=dst[(y*input_height_/f.height)*input_width_+x*input_width_/f.width];
         } else copy_rows(read_.Get(),output(&f),f.width*4u,f.height);
         first_=false;last_compact_=compact;last_=f.camera;phase_=(phase_+1u)%32u;
+    }
+    void verify_detail(Frame& f) {
+        // A flat field, soft transition, hard edge and alpha sentinel.
+        auto* data=rgb(&f);
+        const auto n=f.width*f.height;
+        for(unsigned i=0;i<n;++i) {
+            const auto x=i%f.width;
+            const auto v=x<40?20u:x==40?70u:x==41?170u:x<100?220u:0u;
+            data[i]=0x97000000u|v*0x010101u;
+        }
+        context_->UpdateSubresource(target_.Get(),0,nullptr,data,f.width*4u,0);
+        apply_detail(f.width,f.height);
+        context_->CopyResource(read_.Get(),scene_.Get());
+        copy_rows(read_.Get(),output(&f),f.width*4u,f.height);
+        for(unsigned i=0;i<n;++i) {
+            const auto x=i%f.width;
+            const auto out=output(&f)[i];
+            if(i>=f.width && i<n-f.width && (x==40||x==41)) {
+                const auto v=out&255u;
+                require(out==(0x97000000u|v*0x010101u) &&
+                        (x==40?(v>=62u&&v<70u):(v>170u&&v<=178u)),"Incorrect detail gain");
+            } else require(out==data[i],"Detail altered a flat field, border or hard edge");
+        }
+        std::puts("WARP detail check passed: soft edge, flat field, bounds, alpha and hard edge.");
     }
     void verify_inputs(const Frame& f,float expected) {
         const auto w=f.source_width,h=f.source_height;
@@ -199,6 +284,7 @@ int smoke(bool warp) {
         }
         if(layout&&warp) std::puts("Reduced raster, jitter, motion, reset and readback passed on WARP.");
     }
+    if(warp) renderer.verify_detail(frame);
     std::puts(warp?"WARP temporal inputs passed. No NVIDIA inference.":"Four NVIDIA DLSS evaluations passed.");
     return 0;
 }

@@ -8,6 +8,25 @@
 // Owned single-slot image exchange between the Win32 scene adapter
 // and the x64 D3D11 renderer. No native game or graphics pointers.
 namespace fw::modern {
+// Render-thread policy only. This is not part of the shared Frame ABI.
+// Commit to native before transforming the next frame, never mid-draw.
+// Ignore isolated slow frames and re-evaluate after a resolution change.
+struct BridgeBudget {
+    unsigned width=0,height=0,samples=0,slow=0;
+    bool native=false;
+    void select(unsigned w,unsigned h) noexcept {
+        if(width!=w||height!=h) *this={w,h,0,0,false};
+    }
+    bool record(long long us) noexcept {
+        if(native||us<=0) return false;
+        if(us>12000) ++slow;
+        if(++samples<24u) return false;
+        native=slow>=18u;
+        samples=slow=0;
+        return native;
+    }
+};
+
 struct Camera {
     float view[16]; // row vector world -> view, translation at [12..14]
     float sx,sy,cx,cy,a,b,k;

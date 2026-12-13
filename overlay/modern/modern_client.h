@@ -49,6 +49,11 @@ inline bool enabled() noexcept {
     return result;
 #endif
 }
+inline bool adaptive() noexcept {
+    static const bool result=GetPrivateProfileIntW(L"Renderer",L"AdaptiveDLSS",1,
+        L".\\FederationWar\\visuals.ini")!=0;
+    return result;
+}
 inline void log(const char* line) noexcept {
     if(enabled()) append_log(line);
 }

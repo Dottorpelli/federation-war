@@ -12,8 +12,8 @@ import sys
 
 UPSTREAM_URL = "https://github.com/maluramichael/re-stta.git"
 UPSTREAM_COMMIT = "86b09fb9666b5cdabc0cf05d503260a80d25c5e6"
-RUNTIME_COMMIT = "4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb"
-RUNTIME_BUILD = 134
+RUNTIME_COMMIT = "f523bc0121303c6ccb3ce4c0d1f6ee855a580d62"
+RUNTIME_BUILD = 137
 TESTS = (
     'fw_contact_shadow_tests',
     'fw_visual_lighting_tests',

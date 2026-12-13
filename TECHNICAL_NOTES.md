@@ -1,7 +1,7 @@
-# G7.3 build 134
+# G7.6 build 137
 
-The Win32 binaries and symbols belong to Windows run 49089251715,
-job 151001783119, revision `4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb`. Both PE CodeView identities are checked
+The Win32 binaries and symbols belong to Windows run 49095499790,
+job 151021459901, revision `f523bc0121303c6ccb3ce4c0d1f6ee855a580d62`. Both PE CodeView identities are checked
 against the matching PDB streams, including their GUID and age. The 185 files
 listed in `fw-update.json` include 165 project artwork files. The metadata
 file itself is the 186th regular ZIP member. The exact reviewed ZIP may also
@@ -19,7 +19,13 @@ modules and awards after saving.
 
 The prepublication gates rebuild the core, run the 58 native regression
 programs, validate the archive and require a reproducible Win32 updater.
-These checks do not replace interactive testing. Verify the mouse in exclusive
-fullscreen, tabs and medal text at your scale, terrain shadows during a
-mission and campaign save/load. Test an optional renderer separately on
-compatible hardware. No framerate or DLSS quality result is claimed here.
+The maintainer accepted G7.6 #137 after a playtest. Automated display
+checks cover 1080p, 1440p, UHD, pointer bounds and the legacy fallback.
+They do not measure performance on a physical 4K display.
+
+The launcher profile is read once per session. A temporary 640×480 menu
+request changes logical coordinates while the desktop stays at its current
+mode. HUD Detail=0 or StableDisplay=0 restores the previous behavior.
+The optional renderer avoids reducing already committed world geometry
+and falls back to native output if repeated transfer costs exceed budget.
+Hardware DLSS performance is outside the public validation suite.

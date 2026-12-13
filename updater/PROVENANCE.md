@@ -54,3 +54,8 @@ Version 3.1.3 extends the 3.1.2 English release updater with the reviewed
 G7.3 archive and DLL-pair identities. It keeps the 185-path package policy,
 anonymous public feed, installer journal and campaign compatibility checks.
 The game ZIP, optional renderer and updater executable remain separate.
+
+Version 3.1.4 adds the reviewed G7.6 #137 ZIP, manifest and matched DLLs
+to the public catalog. Standard installations open the re-stta 0.3.1
+settings dialog. Manual installations retain direct launch. Public release
+discovery and the existing file preservation and rollback rules are unchanged.

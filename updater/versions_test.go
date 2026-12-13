@@ -260,3 +260,22 @@ func TestG73PublicCoreCompatibility(t *testing.T) {
 	}
 	t.Fatal("The paired DLL identity is missing")
 }
+
+func TestG76PublicCoreCompatibility(t *testing.T) {
+	const current = "f523bc0121303c6ccb3ce4c0d1f6ee855a580d62"
+	const previous = "4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb"
+	v, ok := knownBuild(current)
+	if !ok || v.Tag != "v0.1.10" || v.PayloadFiles != 185 || v.SaveFamily != 4 || v.Name != "Operation Steady View" {
+		t.Fatal(v)
+	}
+	if compareVersions(v.Tag, "v0.1.9") <= 0 ||
+		selectionCompatibility(State{Commit: previous, Release: "v0.1.9"}, Run{HeadSHA: current, Tag: v.Tag, Source: "public-stable"}) != "" {
+		t.Fatal("The stable update should preserve the last save family")
+	}
+	for _, pair := range knownRuntimePairs {
+		if pair.Commit == current && shaPattern.MatchString(pair.RuntimeSHA) && shaPattern.MatchString(pair.RendererSHA) {
+			return
+		}
+	}
+	t.Fatal("The paired DLL identity is missing")
+}

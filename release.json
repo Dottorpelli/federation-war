@@ -1,58 +1,59 @@
 {
-  "accepted_windows_build": 134,
-  "accepted_windows_job": 151001783119,
-  "accepted_windows_run": 49089251715,
+  "accepted_windows_build": 137,
+  "accepted_windows_job": 151021459901,
+  "accepted_windows_run": 49095499790,
   "artwork_files": 165,
   "channel": "stable",
   "debug_identifiers": {
     "D3D.dll": {
       "age": 1,
-      "guid": "b4684da7-f01c-4598-9541-69d0e2682ee5",
-      "pdb_sha256": "6ccbb62a085799b57b35b9c3d7b11130e537ff006ffad42baa57419ee1307e25"
+      "guid": "1f6fe39e-b844-4598-8657-ea3cae3efc26",
+      "pdb_sha256": "d07df12f818342b1b0b37a3d92d7f9efbd587fde9be0bd180f943b2ec8790d83"
     },
     "stta-re.dll": {
       "age": 1,
-      "guid": "ed8b9f77-cfe8-4668-9558-676f6606c791",
-      "pdb_sha256": "93158c2d2a016c309ce87e7bf58a9b3b8d168bb689bd3e909b6608310fb8e72f"
+      "guid": "725976dc-c8a3-4d4f-946e-7b0fad59e708",
+      "pdb_sha256": "d8b2880a34b06ddbd56cf048fd3ccdfc4fb8f853672405375d649b4a94519122"
     }
   },
-  "distribution_inputs_sha256": "7765cfbed8627ca0e05a6c40da0d31e764fd2c9583a981b3bcf912d36adaa44c",
+  "distribution_inputs_sha256": "fa115ee349b5fde6695b22d5f305750ddb092b4dee4d3f53f360994fdb1c9fb8",
   "dlls": {
     "D3D.dll": {
-      "sha256": "c48a7b659ca18c8c89dcc61b2f81ed9f5f70cf1c54014f5e993b3b828df3c3c5",
-      "size": 883712
+      "sha256": "3072676eabfcbcef55b30c47a4a9056c9f5a725f574abe754e7f3fe94f99a4e7",
+      "size": 888320
     },
     "stta-re.dll": {
-      "sha256": "533aea5ca85772fa257c9eed67dfe2ea619ba8de7a46c73ee50f711fbed3149d",
-      "size": 3070976
+      "sha256": "2193451a847aa5a30b552f4b607d8c2097c7d51b84ceaa4a1d8414cabff02bd9",
+      "size": 3071488
     }
   },
-  "game_artifact": 16666246116,
-  "game_artifact_sha256": "7bdf0fa09beb2fa3f79895f97cbea22923f9cf82a5977ac99111c4fee3c33bfd",
-  "interactive_gameplay_tested": false,
+  "game_artifact": 16668302980,
+  "game_artifact_sha256": "2fba5fa42bab594784f202bd6cfc04449f672efa9443d1a51228cc8748543862",
+  "gameplay_evidence": "Maintainer confirmed a successful playtest of G7.6 build 137 before publishing. No separate 4K hardware benchmark.",
+  "interactive_gameplay_tested": true,
   "manifest_entries": 185,
-  "manifest_sha256": "ce3fc9555743f4edc2a92796b4ef5fcbd65108ede6576b3b2c2e1cc90f8c3199",
-  "name": "Operation Clear Sight",
+  "manifest_sha256": "0e734bc1e2a9d5bb49ae693d5145404f71789084508f8acbc5f9a8a459d102ca",
+  "name": "Operation Steady View",
   "optional_host_distributed_as": "source only",
   "package": {
-    "name": "Federation-War-v0.1.9.zip",
-    "sha256": "e1792edb343a90b61bc005ed6aaf9e2449ec2a13dc9844d4fbf5b5f9b05e6b30",
-    "size": 8421145
+    "name": "Federation-War-v0.1.10.zip",
+    "sha256": "029dade7b328f18d00a83a4c2079e0c07d90e4c30d5ffa342f883abe73b68cc8",
+    "size": 8425088
   },
   "package_entries": 186,
-  "previous_public_version": "v0.1.7",
+  "previous_public_version": "v0.1.9",
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
   "runtime_changed_since_previous_release": true,
-  "runtime_commit": "4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb",
+  "runtime_commit": "f523bc0121303c6ccb3ce4c0d1f6ee855a580d62",
   "schema": 1,
-  "source_inputs_sha256": "10b57b414f537e020a01007e56f7d9228c93c266af45f2e91423637448f4b1ad",
+  "source_inputs_sha256": "112277bd1de5e09e2207013973c91037a3f703d866ba4c22bcb804a524478661",
   "symbols": {
-    "name": "Federation-War-v0.1.9-symbols.zip",
-    "sha256": "17fd464985858da3f78771604a63009346845f25e039a86f4486b224432332a6",
-    "size": 9784940
+    "name": "Federation-War-v0.1.10-symbols.zip",
+    "sha256": "363df8016d1b0434d3dda5432fd547c37369fac1516603960293527e2731a066",
+    "size": 9795860
   },
-  "symbols_artifact": 16665044572,
+  "symbols_artifact": 16669215136,
   "test_programs": [
     "fw_contact_shadow_tests",
     "fw_visual_lighting_tests",
@@ -117,8 +118,8 @@
   "updater_validation": {
     "binary": {
       "name": "FW-Updater.exe",
-      "sha256": "4f4c5d32953537337558351a8c886dc22bcd43f94d547c379d745e15f7e0d841",
-      "size": 7475712
+      "sha256": "83668fef380a14dd92d97d4ef83a96d1fa275b95086c4163bc58086c949d892e",
+      "size": 7477760
     },
     "go_version": "1.27.5",
     "interactive_gui_tested": false,
@@ -129,6 +130,8 @@
       "TestVeteranCampaignDetectionWorksWithMissingOrStaleUpdaterState",
       "TestVeteranSaveMarkerRecognitionDoesNotTreatCommentsAsSections",
       "TestNativeLauncherUsesTheInstalledRebuild",
+      "TestInstalledDisplayLauncher",
+      "TestDisplayLauncherProcess",
       "TestLocalPackageImportPreservesProvenanceAndInstallRollback",
       "TestKnownLocalPackageRequiresExactReviewedBytes",
       "TestLocalPackageRejectsWrongPayloadAndArchive",
@@ -153,18 +156,19 @@
       "TestVersionCatalogAliasesAndCompatibility",
       "TestVeteranHonorsDowngradeWarningsDescribeActualSaveLoss",
       "TestArsenalDoctrineDowngrade",
-      "TestG73PublicCoreCompatibility"
+      "TestG73PublicCoreCompatibility",
+      "TestG76PublicCoreCompatibility"
     ],
     "live_public_channel_tested": false,
     "platform": "Windows x86 GUI",
     "real_package_install_and_rollback_tested": true,
     "source_files": 25,
-    "version": "3.1.3",
+    "version": "3.1.4",
     "windows_test_executable_compiled": true,
     "windows_tests_executed": false
   },
   "upstream_commit": "86b09fb9666b5cdabc0cf05d503260a80d25c5e6",
   "upstream_version": "0.3.1",
-  "version": "v0.1.9",
+  "version": "v0.1.10",
   "windows_runtime_test_programs": 58
 }

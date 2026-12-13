@@ -4,9 +4,9 @@
 | --- | --- |
 | Public baseline | [re-stta 0.3.1](https://github.com/maluramichael/re-stta/tree/86b09fb9666b5cdabc0cf05d503260a80d25c5e6) by Michael Malura |
 | Fullscreen pointer adaptation | [re-stta upstream change](https://github.com/maluramichael/re-stta/commit/c1192257c1a46a6ca3a60e8fe2dec9a15a73c3a5) |
-| Cumulative revision | `4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb` · build 134 |
+| Cumulative revision | `f523bc0121303c6ccb3ce4c0d1f6ee855a580d62` · build 137 |
 | Optional host | `overlay/modern/` includes the host, Win32 interface, CMake files and local test notice |
-| Updater | English 3.1.3, anonymous public Releases only |
+| Updater | English 3.1.4, anonymous public Releases only |
 
 `source-inputs.json` identifies the overlay and optional host by SHA-256,
 size and Git blob ID. `distribution-inputs.json` inventories the public

@@ -1,11 +1,11 @@
-# Federation War Updater 3.1.3
+# Federation War Updater 3.1.4
 
 A native English Windows updater with a named version selector, local package
 import and the Federation eagle in its header and window icon. It requires an
 existing working re-stta 0.3.1 installation and the owner's original game data.
 It uses only Go's standard library and native Windows controls.
 
-Version 3.1.3 recognizes the G7.3 Win32 core, including both DLLs and all
+Version 3.1.4 recognizes the G7.6 Win32 core, including both DLLs and all
 185 reviewed installed files. If you have the release game ZIP already,
 choose **OPEN LOCAL ZIP**. The optional x64 program is outside the updater
 payload. Updating the game keeps user settings, saves and backup history.
@@ -20,7 +20,13 @@ payload. Updating the game keeps user settings, saves and backup history.
 5. Use **VERIFY SELECTED** to download and validate that exact version.
 6. Close the game and launcher, then use **INSTALL SELECTED** and confirm the
    displayed version. Changed files and current campaign saves receive backups.
-7. Use **LAUNCH STTA** or start the game normally.
+7. Choose **START RE-STTA**. Check resolution and UI scale, then press **Play**.
+
+Standard re-stta installations open their existing settings window. The
+updater passes no extra arguments and uses the selected game folder. Manual
+installations without an installed settings dialog keep direct launch.
+The activity log identifies which program opened. A **LAUNCH STTA** button
+means an older updater executable is still running.
 
 Refreshing the list, selecting a version and verifying a ZIP do not install
 game files. Changing the selected version or game folder clears the prepared
@@ -136,7 +142,7 @@ user-supplied feed can redirect the updater to another repository.
 
 The Windows workflow uses Go 1.27.5, GOOS=windows, GOARCH=386 and CGO_ENABLED=0.
 It runs `go vet` and the complete test suite, including the actual reviewed
-G7.3 archive, native UI selection and generated visual evidence.
+G7.6 archive, native UI selection and generated visual evidence.
 
 Build from this directory:
 

@@ -372,6 +372,8 @@ from apply_frontend_display import apply_frontend_display
 apply_frontend_display(root,change)
 from apply_menu_pointer import apply_menu_pointer
 apply_menu_pointer(root,change)
+from apply_stable_display import apply_stable_display
+apply_stable_display(root,change)
 subprocess.run(["git","-C",str(root),"diff","--check"],check=True)
 print("0.3.1 cumulative overlay with Fleet Commlink, Combat Harness Mk II and Veteran Honors III (39 medals) applied")
 
