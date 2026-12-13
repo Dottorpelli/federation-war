@@ -1,71 +1,71 @@
 {
-  "accepted_windows_build": 158,
-  "accepted_windows_job": 151165743780,
-  "accepted_windows_run": 49141031115,
+  "accepted_windows_build": 162,
+  "accepted_windows_job": 151207350641,
+  "accepted_windows_run": 49154057812,
   "artwork_files": 168,
   "channel": "stable",
-  "core_archive_sha256": "1247af8246fec7e3a18e245959191e22e73d55ef5771ab54fd53ea8f1fc9579e",
+  "core_archive_sha256": "fd92a300cd68e06ad71f6c80ac0f8b84a27474a92c2fb4d397baa27bdfc5a35d",
   "core_files_unchanged": 188,
   "debug_identifiers": {
     "D3D.dll": {
       "age": 1,
-      "guid": "2cdedca1-d3c1-424a-ad3d-fcf53c96c48e",
-      "pdb_sha256": "e39e028cd2ec4b485f9c70f8f08c12ebcd2c40031525bb51b0bfab46f2fceb8b"
+      "guid": "ab4e9693-00f5-47d2-be28-7e1234db5d61",
+      "pdb_sha256": "37153460ccc20ff1f3796cb56614cfeb30c9126f37c16dfe28922d6b8a59a540"
     },
     "stta-re.dll": {
       "age": 1,
-      "guid": "7c68b950-1b06-4952-96f6-5f29b727205a",
-      "pdb_sha256": "6cf20b022bb6f55f6a1c1b85e13a829250295f8de45b2f2f8cc72d3869f75d22"
+      "guid": "691f49f7-26c2-41a7-a4e5-0c05eede42d4",
+      "pdb_sha256": "93acf09b6285fd6b05bbcd9e485d11e1354362c287f7cfdf7605aa3fb0dbc9cc"
     }
   },
-  "distribution_inputs_sha256": "c0e17ccc9499548b2dc1cde1d199620d1fbe3380095928cb703f574bd56496a7",
+  "distribution_inputs_sha256": "238e05e3267981175a8a3bab6eeb99da89eaac49b9e6115a8ae2b6308391c717",
   "dlls": {
     "D3D.dll": {
-      "sha256": "eb3c2256a9b417cc986ea6cf7ab3c66086a0c01b14a75fdef27cddf74dbe0747",
+      "sha256": "ed7b1a82f71cc505222582832f2001e3f6fdc27e45bacefb7b3a370e6d58d891",
       "size": 914944
     },
     "stta-re.dll": {
-      "sha256": "6dd5abd4b242289a1b2700a404c719d9f6edc63a9c023e9b130edbc95423edc1",
-      "size": 3143168
+      "sha256": "cc7e00e09886b44d4854514c0f462e0dfded75c6658869fcb07d266c276a189b",
+      "size": 3149312
     }
   },
-  "game_artifact": 16687094192,
-  "game_artifact_sha256": "60cff35feab679d0ce7b9b6971bde62a19642dab725b6ac01a8a760cb4112aa4",
-  "gameplay_evidence": "Automated profile and AI regression tests only. No interactive validation for this build.",
+  "game_artifact": 16692664796,
+  "game_artifact_sha256": "56ef089d46c3543bcc20ffaf6e02d5f7bc7e3adee7fcc6e354029109705fb997",
+  "gameplay_evidence": "Automated inventory, hive, profile, AI, animation event delivery and Win32 animation track regression tests. No interactive validation for this build.",
   "interactive_gameplay_tested": false,
   "manifest_entries": 192,
-  "manifest_sha256": "e8eb7454677e3343e7dce6b968dd57803e7213624a1b0fdc54cc8beb1a4bc8a0",
-  "name": "Operation Service Record",
+  "manifest_sha256": "67113a969551b80a28bf6be22d3b7a74ee054e12f0318a62a577a7953635068c",
+  "name": "Operation Hive Surge",
   "package": {
-    "name": "Federation-War-v0.1.12.zip",
-    "sha256": "9a82139131c3a179ab68952194ce4c2e7fb864a616c9516361e010e346943d0e",
-    "size": 39669564
+    "name": "Federation-War-v0.1.13.zip",
+    "sha256": "9c4e1f1e215f3f4a7208dc349e866c9f7275c0cd3ddba9ad9d9059e9c4a04984",
+    "size": 39675137
   },
   "package_entries": 193,
-  "previous_public_version": "v0.1.11",
+  "previous_public_version": "v0.1.12",
   "public_archive_repacked": true,
   "public_repository": "https://github.com/Dottorpelli/federation-war",
   "public_runtime_bytes_unchanged": true,
-  "renderer_artifact": 16686504985,
-  "renderer_artifact_sha256": "545140951adbd006b98ca320dd808b272aa35f2b8887c8d409a98bdd02df3941",
+  "renderer_artifact": 16692509660,
+  "renderer_artifact_sha256": "1146e4d869d865404f3291a2ec25df83e4ffd3e73162a52c72665155b54e0a2e",
   "renderer_default": true,
-  "renderer_job": 151165743994,
+  "renderer_job": 151207350855,
   "renderer_pins": {
-    "FederationWar/Renderer/FW-Renderer.exe": "f28b2737b34865dcd38b74059da1c1a85ff84b44511ff17f4e74ac2dc98e15eb",
-    "FederationWar/Renderer/NOTICE.txt": "6d1bf817dbf31280abe9e3f4e647d4ac9b063ccdbc5352a74965abc144df1050",
+    "FederationWar/Renderer/FW-Renderer.exe": "474b42feff36348a4a467bbd76e8e72c058dcc7922e93efed606eb5341736254",
+    "FederationWar/Renderer/NOTICE.txt": "38534ee95076777ad1db8b211caed3a8cd6c95db6b8c4661e3ed11e289af3960",
     "FederationWar/Renderer/NVIDIA-DLSS-LICENSE.txt": "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0",
     "FederationWar/Renderer/nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e"
   },
   "runtime_changed_since_previous_release": true,
-  "runtime_commit": "5bdf09fef0fd12d75a53331079487fc848835a06",
+  "runtime_commit": "121cc639c6e86b8dd4872db5b13e7fc5198d8333",
   "schema": 1,
-  "source_inputs_sha256": "b8010332bbf97ad52a3972906a9dd6eaf2cfaec61d614a2fb3990f4dc7b02cfa",
+  "source_inputs_sha256": "206e648d217d633428e5d697ef73361df8283fc65a059b60ac0fff148e1310e8",
   "symbols": {
-    "name": "Federation-War-v0.1.12-symbols.zip",
-    "sha256": "5a349fe32278629c01cb066a1ecc4af7aaeea3dc1dda3dc1d356caf50ac9f139",
-    "size": 9722870
+    "name": "Federation-War-v0.1.13-symbols.zip",
+    "sha256": "3b2b28713327e2527262203d26cb905a1d0c9e62f1c32a75f3a1c4ef1271b17e",
+    "size": 9784551
   },
-  "symbols_artifact": 16687552458,
+  "symbols_artifact": 16693521105,
   "test_programs": [
     "fw_contact_shadow_tests",
     "fw_visual_lighting_tests",
@@ -132,22 +132,33 @@
     "fw_ui_density_tests"
   ],
   "updater_asset_built_separately": true,
+  "updater_catalog": {
+    "medals": {
+      "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd.png": "ad3093c16ab296c139c847b004d0bbb6dc5221bea475d2501d8a34367616f759",
+      "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd.ppm": "191d77583309dfc217e81435d9e398b307e706ce5c03bab013301622ce7f57b9",
+      "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd_l.ppm": "191d77583309dfc217e81435d9e398b307e706ce5c03bab013301622ce7f57b9"
+    },
+    "save_family": 5,
+    "schema": 1,
+    "summary": "Faster swarms, wider hive alerts and independent selection and resupply for duplicate equipment."
+  },
   "updater_validation": {
     "binary": {
       "name": "FW-Updater.exe",
-      "sha256": "46476fbb7468b7ab3400fd446f5e5e6e25d605dadbf1a00ff5601f97480d7319",
-      "size": 7487488
+      "sha256": "5f51c3ece875b0241aee0527282d8540d402b30c5c4040d0102c511682eecd97",
+      "size": 7505408
     },
     "go_version": "1.27.5",
     "interactive_gui_tested": false,
     "live_public_channel_tested": false,
     "platform": "Windows x86 GUI",
-    "preflight_run": 49143608437,
-    "real_package_gate": "Required before promotion. See stable-release-validation-v0.1.12.",
+    "preflight_run": 49156171506,
+    "real_package_gate": "Required before promotion. See stable-release-validation-v0.1.13.",
     "real_package_install_and_rollback_tested": false,
-    "source_files": 26,
-    "version": "3.3.0",
+    "source_files": 28,
+    "version": "3.4.0",
     "windows_preflight": [
+      "TestFutureStableCatalog",
       "TestWindowsFileDialogAndIconLayouts",
       "TestNativeVersionBrowserSelectionAndPreview",
       "TestManualRuntimeDetectionUsesBothDLLsWithoutChangingJournal",
@@ -191,6 +202,6 @@
   },
   "upstream_commit": "4de6dc5cdf23a97ae2becd38c508d2681d1135b1",
   "upstream_version": "0.3.2",
-  "version": "v0.1.12",
+  "version": "v0.1.13",
   "windows_runtime_test_programs": 63
 }

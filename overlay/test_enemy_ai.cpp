@@ -44,6 +44,7 @@ template <class T> T& at(void* ptr, int off) {
 int global_5b7ec4_get() { return 1; }
 int global_5b7ff4_get() { return 2; }
 float detection = 1.f, last_radius = 0.f;
+int grid_count = 0;
 int loads[32]{}, added = 0, released = 0, moves = 0, scans = 0;
 void* controlled = nullptr;
 Entity settings;
@@ -103,7 +104,8 @@ void grid_visit_cells_4a6e40(void* callback, void* data, int, void* obj, const f
         for (int i = 2; i < 5; ++i) at<uint32_t>(&ctx, i * 4) = static_cast<uint32_t>(raw[i]);
     }
     // A separate cell for each unit in the grid's XY box.
-    for (uint32_t i = 0; i < at<uint32_t>(obj, 0xf4); ++i) {
+    const auto size = grid_count ? static_cast<uint32_t>(grid_count) : at<uint32_t>(obj, 0xf4);
+    for (uint32_t i = 0; i < size; ++i) {
         if (std::abs(at<float>(nearby[i], 0x20) - pos[0]) > radius ||
             std::abs(at<float>(nearby[i], 0x24) - pos[1]) > radius) continue;
         ++visits;
@@ -124,6 +126,8 @@ struct Scenario {
     Entity actor, bug, facing, units[32];
     Scenario() {
         fw_enemy::ai::computer = 2;
+        fw_enemy::ai::retries = {};
+        grid_count = 0;
         visits = validations = scans = moves = added = released = 0;
         controlled = &actor;
         detection = 1.f;
@@ -377,11 +381,64 @@ void swarm_tests() {
         at<int>(&s.bug, 0x10) = 2001 + i;
         at<int>(p, 0xdc) = at<int>(p, 0xe0) = at<int>(p, 0x4c) = 0;
         fn_435830(p, 0, i % 2, nullptr);
-        FW_CHECK((field_dc_get_434d20(p) != 0) == (i < 28 * 6));
+        FW_CHECK(field_dc_get_434d20(p) >= 101 && field_dc_get_434d20(p) <= 128);
+        if (i == 167) for (int j = 0; j < 28; ++j) FW_CHECK(loads[j] == 6);
     }
     FW_CHECK(scans == 1000 && visits == 32000 && validations == 28000);
-    FW_CHECK(added == 168 && released == 0);
-    for (int i = 0; i < 32; ++i) FW_CHECK(loads[i] == (i < 28 ? 6 : 0));
+    FW_CHECK(added == 1000 && released == 0);
+    for (int i = 0; i < 32; ++i) FW_CHECK(i < 28 ? (loads[i] >= 6 && loads[i] < 80) : loads[i] == 0);
+}
+
+void crowd_recovery_tests() {
+    auto& budget = fw_enemy::ai::retries;
+    budget = {};
+    FW_CHECK(budget.due(19,0xfffffff0u));
+    FW_CHECK(!budget.due(19,20u) && budget.due(19,224u));
+    {
+        Scenario s;
+        grid_count = 1;
+        at<uint32_t>(&s.bug, 0xf4) = 0;
+        FW_CHECK(s.search() == 101 && scans == 1);
+        at<int>(&s.actor, 0x5c) = 8;
+        FW_CHECK(!s.search() && scans == 1);
+    }
+    for (int kind : {15, 17, 19, 22, 23, 24, 25, 26}) {
+        Scenario s;
+        void* p = &s.actor;
+        at<int>(&s.bug, 0x1c) = kind;
+        at<uint32_t>(&s.bug, 0xf4) = 16;
+        for (int j = 0; j < 16; ++j) at<int>(nearby[j], 0x14) = 2;
+        grid_count = 17;
+        at<int>(p, 0x38) = 2;
+        FW_CHECK(s.search() == 117 && scans == 1);
+        at<int>(p, 0x38) = 0x14;
+        FW_CHECK(s.search() == 0 && scans == 1);
+        at<int>(p, 0x38) = 0x11;
+        at<int>(p, 0xf8) = 1;
+        loads[16] = 6;
+        seek_target_436e90(p);
+        FW_CHECK(field_dc_get_434d20(p) == 117 && loads[16] == 7 && moves == 1);
+        FW_CHECK(at<int>(p, 0x60) == 2);
+        at<float>(nearby[16], 0x20) = 0.5f;
+        seek_target_436e90(p);
+        seek_target_436e90(p);
+        FW_CHECK(at<int>(p, 0x60) == 5 && (at<uint32_t>(p, 0x58) & 0x2000));
+        dispatch_22b_clear_dc_434c90(p);
+        FW_CHECK(loads[16] == 6);
+        at<int>(p, 0x38) = 3;
+        for (int mode : {0, 1}) {
+            fn_435830(p, 0, mode, nullptr);
+            FW_CHECK(field_dc_get_434d20(p) == 117 && loads[16] == 7);
+            dispatch_22b_clear_dc_434c90(p);
+        }
+        at<int>(nearby[16], 0x84) = 1;
+        fn_435830(p, 0, 0, nullptr);
+        FW_CHECK(!field_dc_get_434d20(p) && loads[16] == 6);
+        at<int>(nearby[16], 0x84) = 0;
+        fw_enemy::ai::computer = 0;
+        fn_435830(p, 0, 0, nullptr);
+        FW_CHECK(!field_dc_get_434d20(p) && loads[16] == 6);
+    }
 }
 
 void class_tests() {
@@ -466,5 +523,6 @@ int main() {
     distance_tests();
     assignment_tests();
     swarm_tests();
+    crowd_recovery_tests();
     std::printf("FW enemy AI passed %d checks including 1000 paired searches and 1000 acquisitions against 28 troopers.\n", assertions);
 }

@@ -28,7 +28,7 @@ alignas(8) uint8_t owner_data[256]{}, control[256]{}, order[64]{}, enemy[64]{}, 
 int last_event = 0, issued = 0, target_calls = 0;
 bool has_order = false, contact = false;
 float range_sq = 0;
-int allowed = 1, step_result = 1;
+int allowed = 1, step_result = 1, pose_starts = 0;
 constexpr float g_float_55c468 = 144.f;
 int list_last_or_dispatch_12a_49ae40(int) { return has_order ? 17 : 0; }
 void* ptr_of(int n) { return n == 17 ? order : nullptr; }
@@ -40,7 +40,12 @@ void* target_find_nearest_423260(void*, float* distance, int* valid) {
     return contact ? enemy : nullptr;
 }
 int near_check_42a1b0(void*, void*) { return 0; }
-int cmd_target_step_4241d0(int, void*, void*, void*, int) { ++target_calls; return step_result; }
+int cmd_target_step_4241d0(int, void* unit, void*, void*, int valid) {
+    ++target_calls;
+    if (valid && !am::MarchProbe::active(unit)) ++pose_starts;
+    if (step_result == 1) ++pose_starts;
+    return step_result;
+}
 int input_dispatch(int, int msg, void*, void*) { last_event = msg; return 0; }
 int object_near_and_aligned_423740(void*, void*) { return 0; }
 int move_dir_set_424bf0(void*, const float*) { return 0; }
@@ -187,10 +192,33 @@ void response() {
     for (int result : {0, 1, 2, 3, 4}) for (int valid : {0, 1}) {
         step_result = result;
         allowed = valid;
-        last_event = 0;
+        last_event = target_calls = pose_starts = 0;
         dispatch_by_mode64_429e90(control);
-        CHECK((last_event == 0x17) == (result == 1 || (valid && result != 3 && result != 4)));
+        const bool committed = valid && result == 1;
+        CHECK(target_calls == valid && pose_starts == (committed ? 1 : 0));
+        CHECK((last_event == 0x17) == committed);
+        CHECK(!am::MarchProbe::active(control));
     }
+    // Long strolls through intermittent and blocked contacts must neither
+    // restart the attack pose nor stop the march. Confirmed contact still
+    // interrupts the move once and a lost contact leaves it queued.
+    last_event = target_calls = pose_starts = 0;
+    for (int tick = 0; tick < 600; ++tick) {
+        contact = tick % 3 != 0;
+        allowed = tick % 3 == 2 ? 1 : 0;
+        step_result = tick % 2 ? 0 : 2;
+        dispatch_by_mode64_429e90(control);
+        CHECK(has_order && last_event == 0 && pose_starts == 0);
+    }
+    CHECK(target_calls == 200);
+    step_result = allowed = 1;
+    dispatch_by_mode64_429e90(control);
+    CHECK(has_order && last_event == 0x17 && pose_starts == 1);
+    last_event = 0;
+    contact = false;
+    dispatch_by_mode64_429e90(control);
+    CHECK(has_order && last_event == 0 && pose_starts == 1);
+    contact = true;
     at<int>(order, 0x34) = 8; // native cancellation
     step_result = 1;
     last_event = 0;

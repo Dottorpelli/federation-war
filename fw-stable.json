@@ -1,13 +1,13 @@
 {
   "channel": "stable",
-  "commit": "5bdf09fef0fd12d75a53331079487fc848835a06",
-  "manifest_sha256": "e8eb7454677e3343e7dce6b968dd57803e7213624a1b0fdc54cc8beb1a4bc8a0",
+  "commit": "121cc639c6e86b8dd4872db5b13e7fc5198d8333",
+  "manifest_sha256": "67113a969551b80a28bf6be22d3b7a74ee054e12f0318a62a577a7953635068c",
   "package": {
-    "name": "Federation-War-v0.1.12.zip",
-    "sha256": "9a82139131c3a179ab68952194ce4c2e7fb864a616c9516361e010e346943d0e",
-    "size": 39669564
+    "name": "Federation-War-v0.1.13.zip",
+    "sha256": "9c4e1f1e215f3f4a7208dc349e866c9f7275c0cd3ddba9ad9d9059e9c4a04984",
+    "size": 39675137
   },
   "runtime_channel": "legacy-0.3.1",
   "schema": 1,
-  "version": "v0.1.12"
+  "version": "v0.1.13"
 }

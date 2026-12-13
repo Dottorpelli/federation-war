@@ -112,15 +112,16 @@ def _apply_contact(root, change, logic, second):
             edits.append(("const double d = " + dist + ";", """void* const fw_controller = at<void*>(ctx, 0x18);
         const bool fw_troop = fw_ai_troop(fw_controller, cand);
         const double fw_raw = """ + dist + """;
-        const double d = fw_troop && cls < fw_enemy::ai::attackers
+        const double d = fw_troop
             ? fw_ai_cost(fw_controller, self, cand, fw_raw, cls) : fw_raw;"""))
         else:
             edits.append(("const float d = static_cast<float>(" + dist + ");",
                           "const float fw_raw = static_cast<float>(" + dist + ");"))
             edits.append(("    if (cls <= 2)", """    void* const fw_controller = at<void*>(ctx, 0x18);
     const bool fw_troop = fw_ai_troop(fw_controller, cand);
-    const float d = fw_troop && cls < fw_enemy::ai::attackers
-        ? static_cast<float>(fw_ai_cost(fw_controller, self, cand, fw_raw, 0)) : fw_raw;
+    const float d = fw_troop
+        ? static_cast<float>(fw_ai_cost(fw_controller, self, cand, fw_raw,
+              cls < fw_enemy::ai::attackers ? 0u : cls)) : fw_raw;
     if (cls <= 2)"""))
         edits.append(("    if (" + ("!" if address == "435a30" else "") + "candidate_valid_43e5d0(",
                       """    if (fw_enemy::ai::Search::matches(at<void*>(ctx, 0x18)) &&
@@ -131,17 +132,27 @@ def _apply_contact(root, change, logic, second):
     change(second, '#include "re.h"', '#include "re.h"\n#include "fw_enemy_ai.h"\n\nbool fw_ai_active(void* p);')
     radius = ("const float radius = search_radius(p, o);", """fw_enemy::ai::Search fw_query(p, fw_enabled);
         const float radius = fw_enemy::ai::Search::radius(p, search_radius(p, o));""")
+    # Six assignments are a preference, not an exclusion. The native
+    # secondary slot contains a candidate that already passed the same
+    # range, visibility, faction and control checks. Only promote infantry
+    # when no primary was available. Preserve scripted spray behavior.
+    backup = """        if (fw_enabled && !ctx[0] && ctx[1] &&
+            fw_enemy::ai::infantry(at<int>(as_ptr(ctx[1]), 0x1c))) ctx[0] = ctx[1];
+"""
     _change_function(root, change, second, "435830", radius,
+        ("    }\n    if (ctx[0] == 0) {", backup + "    }\n    if (ctx[0] == 0) {"),
         ("    const int old = field_dc_get_434d20(p);", """    const bool fw_enabled = fw_ai_active(p);
     const int old = field_dc_get_434d20(p);"""),
         ("    if (old) {", """    // 434c90 above already released the old assignment before ranking.
     if (old && !fw_enabled) {"""))
     _change_function(root, change, second, "436e90", radius,
+        ("        ctx[2] = 0x5bb1a2bc;", """        ctx[2] = 0x5bb1a2bc;
+        if (fw_enabled) ctx[3] = ctx[2]; // distance sentinel for the secondary slot"""),
         ("    if (field_dc_get_434d20(p) == 0) {", """    const bool fw_enabled = fw_ai_active(p);
     if (field_dc_get_434d20(p) == 0) {"""),
         ("""        if (ctx[0])
             replace_id_434cd0(p, at<int>(as_ptr(ctx[0]), 0x10));
-        else""", """        if (ctx[0]) {
+        else""", backup + """        if (ctx[0]) {
             void* const fw_best = as_ptr(ctx[0]);
             replace_id_434cd0(p, at<int>(fw_best, 0x10));
             if (fw_enabled && fw_enemy::ai::infantry(at<int>(fw_best, 0x1c)))
@@ -260,7 +271,7 @@ def apply_enemy_ai(root, change):
     fw_enemy::ai::computer = fw_enemy::ai::faction(fw_ai_enabled, comp ? at(comp, 8) : 0,
         fw_enemy::mission_name(re::global<const char*>(0x5b7f2c)));
     if (fw_enemy::ai::computer)
-        re::log("FW enemy AI: autonomous contacts, range x1.8, pursuit x2, six attackers per trooper");
+        re::log("FW enemy AI: autonomous contacts, range x1.8, pursuit x2, prefer six attackers, shared fallback and grid retry");
 ''')
 
     second = "src/re/game/text_43_w151.cpp"
@@ -289,6 +300,20 @@ def apply_enemy_ai(root, change):
         ("        if (candidate_valid_43e5d0(p, e, 1)) {", """        if ((!fw_active || at<int>(o, 0x14) != at<int>(e, 0x14)) && candidate_valid_43e5d0(p, e, 1)) {"""),
         ("            at<int>(p, 0x48) = 0;", """            if (fw_ai_troop(p, e)) at<int>(p, 0x50) = 0;
             at<int>(p, 0x48) = 0;"""))
+    # A packed or missing local list cannot suppress the grid query
+    # indefinitely. A native request always runs and consumes no retry.
+    _change_function(root, change, logic, "43d090",
+        ("    if (at<uint32_t>(p, 0x58) & 0x80000) {",
+         "    auto fw_grid = [&]() {"),
+        ("    }\n    if (at<uint32_t>(o, 0xf4) == 0) return 0;", """    };
+    if (at<uint32_t>(p, 0x58) & 0x80000) return fw_grid();
+    auto fw_retry = [&]() {
+        return fw_active && fw_enemy::ai::retry_grid(at<int>(o, 0x10)) ? fw_grid() : 0;
+    };
+    if (at<uint32_t>(o, 0xf4) == 0) return fw_retry();"""),
+        ("    } while (i < at<uint32_t>(o, 0xf4));\n    return 0;",
+         """    } while (i < at<uint32_t>(o, 0xf4));
+    return fw_retry();"""))
     # Keep both the memory expiry and the follow-up order window in step.
     change(logic, "        if (at<float>(p, 0x48) > re::global<const float>(0x55c524)) {",
            "        if (fw_ai_expired(p, re::global<const float>(0x55c524), g_float_55c438)) {")

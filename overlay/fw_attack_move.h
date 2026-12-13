@@ -73,6 +73,19 @@ struct Moves {
 // Commands and unit updates are synchronous on the game thread.
 inline Moves moves{};
 
+// Scope the deferred animation to this synchronous response only.
+// The normal attack and the explicit stances retain their native timing.
+class MarchProbe {
+    inline static thread_local const void* current = nullptr;
+    const void* previous;
+public:
+    explicit MarchProbe(const void* unit) noexcept : previous(current) { current = unit; }
+    ~MarchProbe() { current = previous; }
+    MarchProbe(const MarchProbe&) = delete;
+    MarchProbe& operator=(const MarchProbe&) = delete;
+    static bool active(const void* unit) noexcept { return unit && current == unit; }
+};
+
 class Scope {
     bool previous;
 public:

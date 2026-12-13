@@ -89,8 +89,26 @@ def apply_attack_move(root, change):
     const bool marching = stance == 1 && ref && fw031::attack_move::moves.contains(owner, ptr_of(ref)) &&
                           at<int>(ptr_of(ref), 8) == 3 && !(at<uint8_t>(ptr_of(ref), 0x34) & 8);
     switch (marching ? 2u : stance) {""")
+    # During ordinary movement, mere detection must not interrupt a
+    # stride. Use the native range result and wait for a committed action.
     change(response, "            if (slot >= g_float_55c468) break;",
-           "            if (!marching && slot >= g_float_55c468) break;")
+           """            if (marching ? !local : slot >= g_float_55c468) break;
+            fw031::attack_move::MarchProbe fw_probe(marching ? p : nullptr);""")
+    change(response, "if (r == 1 || (local != 0 && r != 4 && r != 3)) {",
+           "if (r == 1 || (!marching && local != 0 && r != 4 && r != 3)) {")
+    # 4241d0 starts the same animation before and after the readiness
+    # check, even on a failed turn. Keep the native turn during the probe
+    # and leave the single actual pose change on the success path.
+    target = "src/re/game/text_42.cpp"
+    change(target, '#include "re.h"', '#include "re.h"\n#include "fw_attack_move.h"')
+    change(target, """    if (arg4) {
+        start_move();
+    } else if (at<int>(p, 0x3c) == 5) {""", """    if (arg4) {
+        if (fw031::attack_move::MarchProbe::active(p))
+            turn_toward_point_423eb0(p, q, goal, loc_f, loc_pos, loc_dir, nullptr, nullptr);
+        else
+            start_move();
+    } else if (at<int>(p, 0x3c) == 5) {""")
 
     def get(path, address):
         return _function((root / path).read_text(encoding="utf-8"), address)

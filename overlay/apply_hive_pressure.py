@@ -68,10 +68,13 @@ void __cdecl send_300_mission_text_43cf10(int state, void* obj, int target) {
     re::global<int>(0x5b8520)=fw_enemy::tune_live_limit(
         re::global<int>(0x5b8520),fw_enemy::enabled(),
         fw_enemy::stage_for(re::global<const char*>(0x5b7f2c)));
-    const auto fw_profile=fw_enemy::pressure(fw_enemy::stage_for(re::global<const char*>(0x5b7f2c)));
-    if(fw_enemy::enabled()) re::log("FW hive pressure: stage %d, passive %d, alert %d, global %d",
-        fw_enemy::stage_for(re::global<const char*>(0x5b7f2c))+1,
-        fw_profile.passive,fw_profile.alert,re::global<int>(0x5b8520));""")
+    const int fw_stage=fw_enemy::stage_for(re::global<const char*>(0x5b7f2c));
+    const auto fw_profile=fw_enemy::pressure(fw_stage);
+    if(fw_enemy::enabled()) re::log("FW hive pressure: stage %d, passive %d/%dms, alert %d/%dms, budget %d, feature %d, dynamic %d, global %d",
+        fw_stage+1,fw_profile.passive,fw_profile.passive_ms,fw_profile.alert,
+        fw_profile.combat_ms,fw_profile.finite_budget,
+        static_cast<int>(fw_enemy::radius_floor(0,fw_stage)),
+        static_cast<int>(fw_enemy::radius_floor(1,fw_stage)),re::global<int>(0x5b8520));""")
 
     # Original 0x21a query returns 1 for the scripted immunity bit at
     # state+0x18, 0x400000. Return the native vulnerable result only for
@@ -195,10 +198,43 @@ void __cdecl fw_configure_swarm_descriptor(int* desc) {
     for anchor, field in (
         ("sub_heap(&re::global<const char>(0x5ac4bc), 0xf4240", "instances"),
         ("sub_heap(&re::global<const char>(0x5ac4b0), 0x186a0", "messages"),
+        ("spw_pool_create(&s_SPW_BrkPtsMem_005ac608, 0x7a120", "animation_events"),
         ("spw_pool_create(&s_SPW_ObjsMem_005ac638, 0xf7f490", "objects"),
         ("spw_pool_create(&s_SPW_DObjectMem_005ac5e8, 0xa7d8c0", "geometry"),
     ):
         change(memory, anchor + ");", anchor + " + fw_enemy::pools()." + field + ");")
+
+    # Record the two distinct failure points in the regular game log.
+    # Neither the animation clock nor the order of native callbacks changes.
+    change(memory, "    g_event_heap = spw_pool_create(&s_SPW_BrkPtsMem_005ac608, 0x7a120 + fw_enemy::pools().animation_events);",
+           """    g_event_heap = spw_pool_create(&s_SPW_BrkPtsMem_005ac608, 0x7a120 + fw_enemy::pools().animation_events);
+    re::log("FW animation: event pool %d bytes", fw_enemy::stock_event_bytes+fw_enemy::pools().animation_events);""")
+    tracks = "src/re/game/objects.cpp"
+    objects = (root / tracks).read_text(encoding="utf-8")
+    # Compile the actual native animation and slot-speed paths in the
+    # Win32 fixture with the upstream allocators and list operations.
+    def extract(address):
+        start = objects.index("// FUNCTION: STTA 0x" + address + "\n")
+        return objects[start:objects.index("\nRE_HOOK(0x" + address + ",", start)]
+    (root / "fw_animation_extract.h").write_text(
+        extract("540300") + "\n" + extract("5422a0") + "\n", encoding="utf-8")
+    change("src/re/game/text_54.cpp", """    uint8_t* n = static_cast<uint8_t*>(heap_alloc(g_event_heap, 0x24));
+    if (!n) return 0;""", """    uint8_t* n = static_cast<uint8_t*>(heap_alloc(g_event_heap, 0x24));
+    if (!n) {
+        static unsigned failures=0;
+        if (++failures && (failures & (failures-1)) == 0)
+            re::log("FW animation: missed registration count=%u slot=%d", failures, idx);
+        return 0;
+    }""")
+    for size, name in (("0x18", "tree"), ("0x24", "track")):
+        original = "if (auto* copy = static_cast<Node*>(heap_alloc(g_event_heap, " + size + "))) {"
+        change(tracks, original, """auto* copy = static_cast<Node*>(heap_alloc(g_event_heap, """ + size + """));
+                if (!copy) {
+                    static unsigned failures=0;
+                    if (++failures && (failures & (failures-1)) == 0)
+                        re::log("FW animation: missed """ + name + """ event count=%u", failures);
+                }
+                if (copy) {""")
 
     cmake = root / "CMakeLists.txt"
     content = cmake.read_text(encoding="utf-8")

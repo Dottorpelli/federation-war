@@ -1,23 +1,29 @@
 {
-  "build_number": 158,
+  "build_number": 162,
   "files": [
     {
-      "git_blob": "b4618d27fe163342dbe353a4b89ffc43978163d5",
+      "git_blob": "2fd6ddd192423b3d58d88f35b90ef0a9b1e79c36",
       "path": "overlay/apply.py",
-      "sha256": "363a81e98c1c6070e62199f0daae178d9e83b9021853b46c39389391bb86011e",
-      "size": 26931
+      "sha256": "ebf73e897a18973bb1f16d93e6daa87cb73f8651468ee58212c13815fff675e8",
+      "size": 27025
     },
     {
-      "git_blob": "dd1837187b57099c2cbf2454ed278c1f96544c61",
+      "git_blob": "15af9b7527a6b11d78b2a60095169bc534b16fe4",
       "path": "overlay/apply_ammo_capacity.py",
-      "sha256": "fbbe9a002b7d738ea1f6e61ccbc739ebc4fe143b7938c9c00ecb35db8768833f",
-      "size": 15028
+      "sha256": "62de7da347a10ef97d399ccaa46c8386217617c6e2f6a826aa80f6c5b43b097d",
+      "size": 20878
     },
     {
-      "git_blob": "41069e0858f71f0f1a30251ad8c86ddb306fad4f",
+      "git_blob": "9641e3649dc577d761437bd7956cbd63f57c1735",
+      "path": "overlay/apply_animation_tracks.py",
+      "sha256": "00dc5fb8a7b381b6257753dfd3ffac97f5790cbb71e098a31105093e001b4fff",
+      "size": 8813
+    },
+    {
+      "git_blob": "4d35ab4d60f6082d889ae70b6d1380fa76aeb233",
       "path": "overlay/apply_attack_move.py",
-      "sha256": "90f85cf6e0b30c1dfe2bcddbe20f674335994b8aaaaa58a267f8ce8d1b82b3bd",
-      "size": 6069
+      "sha256": "8345df8c932facf326ee76cf59c7610cbf109297160dc9103199ec7e2650456f",
+      "size": 7141
     },
     {
       "git_blob": "409e87f44e5f2a5a6921add43e6ab81b7aef10c7",
@@ -74,10 +80,10 @@
       "size": 8520
     },
     {
-      "git_blob": "fe8ac406dc697cf57d55846bebba27c6280c8e73",
+      "git_blob": "5f4559981325c96ed945a827e6528dda51953b05",
       "path": "overlay/apply_enemy_ai.py",
-      "sha256": "5abf70f8a2fa173848bd3a426b74f7faef0e86650ada395784c52c9068c33305",
-      "size": 16157
+      "sha256": "239d61a0ce3d27d7119b42a1421bceb0c653c54e6f330cb330f1ecdf427dcbdc",
+      "size": 17618
     },
     {
       "git_blob": "1d1f50950b8795734af08275d40f7d8a971b2320",
@@ -146,10 +152,10 @@
       "size": 11956
     },
     {
-      "git_blob": "86eaaa93091095d9a2e2a469a023e34136a7d1fd",
+      "git_blob": "296d51e70577fa3f8ad660fe8f652ec2f73aa7d5",
       "path": "overlay/apply_hive_pressure.py",
-      "sha256": "92443f5c1eb04b831eb0b44ed9b871d53ecc336a80cf9fc3dbafdc789bb28b96",
-      "size": 10580
+      "sha256": "97b68bddb8cbcae7859b5cdc1e690da1f49a00dc70b1a8cf136dd24003a68418",
+      "size": 12964
     },
     {
       "git_blob": "7581024bf35247945b72b21d9cee96e18400effb",
@@ -476,10 +482,10 @@
       "size": 3596
     },
     {
-      "git_blob": "70687b9f8a9a662de415719856cdcf688dc9615c",
+      "git_blob": "de9f3b8c29019575d77a97c1123ad720daf21727",
       "path": "overlay/config/enemies.ini",
-      "sha256": "a8878341457663c7131cdd7d457b5d04bef063dc3b6bbedfbd5f94b6c31c9da8",
-      "size": 730
+      "sha256": "c1b3566f8219a626b0b4579c08064ef0ea4e0e2c8bf9d24853c3af10d7fd33f7",
+      "size": 878
     },
     {
       "git_blob": "65b4f9f0e24e65792338d2f2598e7e4a2d043556",
@@ -524,6 +530,12 @@
       "size": 1603
     },
     {
+      "git_blob": "195c9ae10bce954540d4b6046e7e334cebbc11cc",
+      "path": "overlay/fw_animation_tracks.h",
+      "sha256": "49021d07f09e6b43dedddca4229673927005ff405e596387e62351812051aeb7",
+      "size": 4492
+    },
+    {
       "git_blob": "3cf3a33153a23340d1e62bdd61a7a1bf7bb77d5d",
       "path": "overlay/fw_arsenal_save.h",
       "sha256": "575887df67438b80315085f5fc4754470bb130c7281abacc27763392bee2e883",
@@ -536,10 +548,10 @@
       "size": 7652
     },
     {
-      "git_blob": "dcf2729e85d6078267c8b96a9f41c37a4115a6ee",
+      "git_blob": "6659a04d0ab51925fc88b9b3ae42492dda19a564",
       "path": "overlay/fw_attack_move.h",
-      "sha256": "77bb5a2335f32c3b51c07eda8f4c7334163c236e1b07a9f59277f48bd4f92413",
-      "size": 2817
+      "sha256": "6a9bfb8fc647674faaf5c705cf4976e8c8f1b496679e4ba2e3370be2ae9122b7",
+      "size": 3395
     },
     {
       "git_blob": "4b5d25fdd57006e5f3944405a5babebf9eb711be",
@@ -656,10 +668,10 @@
       "size": 16919
     },
     {
-      "git_blob": "e74ce7a9e8b7b095eef485e32e41294e6e8d9fdc",
+      "git_blob": "ce8912a24294a5d919aac740726fa8d557c2b199",
       "path": "overlay/fw_enemy_ai.h",
-      "sha256": "8deef4792d924a77c701b7e396de27ca05156c173f6d1cf70af6e1297d693f4c",
-      "size": 4623
+      "sha256": "3647fa5ebd4e222476bb3ee084ad139c856da19be8354a8613b1cae7a60288be",
+      "size": 5502
     },
     {
       "git_blob": "01631ad03c1c3a61f885464e051ed20f52dbf2d2",
@@ -776,10 +788,10 @@
       "size": 4934
     },
     {
-      "git_blob": "0a3e71c45b73d23b97b2832a77d64820b5722500",
+      "git_blob": "ad12e1e8815a706d0392cb58f69e4b43ade17beb",
       "path": "overlay/fw_hive_pressure.h",
-      "sha256": "d8c4bfb9f6fa28cf135270ad2246af68b7bd64205730e6b93f17bfc5be6715d8",
-      "size": 17760
+      "sha256": "e64cc9cab666a7abac7f320252d237f5d31e0be2c157c19e13ced7d59431935b",
+      "size": 20586
     },
     {
       "git_blob": "a098889ae76a746db4f6e5878f868c8ed6f6bb92",
@@ -878,9 +890,9 @@
       "size": 1355
     },
     {
-      "git_blob": "d2154d7c632701e82202baee7b1b086000db1ecb",
+      "git_blob": "cc3acf7d7749d29550070fad84ee0b728be98aa7",
       "path": "overlay/fw_menu_version.h",
-      "sha256": "f485285865dca88362c4598900f2146eb57699a019a5a9613cba2e88a205ee75",
+      "sha256": "74c74fce9c210e9ed00fcf2c07d5060147e6e4dd1a30d335fd1400ce22e913bf",
       "size": 1025
     },
     {
@@ -1202,9 +1214,9 @@
       "size": 3207
     },
     {
-      "git_blob": "e34a09ac49512a1769a66c280ea1c270b13c87bc",
+      "git_blob": "4c6dd584a24a88399bb72ae9e27e871ea642e10f",
       "path": "overlay/modern/NOTICE.txt",
-      "sha256": "6d1bf817dbf31280abe9e3f4e647d4ac9b063ccdbc5352a74965abc144df1050",
+      "sha256": "38534ee95076777ad1db8b211caed3a8cd6c95db6b8c4661e3ed11e289af3960",
       "size": 771
     },
     {
@@ -1274,9 +1286,9 @@
       "size": 7585
     },
     {
-      "git_blob": "796aa9433852ff2c92ee125799b2c8d9d2f442ec",
+      "git_blob": "cbe33eeba83ae4977a5e0f7a8928776a7295c52a",
       "path": "overlay/modern/renderer.cpp",
-      "sha256": "c708f3a268f38328ddbfdad660d745f0d28ec59c5f778391d62c159653abf3a7",
+      "sha256": "8c9ff57582b864fb942f5acf9aefc0962e9e8553371e3e66fec8c56df6a9dbfc",
       "size": 33146
     },
     {
@@ -1370,10 +1382,16 @@
       "size": 4472
     },
     {
-      "git_blob": "be27a0796a609e98de52a8a79611d16528cd58aa",
+      "git_blob": "78e113c18e5fe901795c77fec0766d7b31837410",
       "path": "overlay/test_ammo_capacity_native.cpp",
-      "sha256": "262f4376d888badd5857185a3e592aecfad26081ba75b09140a8c93008aa52a4",
-      "size": 22074
+      "sha256": "d70d26edb640003545d17a32586f8f94c2e2a2a05b40e2e22f8f803b886043e1",
+      "size": 28506
+    },
+    {
+      "git_blob": "ae952e20ece9af36aa676dbde6e79d089194ced1",
+      "path": "overlay/test_animation_tracks.h",
+      "sha256": "23e6ee3de1d62ed30f66cfc8752d417de8261fd9b35fdad23eb733787fdb1170",
+      "size": 5925
     },
     {
       "git_blob": "99672a7aa8651b7b308799c8182aff1f71ca7593",
@@ -1382,10 +1400,10 @@
       "size": 8630
     },
     {
-      "git_blob": "c14b6e11fd398357f12104a4a1f01c12e1d20a89",
+      "git_blob": "251e47340b6843290ae012862620a8cf03649338",
       "path": "overlay/test_attack_move.cpp",
-      "sha256": "185a92edc213013cdc4e270c4b671220f332806d149046d81d65723e546cb21e",
-      "size": 8225
+      "sha256": "8bf3b1814c37dcad38c7db3816965d825b25e65046ca6c72185728c685df65fd",
+      "size": 9398
     },
     {
       "git_blob": "3d6c0e8aa7c61a8e4a0b708ba067c83df7e706a5",
@@ -1472,10 +1490,10 @@
       "size": 8517
     },
     {
-      "git_blob": "a758e01b76715b6e11f894e3385b445dd279511e",
+      "git_blob": "4fda7f02d8cd6c5597c1b0409e0c138523142dd4",
       "path": "overlay/test_enemy_ai.cpp",
-      "sha256": "5102cd2ed30103ace8f01d6def18a9f72aacfeea5b2cd60d4c5cac7fe4d45fa7",
-      "size": 18495
+      "sha256": "5f7b8d4a6e0fee139d4badba10131a5f40ad52bc459bf66fcd8195472c238a4a",
+      "size": 20709
     },
     {
       "git_blob": "fe359fffc767cc3a4d242805c99f1e2ea7172c07",
@@ -1604,10 +1622,10 @@
       "size": 17605
     },
     {
-      "git_blob": "d46311ae2b594e9b32a781948659caad17786b37",
+      "git_blob": "65b202d47843390e410b1b5d9cf728402ba91b21",
       "path": "overlay/test_hive_pressure.cpp",
-      "sha256": "bcfe85cb52cd6ca2e3331690c16a36d8e2c01d5e153e714b5b1b13092b0b6290",
-      "size": 17725
+      "sha256": "6d1e2ff797df101122a3aa9c11ed5843bb2e0e4f9c544be92e52fd560b0c6b13",
+      "size": 23642
     },
     {
       "git_blob": "85c39530a56f902416e7547e73c64d6bdc337fc7",
@@ -1848,7 +1866,7 @@
     "overlay/modern/world_gpu.h",
     "overlay/modern/world_packet.h"
   ],
-  "runtime_commit": "5bdf09fef0fd12d75a53331079487fc848835a06",
+  "runtime_commit": "121cc639c6e86b8dd4872db5b13e7fc5198d8333",
   "schema": 1,
   "upstream_commit": "4de6dc5cdf23a97ae2becd38c508d2681d1135b1",
   "upstream_notices": {
@@ -1856,5 +1874,5 @@
     "NOTICE": "a832a66ca5172d23c3a8a72bb6a2f767a1fe120b06912cf9c0d50d062d51b164"
   },
   "upstream_repository": "https://github.com/maluramichael/re-stta",
-  "version": "v0.1.12"
+  "version": "v0.1.13"
 }

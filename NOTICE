@@ -10,13 +10,13 @@ The crash fixes for large numbers of soldiers and bugs follow findings and patch
 Starship Troopers: Terran Ascendancy, its game data and its trademarks belong to their
 respective owners and are not covered by this license.
 
-Federation War v0.1.12
+Federation War v0.1.13
 
 Federation War is an independent modification maintained by Dottorpelli.
 The distributed stta-re.dll and D3D.dll contain cumulative Federation War
 modifications to re-stta 0.3.2, upstream commit
 4de6dc5cdf23a97ae2becd38c508d2681d1135b1.
-The modified runtime revision is 5bdf09fef0fd12d75a53331079487fc848835a06.
+The modified runtime revision is 121cc639c6e86b8dd4872db5b13e7fc5198d8333.
 
 Federation War's owner-authored mod source, standalone updater source and
 project documentation are distributed under the Apache License, Version 2.0.

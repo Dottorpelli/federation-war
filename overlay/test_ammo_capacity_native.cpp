@@ -50,10 +50,13 @@ std::array<void*, 1> ammo_supply_units{};
 constexpr int unit_target = 4001;
 constexpr int manager_target = 4002;
 constexpr int dual_target = 5002;
+constexpr int fallback_target = 5003;
 constexpr int weapon_target = 5000;
 int ammo_grants = 0;
 int ammo_refreshes = 0;
 int ammo_weapon_count = 0;
+int selection_mode = -1;
+int selection_key = -1;
 bool ammo_dual = false;
 constexpr float g_volume_min = 0.0f;
 constexpr float g_float_55c718 = 4.5f;
@@ -77,7 +80,6 @@ void* __cdecl engine_list_next(void* list, void* node) {
     return nullptr;
 }
 void* __cdecl engine_first_weapon(void* owner) { return engine_list_first(ptr_at(owner, 0xd0)); }
-void* __cdecl engine_select_next(void*) { CHECK(false); return nullptr; }
 void* __cdecl engine_manager() { return ammo_manager.data(); }
 int __cdecl engine_catalog() { return pointer(ammo_catalog.data()); }
 int __cdecl engine_manager_target() { return manager_target; }
@@ -91,7 +93,6 @@ int __cdecl test_input_dispatch(int target, int message, void* value, void* extr
 auto* const list_first = &engine_list_first;
 auto* const list_next = &engine_list_next;
 auto* const list_first_atd0_423c80 = &engine_first_weapon;
-auto* const list_select_next_423a40 = &engine_select_next;
 auto* const send_122_49ab00 = &engine_manager;
 auto* const global_5b7b3c_get = &engine_catalog;
 auto* const global_5b7ec4_get = &engine_manager_target;
@@ -103,9 +104,31 @@ int w18_ftol(float value) { return static_cast<int>(value); }
 void __cdecl bt_log(const char*, ...) {}
 void* __cdecl list_entry_set_flag8_496fb0(int id) { CHECK(id == 10); return ammo_body.data(); }
 void __cdecl dispatch_723_if_marked_4a7270() { ++ammo_refreshes; }
+void list_remove(void* item) {
+    auto& items = ammo_lists[ptr_at(ammo_body.data(), 0xd0)];
+    for (auto it = items.begin(); it != items.end(); ++it) {
+        if (*it == item) {
+            items.erase(it);
+            return;
+        }
+    }
+    CHECK(false);
+}
+void list_push_front(void* list, void* item) {
+    CHECK(list == ptr_at(ammo_body.data(), 0xd0));
+    auto& items = ammo_lists[list];
+    items.insert(items.begin(), item);
+}
+void set_value_a0_422f10(void* context) { CHECK(context == ammo_context.data()); }
+void flag_2000000_copy_128_42a520(void** context, int, int) {
+    CHECK(static_cast<void*>(context) == ammo_context.data());
+}
 int __cdecl global_5b7e90_field_94_4f0290() { return 6001; }
 int __cdecl slot_by_field40_164_4b03a0(void*, int) { return 0; }
-void* __cdecl entry_in_slot_list_46cf30(void*, void*) { CHECK(false); return nullptr; }
+void* __cdecl entry_in_slot_list_46cf30(void*, void* item) {
+    CHECK(at(item, 0x1c) == 0xb9);
+    return nullptr;
+}
 void __cdecl spw_field_set_float_scaled_5402d0(void*, unsigned, float) { CHECK(false); }
 void __cdecl spw_entries_set_fields_flags_5405b0(void*, int, unsigned, unsigned, int, int, unsigned) { CHECK(false); }
 void __cdecl sound_play_slot_plain_4f4870(int, void*) { CHECK(false); }
@@ -148,6 +171,7 @@ void reset(int body_type = 0x80, bool harness = false) {
     ammo_dual_wrapper.fill(0);
     ammo_lists.clear();
     ammo_grants = ammo_refreshes = ammo_weapon_count = 0;
+    selection_mode = selection_key = -1;
     ammo_dual = false;
     for (int type = 0; type < 214; ++type) at(catalog_row(type), 0) = type;
     at(ammo_manager.data(), 0xa0) = pointer(ammo_catalog.data());
@@ -226,6 +250,11 @@ void deploy(int type) {
                                       at(ammo_body.data(), 0x1c)) == 1);
 }
 int __cdecl engine_dispatch(int target, int message, int value, int extra) {
+    if (target == unit_target && message == 0x246) {
+        selection_mode = extra;
+        selection_key = value;
+        return pointer(list_select_entry_423930(ammo_context.data(), value, extra));
+    }
     CHECK(extra == 0);
     if (target == manager_target) {
         if (message == 0x123) return pointer(ammo_party.data());
@@ -250,6 +279,7 @@ int __cdecl engine_dispatch(int target, int message, int value, int extra) {
         return pointer(object);
     }
     if (target == unit_target) {
+        if (message == 0x413) return pointer(ammo_context.data());
         if (message == 0x23d) {
             ++ammo_grants;
             return native_ammo_grant(ammo_context.data(), 0, 0x23d, value, 0);
@@ -267,8 +297,16 @@ int __cdecl engine_dispatch(int target, int message, int value, int extra) {
         for (auto& object : ammo_weapons) result |= entry_consume_dispatch_113_42e050(object.data());
         return result;
     }
+    if (target == fallback_target) {
+        if (message == 0x244) return 0;
+        if (message == 0x245) return 0xd6;
+        CHECK(message == 0x247);
+        return 1;
+    }
     CHECK(target >= weapon_target && target < weapon_target + ammo_weapon_count);
     auto& object = ammo_weapons[static_cast<std::size_t>(target - weapon_target)];
+    if (message == 0x248) return list_has_entries_42e310(object.data());
+    if (message == 0x246 || message == 0x247) return 1;
     if (message == 0x245) return first_of_list_i_49b550(at(object.data(), 0x1c));
     CHECK(message == 0x244);
     return entry_consume_dispatch_113_42e050(object.data());
@@ -277,9 +315,129 @@ void resupply(float budget) {
     at<float>(ammo_supply.data(), 0x36c) = budget;
     CHECK(unit_refill_in_range_46d0d0(ammo_supply.data()) == 1);
 }
+int active_slot(void* soldier) {
+    alignas(4) unsigned char state[0x28]{};
+    at(state, 0) = at(soldier, 0x88);
+    at(state, 4) = at(soldier, 0x8c);
+    CHECK(entry_state_collect_42dc10(ammo_context.data(), state) == 1);
+    return entry_flag1_or_minus1_4ab320(state);
+}
+
+void check_identical_slots() {
+    alignas(4) Object soldier{};
+    void* const row = soldier.data();
+    void* const actor = ammo_body.data();
+    for (bool enhanced : {false, true}) {
+        reset(0x80, enhanced);
+        const int half = enhanced ? 13 : 7;
+        const int full = 2 * half;
+        at(row, 0x88) = at(row, 0x8c) = 190;
+        add_weapon(190);
+        at(ammo_context.data(), 0x20) = 100;
+        deploy(190);
+        add_weapon(190);
+        deploy(190);
+        CHECK(reserve(7) == full - 2 && ammo_grants == full);
+        check_bars(1.0, 1.0);
+        CHECK(active_slot(row) == 0);
+        for (int desired : {1, 1, 0, 0, 1}) {
+            native_slot_click(actor, row, desired);
+            CHECK(selection_mode == 0 && selection_key == 100 + desired);
+            CHECK(engine_first_weapon(actor) == ammo_weapons[static_cast<std::size_t>(desired)].data());
+            CHECK(active_slot(row) == desired);
+        }
+        native_slot_toggle(actor, row, active_slot(row));
+        CHECK(active_slot(row) == 0 && selection_key == 100);
+        native_slot_toggle(actor, row, active_slot(row));
+        CHECK(active_slot(row) == 1 && selection_key == 101);
+        native_slot_toggle(actor, row, -1);
+        CHECK(active_slot(row) == 1 && selection_key == 101);
+        CHECK(ammo_grants == full && reserve(7) == full - 2);
+
+        // The second object is now first in the live list. Drain both
+        // through real reloads, then check the full deficit and debit once.
+        for (int cycle = 0; cycle < half; ++cycle) {
+            for (int index : {1, 0}) {
+                spend(index, 150);
+                if (cycle + 1 < half)
+                    CHECK(entry_consume_dispatch_113_42e050(ammo_weapons[static_cast<std::size_t>(index)].data()) != 0);
+            }
+        }
+        CHECK(reserve(7) == 0);
+        check_bars(0.0, 0.0);
+        CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == full);
+        const int refreshes = ammo_refreshes;
+        resupply(50.f * full + 17.f);
+        CHECK(reserve(7) == full - 2 && loaded(0) == 150.f && loaded(1) == 150.f);
+        CHECK(at<float>(ammo_supply.data(), 0x36c) == 17.f && ammo_refreshes == refreshes + 1);
+        CHECK(ammo_grants == 2 * full && active_slot(row) == 1);
+        check_bars(1.0, 1.0);
+        resupply(1000.f);
+        CHECK(ammo_grants == 2 * full && at<float>(ammo_supply.data(), 0x36c) == 1000.f);
+
+        // Resume at the old 50% ceiling. A short drop must not create free
+        // stock. Another visit can buy the rest, including partial clips.
+        at(ammo_reserves[7].data(), 0x68) = half - 2;
+        check_bars(0.5, 0.5);
+        CHECK(test_input_dispatch(unit_target, 0x261, 190, 0) == half);
+        resupply(50.f);
+        CHECK(reserve(7) == half - 1 && at<float>(ammo_supply.data(), 0x36c) == 0.f);
+        spend(1, 75);
+        spend(0, 75);
+        resupply(50.f * half);
+        CHECK(at<float>(ammo_supply.data(), 0x36c) == 0.f && reserve(7) == full - 2);
+        check_bars(1.0, 1.0);
+        native_slot_click(actor, row, 0);
+        CHECK(active_slot(row) == 0 && selection_key == 100);
+
+        // After exhaustion the engine can place its fallback item first.
+        // The first grant moves a live item ahead of it during supply iteration.
+        alignas(4) Object fallback{};
+        at(fallback.data(), 0x10) = 102;
+        at(fallback.data(), 0x1c) = 0xb9;
+        at(fallback.data(), 0xcc) = fallback_target;
+        list_push_front(ptr_at(actor, 0xd0), fallback.data());
+        at(ammo_reserves[7].data(), 0x68) = 0;
+        spend(0, 150);
+        spend(1, 150);
+        CHECK(active_slot(row) == -1);
+        resupply(50.f * full);
+        CHECK(reserve(7) == full - 2 && at<float>(ammo_supply.data(), 0x36c) == 0.f);
+        check_bars(1.0, 1.0);
+        CHECK(active_slot(row) == 0);
+        native_slot_click(actor, row, 1);
+        CHECK(active_slot(row) == 1 && selection_key == 101);
+        list_remove(fallback.data());
+    }
+
+    // Same ammunition, different equipment: retain type selection.
+    reset();
+    add_weapon(190);
+    add_weapon(156);
+    at(ammo_context.data(), 0x20) = 100;
+    at(row, 0x8c) = 156;
+    native_slot_click(actor, row, 1);
+    CHECK(selection_mode == 1 && selection_key == 156 && active_slot(row) == 1);
+    native_slot_click(actor, row, 0);
+    CHECK(selection_key == 190 && active_slot(row) == 0);
+    at(row, 0x8c) = -1;
+    native_slot_click(actor, row, 1);
+    CHECK(selection_key == 190);
+
+    // A real twin is a single native item. Do not select either nested child.
+    reset(92);
+    add_weapon(190);
+    add_weapon(190);
+    use_dual_wrapper();
+    at(row, 0x8c) = 190;
+    at(ammo_context.data(), 0x20) = 102;
+    native_slot_click(actor, row, 1);
+    CHECK(selection_mode == 1 && selection_key == 190 && engine_first_weapon(actor) == ammo_dual_wrapper.data());
+}
 }
 
 int main() {
+    check_identical_slots();
     reset();
     add_weapon(190);
     const auto original_catalog = ammo_catalog;

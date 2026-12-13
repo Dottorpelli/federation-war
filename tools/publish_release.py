@@ -179,6 +179,21 @@ G810_MEDALS = {
 }
 
 
+G814_COMMIT = "121cc639c6e86b8dd4872db5b13e7fc5198d8333"
+G814_PACKAGE = "9c4e1f1e215f3f4a7208dc349e866c9f7275c0cd3ddba9ad9d9059e9c4a04984"
+G814_RENDERER = {
+    "FederationWar/Renderer/FW-Renderer.exe": "474b42feff36348a4a467bbd76e8e72c058dcc7922e93efed606eb5341736254",
+    "FederationWar/Renderer/NOTICE.txt": "38534ee95076777ad1db8b211caed3a8cd6c95db6b8c4661e3ed11e289af3960",
+    "FederationWar/Renderer/NVIDIA-DLSS-LICENSE.txt": "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0",
+    "FederationWar/Renderer/nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e"
+}
+G814_MEDALS = {
+    "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd.png": "ad3093c16ab296c139c847b004d0bbb6dc5221bea475d2501d8a34367616f759",
+    "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd.ppm": "191d77583309dfc217e81435d9e398b307e706ce5c03bab013301622ce7f57b9",
+    "FederationWar/medals/classic-v3/31_SkyMarshalCommendation_v3_hd_l.ppm": "191d77583309dfc217e81435d9e398b307e706ce5c03bab013301622ce7f57b9"
+}
+
+
 def payload_modes() -> dict[str, str]:
     replace = {
         "stta-re.dll", "d3d.dll", "federationwar/progression.ini", "federationwar/ranks.ini",
@@ -246,6 +261,11 @@ def verify_runtime(data: bytes, descriptor: dict) -> tuple[dict, dict[str, bytes
         check(package["sha256"] == G810_PACKAGE and len(manifest["files"]) == 192, "Incomplete G8.10 release")
         for path, pin in (G810_RENDERER | G810_MEDALS).items():
             check(path in files and digest(files[path]) == pin, "Incorrect G8.10 renderer or medal")
+            policy[path.casefold()] = "replace"
+    if descriptor["commit"] == G814_COMMIT:
+        check(package["sha256"] == G814_PACKAGE and len(manifest["files"]) == 192, "Incomplete G8.14 release")
+        for path, pin in (G814_RENDERER | G814_MEDALS).items():
+            check(path in files and digest(files[path]) == pin, "Incorrect G8.14 renderer or medal")
             policy[path.casefold()] = "replace"
     for entry in manifest["files"]:
         check(isinstance(entry, dict) and set(entry) == {"path", "sha256", "mode"}, "Invalid runtime manifest entry")
@@ -402,6 +422,13 @@ def verify_source(data: bytes, descriptor: dict, audit: dict, source_root: Path 
           all(reviewed_source_path(path, False) for path in distribution_paths), "Source inventory contains unreviewed content or original game-data paths")
     for key in ("schema", "version", "channel", "runtime_commit", "package", "symbols", "manifest_sha256", "source_inputs_sha256", "distribution_inputs_sha256"):
         check(release.get(key) == audit.get(key), f"Embedded source release identity differs: {key}")
+    if descriptor["commit"] == G814_COMMIT:
+        for key in ("public_repository", "upstream_version", "name", "dlls", "renderer_pins", "updater_catalog", "manifest_entries"):
+            check(release.get(key) == audit.get(key), f"Catalog and audit disagree on {key}")
+        catalog = release.get("updater_catalog", {})
+        check(catalog.get("schema") == 1 and catalog.get("save_family") == 5 and
+              catalog.get("medals") == G814_MEDALS and release.get("renderer_pins") == G814_RENDERER,
+              "Incomplete compatibility catalog")
     check(audit.get("source_files") == len(source_paths) and audit.get("distribution_files") == len(distribution_paths), "Source entry counts differ from release audit")
     if source_root is not None:
         compare_source_root(source_root, files)

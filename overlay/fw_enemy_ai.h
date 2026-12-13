@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <cstddef>
@@ -16,6 +17,26 @@ inline constexpr unsigned extra_checks = 5;
 inline constexpr double contact = 1.8;
 inline constexpr double pursuit = 2.0;
 inline constexpr unsigned attackers = 6;
+
+// A local neighbourhood can be empty, clipped or full of allies. Limit
+// extra grid requests on misses. The table stores no entity references or
+// target choices. A reused slot can delay a retry by at most one interval.
+struct RetryBudget {
+    struct Slot { unsigned key=0; std::uint32_t last=0; bool used=false; };
+    Slot slots[4096]{};
+    bool due(unsigned key, std::uint32_t now) noexcept {
+        auto& slot=slots[key%4096];
+        if (slot.used && key==slot.key && now-slot.last < 240u) return false;
+        slot={key,now,true};
+        return true;
+    }
+};
+inline RetryBudget retries{};
+inline bool retry_grid(int id) noexcept {
+    using namespace std::chrono;
+    const auto now=duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    return retries.due(static_cast<unsigned>(id),static_cast<std::uint32_t>(now));
+}
 
 // The engine writes controller +0x38 *after* dispatch. Use the actual order
 // while its handler is running, including transitions into scripted actions.

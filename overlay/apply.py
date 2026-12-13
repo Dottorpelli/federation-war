@@ -79,6 +79,8 @@ apply_hud_scale(root,change)
 apply_frame_telemetry(root,change)
 apply_visual_texture(root,change)
 apply_visual_geometry(root,change)
+from apply_animation_tracks import apply_animation_tracks
+apply_animation_tracks(root,change)
 apply_visual_terrain(root,change)
 apply_visual_lighting(root,change)
 apply_contact_shadows(root,change)
