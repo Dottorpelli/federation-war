@@ -38,25 +38,14 @@ bool child_storage_lifecycle() {
     for(int id=1;id<=40;++id) if(!add(id)) return false;
     if(add(41)||storage_capacity(p)!=40) return false;
     for(int i=0x1e8;i<hive_bytes+16;++i) if(p[i]!=0x5a) return false;
-    native_field<int>(p,0x10)=0;
-    native_field<int>(ref.data(),4)=hive_size(previous_child_limit);
-    reset_children(p,self.data());
-    for(int id=1;id<=previous_child_limit;++id) if(!add(id)) return false;
-    if(add(81)||!remove_child(p,self.data(),80)||count!=79) return false;
-    for(int i=hive_size(previous_child_limit);i<hive_bytes+16;++i) if(p[i]!=0x5a) return false;
     native_field<int>(ref.data(),4)=hive_bytes;
-    native_field<int>(p,0x10)=2;
-    if(!add(80)||add(81)) return false;
-    native_field<int>(p,0x10)=0;
-    if(!add(81)) return false;
-    count=40;
     native_field<std::uint32_t>(p,0x18)=protected_designators;
     if(can_register(p)) return false;
     native_field<std::uint32_t>(p,0x18)=0;
     store_ptr(ref.data(),8,unit.data());
     if(can_register(p)) return false;
     store_ptr(ref.data(),8,p);
-    if(storage_capacity(p)!=child_limit) return false;
+    if(storage_capacity(p)!=80) return false;
     store_ptr(unit.data(),0xcc,nullptr);
     if(can_register(p)) return false;
     {
@@ -73,13 +62,13 @@ bool child_storage_lifecycle() {
     for(int pass=0;pass<3;++pass) {
         reset_children(p,self.data());
         if(count!=0) return false;
-        for(int i=40;i<child_limit;++i) if(child_id(p,i)!=0) return false;
-        for(int id=1;id<=child_limit;++id) if(!add(id)) return false;
-        if(add(child_limit+1)||remove_child(p,self.data(),999)||count!=child_limit) return false;
+        for(int i=40;i<80;++i) if(child_id(p,i)!=0) return false;
+        for(int id=1;id<=80;++id) if(!add(id)) return false;
+        if(add(81)||remove_child(p,self.data(),999)||count!=80) return false;
         if(!remove_child(p,self.data(),40)||child_id(p,39)!=41||
-           child_id(p,child_limit-2)!=child_limit||child_id(p,child_limit-1)!=0||!add(child_limit+1)) return false;
-        if(!remove_child(p,self.data(),child_limit+1)||count!=child_limit-1) return false;
-        for(int k=1;k<=child_limit;++k) {
+           child_id(p,78)!=80||child_id(p,79)!=0||!add(81)) return false;
+        if(!remove_child(p,self.data(),81)||count!=79) return false;
+        for(int k=1;k<=80;++k) {
             if(k==40) continue;
             if(child_id(p,0)!=k||!remove_child(p,self.data(),k)) return false;
         }
@@ -176,12 +165,12 @@ bool runtime_owned_subspace_unchanged() {
     }
     for(std::size_t i=0;i<unit.size();++i)
         if((i<0x88 || i>=0x88+sizeof(float)) && unit[i]!=unit_before[i]) return false;
-    if(native_field<int>(state.data(),0x134)!=10 ||
-       native_field<int>(state.data(),0x138)!=36 ||
-       native_field<int>(state.data(),0x140)!=320 ||
-       native_field<int>(state.data(),0x1e8)!=2500 ||
-       native_field<int>(state.data(),0x1ec)!=625 ||
-       native_field<float>(unit.data(),0x88)!=240.0f) return false;
+    if(native_field<int>(state.data(),0x134)!=6 ||
+       native_field<int>(state.data(),0x138)!=24 ||
+       native_field<int>(state.data(),0x140)!=200 ||
+       native_field<int>(state.data(),0x1e8)!=4000 ||
+       native_field<int>(state.data(),0x1ec)!=1000 ||
+       native_field<float>(unit.data(),0x88)!=150.0f) return false;
 
     native_field<int>(state.data(),0x140)=0;
     const auto disabled_before=state;
@@ -195,8 +184,8 @@ int main() {
     // baseline: these are absolute floors, rather than a multiplier of 1/3/20.
     HiveParameters weak{1, 0, 1, 3, 0, 20, 15000, 10000, 20000, 60.0f};
     const auto strong=fw_enemy::tune(weak);
-    if(strong.passive_quota!=10 || strong.alert_quota!=36 || strong.total_bugs!=320 ||
-       strong.passive_ms!=2500 || strong.alert_ms!=625 || strong.influence_radius!=240.0f)
+    if(strong.passive_quota!=6 || strong.alert_quota!=24 || strong.total_bugs!=200 ||
+       strong.passive_ms!=4000 || strong.alert_ms!=1000 || strong.influence_radius!=150.0f)
         return 1;
     if(strong.special_quota!=0 || strong.special_ms!=weak.special_ms) return 2;
     if(fw_enemy::tune(weak,false)!=weak) return 3;
@@ -211,14 +200,14 @@ int main() {
     }
     auto deferred=weak; deferred.flags=0x8001u;
     const auto future=fw_enemy::tune(deferred);
-    if(future.flags!=deferred.flags || future.alert_quota!=36) return 6;
+    if(future.flags!=deferred.flags || future.alert_quota!=24) return 6;
 
     // Ordinary walls include the final campaign's nests. Tanker-hole and egg
     // designators are ordinary production too; species never enter this policy.
     for(const std::uint32_t flag : {0x20000000u,0x00004000u,0x00080000u,0x00100000u}) {
         auto ordinary=weak; ordinary.kind=0; ordinary.flags=flag;
         const auto result=fw_enemy::tune(ordinary);
-        if(result.alert_quota!=36 || result.flags!=flag || result.influence_radius!=360.0f)
+        if(result.alert_quota!=24 || result.flags!=flag || result.influence_radius!=225.0f)
             return 7;
     }
 
@@ -233,12 +222,12 @@ int main() {
     if(fw_enemy::tune(point).special_ms!=10 || fw_enemy::tune(point).special_quota!=0) return 9;
 
     // Keep an already larger native/modded quota, reservoir, or influence
-    // radius. Keep faster authored clocks in all active modes.
-    HiveParameters high{0,0,30,40,40,500,500,500,500,500.0f};
+    // radius. A faster passive clock is retained, combat cadence is one second.
+    HiveParameters high{0,0,30,40,40,500,500,500,500,300.0f};
     const auto retained=fw_enemy::tune(high);
     if(retained.passive_quota!=30 || retained.alert_quota!=40 || retained.special_quota!=40 ||
-       retained.total_bugs!=500 || retained.influence_radius!=500.0f || retained.passive_ms!=500 ||
-       retained.alert_ms!=500 || retained.special_ms!=500) return 10;
+       retained.total_bugs!=500 || retained.influence_radius!=300.0f || retained.passive_ms!=500 ||
+       retained.alert_ms!=1000 || retained.special_ms!=1000) return 10;
 
     // This global is a signed numeric admission limit, not the per-hole
     // totalbugs reservoir: -1 is not an unlimited sentinel (0x4f15a0).
@@ -268,27 +257,8 @@ int main() {
     for(int stage=0;stage<=final_stage;++stage) {
         if(campaign_stage(missions[static_cast<std::size_t>(stage)])!=stage) return 16;
         const auto p=pressure(stage);
-        if(p.passive<10||p.alert<36||p.alert>child_limit||p.special>child_limit||
-           p.live_limit<160||p.live_limit>1000||p.combat_ms<325||p.passive_ms<1250) return 17;
-        const auto old=previous_pressure(stage);
-        if(pressure_stage(missions[static_cast<std::size_t>(stage)],true)!=stage ||
-           pressure_stage(missions[static_cast<std::size_t>(stage)],false)!=-1 ||
-           p.live_limit!=old.live_limit || p.passive<=old.passive || p.alert<=old.alert ||
-           p.finite_budget<=old.finite_budget || p.combat_ms>=old.combat_ms ||
-           p.passive_ms>=old.passive_ms || p.alert+16>child_limit) return 35;
-        for(int kind:{0,1}) {
-            auto physical=weak;physical.kind=kind;physical.special_quota=2;
-            auto nest=tune(physical,true,stage);
-            if(nest.influence_radius!=radius_floor(kind,stage) ||
-               nest.special_quota!=p.alert || nest.special_ms!=p.combat_ms ||
-               nest.alert_quota!=p.alert || nest.alert_ms!=p.combat_ms) return 36;
-            if(stage>0 && nest.influence_radius<=radius_floor(kind,stage-1)) return 37;
-            physical.influence_radius=700.f;physical.total_bugs=-1;
-            physical.alert_ms=physical.special_ms=physical.passive_ms=250;
-            nest=tune(physical,true,stage);
-            if(nest.influence_radius!=700.f || nest.total_bugs!=-1 ||
-               nest.special_ms!=250 || nest.alert_ms!=250 || nest.passive_ms!=250) return 38;
-        }
+        if(p.passive<6||p.alert<24||p.alert>child_limit||p.special>child_limit||
+           p.live_limit<160||p.live_limit>1000||p.combat_ms<550||p.passive_ms<2000) return 17;
         if(stage>0) {
             const auto prior=pressure(stage-1);
             if(p.live_limit<=prior.live_limit||p.passive<prior.passive||p.alert<prior.alert||
@@ -308,7 +278,7 @@ int main() {
         }
         HiveParameters special{2,0,0,5,5,-1,0,5000,2000,60.f};
         const auto tuned=tune(special,true,stage);
-        if(tuned.special_quota!=previous_pressure(stage).special||tuned.special_ms!=previous_pressure(stage).combat_ms||
+        if(tuned.special_quota!=p.special||tuned.special_ms!=p.combat_ms||
            tuned.total_bugs!=-1||tuned.influence_radius!=60.f) return 22;
         special.special_quota=0;special.special_ms=10;
         if(tune(special,true,stage).special_ms!=10||tune(special,true,stage).special_quota!=0) return 23;
@@ -318,15 +288,9 @@ int main() {
        campaign_stage("FW7K01")!=19||campaign_stage("FW1K01")!=0||
        tune_live_limit(900,true,19)!=1000||tune_live_limit(1100,true,19)!=1000||
        tune_live_limit(1100,false,19)!=1100) return 24;
-    const auto legacy=tune(weak,true,-1);
-    if(legacy.passive_quota!=6 || legacy.alert_quota!=24 || legacy.alert_ms!=1000 ||
-       legacy.influence_radius!=150.f || legacy.total_bugs!=200 ||
-       pressure_stage("FW1K01",true)!=0 || pressure_stage("ENDGAME",true)!=19 ||
-       pressure_stage("UNKNOWN",true)!=-1 || pressure_stage("C1M1C",true)!=-1 ||
-       radius_floor(0,19)!=450.f || radius_floor(1,19)!=300.f) return 39;
     const auto final=pressure(19);
-    if(final.passive!=40||final.alert!=112||final.special!=112||final.finite_budget!=1600||
-       final.passive_ms!=1250||final.combat_ms!=325||final.live_limit!=1000) return 25;
+    if(final.passive!=24||final.alert!=72||final.special!=72||final.finite_budget!=1000||
+       final.passive_ms!=2000||final.combat_ms!=550||final.live_limit!=1000) return 25;
 
     // Real state-field adapter for the native 0x21a damage-query hook.
     alignas(void*) std::array<std::uint8_t,0x200> state{};
@@ -371,19 +335,12 @@ int main() {
     native_field<int>(state.data(),0x1e8)=15000;native_field<int>(state.data(),0x1ec)=10000;
     native_field<int>(state.data(),0x1f0)=20000;native_field<float>(unit.data(),0x88)=60.f;
     apply_loaded_hive(state.data(),true,19);
-    if(native_field<int>(state.data(),0x134)!=40||native_field<int>(state.data(),0x138)!=112||
-       native_field<int>(state.data(),0x13c)!=112||native_field<int>(state.data(),0x140)!=1600||
-       native_field<int>(state.data(),0x1ec)!=325||native_field<std::uint32_t>(state.data(),0x18)!=flags||
+    if(native_field<int>(state.data(),0x134)!=24||native_field<int>(state.data(),0x138)!=72||
+       native_field<int>(state.data(),0x13c)!=72||native_field<int>(state.data(),0x140)!=1000||
+       native_field<int>(state.data(),0x1ec)!=550||native_field<std::uint32_t>(state.data(),0x18)!=flags||
        native_field<int>(state.data(),0xc)!=2) return 32;
-    // A ten-second window of timer ticks with free global and local slots.
-    // The engine still owns the tick phase and can refuse any actual spawn.
-    for(int stage=0;stage<=final_stage;++stage) {
-        const auto now=pressure(stage), old=previous_pressure(stage);
-        if(10000/now.combat_ms <= 10000/old.combat_ms ||
-           10000/now.passive_ms <= 10000/old.passive_ms) return 40;
-    }
     if(!child_storage_lifecycle()) return 33;
     if(!scenario_admission()) return 34;
-    std::puts("Hive pressure passed: 20 missions, 128 child IDs, 1000 insects across the world, pool reserves and Hopper guards.");
+    std::puts("Hive pressure passed: 20 missions, 80 child IDs, 1000 insects across the world, pool reserves and Hopper guards.");
     return 0;
 }

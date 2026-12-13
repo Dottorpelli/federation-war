@@ -10,13 +10,9 @@ namespace fw_enemy {
 // Preserve the 0xb5 prefix verbatim. Its clocks and patrol data at
 // +0x1e8..+0x1fb follow the original IDs; more IDs go AFTER those fields.
 inline constexpr int native_child_limit = 40;
-inline constexpr int previous_child_limit = 80;
-inline constexpr int child_limit = 128;
+inline constexpr int child_limit = 80;
 inline constexpr int native_hive_bytes = 0x1fc;
-constexpr int hive_size(int capacity) noexcept {
-    return native_hive_bytes+(capacity-native_child_limit)*4;
-}
-inline constexpr int hive_bytes = hive_size(child_limit);
+inline constexpr int hive_bytes = native_hive_bytes + (child_limit-native_child_limit)*4;
 inline constexpr int passive_quota_floor = 6;
 inline constexpr int alert_quota_floor = 24;
 inline constexpr int special_quota_floor = 24;
@@ -65,9 +61,7 @@ constexpr int interpolate(int first,int last,int stage) noexcept {
 struct Pressure {
     int passive,alert,special,passive_ms,combat_ms,finite_budget,live_limit;
 };
-// Retain the G8.10 profile for invisible mission points and as the
-// non-progressive baseline. The caller supplies -1 outside combat levels.
-constexpr Pressure previous_pressure(int stage) noexcept {
+constexpr Pressure pressure(int stage) noexcept {
     return {interpolate(passive_quota_floor,24,stage),
             interpolate(alert_quota_floor,72,stage),
             interpolate(special_quota_floor,72,stage),
@@ -75,35 +69,6 @@ constexpr Pressure previous_pressure(int stage) noexcept {
             interpolate(combat_interval_ms,550,stage),
             interpolate(finite_budget_floor,1000,stage),
             interpolate(live_bug_limit_floor,live_bug_limit_ceiling,stage)};
-}
-
-constexpr int pressure_stage(std::string_view mission,bool progressive) noexcept {
-    if(!progressive) return -1;
-    const int stage=campaign_stage(mission);
-    if(stage>0 || same_mission(mission,"C1M2") || fw031::custom_mission::parse(mission).valid())
-        return stage;
-    return -1;
-}
-
-// Physical nests get a larger reinforcement pool, with 16 registered places
-// left above the final combat target for workers and centre/patrol members.
-constexpr Pressure pressure(int stage) noexcept {
-    if(stage<0) return previous_pressure(0);
-    const int combat=interpolate(36,112,stage);
-    return {interpolate(10,40,stage),combat,combat,
-            interpolate(2500,1250,stage),interpolate(625,325,stage),
-            interpolate(320,1600,stage),previous_pressure(stage).live_limit};
-}
-
-// The physical marker uses this value for the group proximity test.
-// Dynamic nests use the linked unit's radius directly for influence checks.
-constexpr float radius_floor(int kind,int stage) noexcept {
-    if(kind==0) return stage<0?feature_radius_floor:static_cast<float>(interpolate(360,450,stage));
-    if(kind==1) return stage<0?dynamic_radius_floor:static_cast<float>(interpolate(240,300,stage));
-    return 0.f;
-}
-constexpr int cap_clock(int current,int target) noexcept {
-    return current<=0 || current>target ? target : current;
 }
 
 // 43ca20 marks directionless physical holes as Hopper Bughole. C1M5
@@ -153,29 +118,30 @@ constexpr int quota_floor(int original, int floor) {
 
 constexpr HiveParameters tune(HiveParameters p, bool enabled = true,int stage=0) {
     if (!enabled || !eligible(p)) return p;
-    const bool boost=stage>=0 && p.kind!=2;
-    const auto target=boost?pressure(stage):previous_pressure(stage);
+    const auto target=pressure(stage);
     p.passive_quota = quota_floor(p.passive_quota, target.passive);
     p.alert_quota = quota_floor(p.alert_quota, target.alert);
     if (p.passive_ms >= 0 &&
         (p.passive_ms == 0 || p.passive_ms > target.passive_ms))
         p.passive_ms = target.passive_ms;
-    p.alert_ms = boost?cap_clock(p.alert_ms,target.combat_ms):target.combat_ms;
+    p.alert_ms = target.combat_ms;
 
     // A positive special mode is another native combat-production mode.
     // Its zero quota is also used as a script-controlled off state and must
     // stay zero (including its original timer). The current mode is untouched.
     if (p.special_quota > 0) {
         p.special_quota = quota_floor(p.special_quota, target.special);
-        p.special_ms = boost?cap_clock(p.special_ms,target.combat_ms):target.combat_ms;
+        p.special_ms = target.combat_ms;
     }
     if (p.total_bugs > 0 && p.total_bugs < target.finite_budget)
         p.total_bugs = target.finite_budget;
 
     // The invisible kind-2 points use scripted placement, not a physical
     // nest's influence/proximity radius. Keep those radii unchanged.
-    const float minimum=radius_floor(p.kind,stage);
-    if (p.kind!=2 && p.influence_radius<minimum) p.influence_radius=minimum;
+    if (p.kind == 0 && p.influence_radius < feature_radius_floor)
+        p.influence_radius = feature_radius_floor;
+    if (p.kind == 1 && p.influence_radius < dynamic_radius_floor)
+        p.influence_radius = dynamic_radius_floor;
     return p;
 }
 
@@ -190,12 +156,10 @@ constexpr int tune_live_limit(int original, bool enabled = true,int stage=0) {
 static_assert(passive_quota_floor <= native_child_limit);
 static_assert(alert_quota_floor <= native_child_limit);
 static_assert(special_quota_floor <= native_child_limit);
-static_assert(pressure(final_stage).alert+16<=child_limit);
-static_assert(pressure(0).alert<=native_child_limit);
-static_assert(pressure_stage("C1M1",true)==-1 && pressure_stage("C1M2",true)==0);
+static_assert(pressure(final_stage).alert<=child_limit);
 static_assert(pressure(final_stage).special<=child_limit);
 static_assert(pressure(0).live_limit==160&&pressure(final_stage).live_limit==1000);
-static_assert(pressure(final_stage).passive_ms==1250&&pressure(final_stage).combat_ms==325);
+static_assert(pressure(final_stage).passive_ms==2000&&pressure(final_stage).combat_ms==550);
 static_assert(campaign_stage("C1M2")==0&&campaign_stage("C1M5")==3);
 static_assert(campaign_stage("C2M1")==6&&campaign_stage("C3M7")==19);
 
@@ -215,11 +179,8 @@ inline void* read_ptr(void* p,int offset) {
 inline int storage_capacity(void* p,void* instance) {
     if(!p||!instance||native_field<int>(instance,0xc)!=0xb5) return native_child_limit;
     void* ref=read_ptr(instance,0x2c);
-    if(!ref || read_ptr(ref,8)!=p) return native_child_limit;
-    const int size=native_field<int>(ref,4);
-    if(size==hive_bytes) return child_limit;
-    if(size==hive_size(previous_child_limit)) return previous_child_limit;
-    return native_child_limit;
+    return ref&&native_field<int>(ref,4)==hive_bytes&&read_ptr(ref,8)==p
+        ?child_limit:native_child_limit;
 }
 // The constructor can synchronously populate a feature nest before the
 // manager publishes unit+0xcc. Use only its own verified instance in that
@@ -246,21 +207,18 @@ inline int storage_capacity(void* p) {
 inline bool can_register(void* p) {
     const int count=native_field<int>(p,0x144);
     if(count<native_child_limit) return count>=0;
-    // Scripted points keep the previous capacity even when their record
-    // shares the larger allocation with the two physical nest types.
-    if(native_field<int>(p,0x10)==2 && count>=previous_child_limit) return false;
     return (native_field<std::uint32_t>(p,0x18)&protected_designators)==0 &&
            count<storage_capacity(p);
 }
 constexpr int child_offset(int i) {
     return i<native_child_limit?0x148+4*i:native_hive_bytes+4*(i-native_child_limit);
 }
-static_assert(child_offset(39)+4==0x1e8&&child_offset(40)==0x1fc&&child_offset(child_limit-1)+4==hive_bytes);
+static_assert(child_offset(39)+4==0x1e8&&child_offset(40)==0x1fc&&child_offset(79)+4==hive_bytes);
 inline int& child_id(void* p,int i) {return native_field<int>(p,child_offset(i));}
 inline void reset_children(void* p,void* instance) {
     native_field<int>(p,0x144)=0;
-    const int extra=hive_size(storage_capacity(p,instance))-native_hive_bytes;
-    if(extra>0) std::memset(static_cast<std::uint8_t*>(p)+native_hive_bytes,0,static_cast<std::size_t>(extra));
+    if(storage_capacity(p,instance)==child_limit)
+        std::memset(static_cast<std::uint8_t*>(p)+native_hive_bytes,0,hive_bytes-native_hive_bytes);
 }
 inline bool remove_child(void* p,void* instance,int id) {
     int& count=native_field<int>(p,0x144);
@@ -419,7 +377,7 @@ inline bool enabled() {return settings().pressure;}
 inline bool expanded() {return enabled()&&settings().progressive;}
 inline const Pools& pools() {return expanded()?expanded_pools:classic_pools;}
 inline int stage_for(const char* mission) noexcept {
-    return mission?pressure_stage(mission,settings().progressive):-1;
+    return settings().progressive&&mission?campaign_stage(mission):0;
 }
 inline std::string_view mission_name(const char* mission) noexcept {
     return mission?std::string_view(mission):std::string_view{};

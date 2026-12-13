@@ -570,9 +570,7 @@ func rebuildVersionChoices(desiredID string, chooseFirst bool) {
 	sendMessage.Call(versionCombo, 0x14E, uintptr(selected), 0) // CB_SETCURSEL, -1 clears it
 	versionSelectionChanged()
 }
-func refreshVersionsAction() { refreshVersions(false) }
-
-func refreshVersions(startup bool) {
+func refreshVersionsAction() {
 	selectedID := ""
 	if choice, ok := selectedVersion(); ok {
 		selectedID = choice.ID
@@ -582,15 +580,7 @@ func refreshVersions(startup bool) {
 	appendLog("Refreshing published versions. Local ZIP choices remain available.")
 	start(func() result {
 		phase("Loading published Federation War versions", 15)
-		c := client()
-		if startup {
-			c.Timeout = 8 * time.Second
-		}
-		choices, e := listVersions(c)
-		if startup && e != nil {
-			post(event{log: e.Error()})
-			return result{status: "OFFLINE - REFRESH OR OPEN A LOCAL ZIP"}
-		}
+		choices, e := listVersions(client())
 		if e != nil {
 			return result{err: e}
 		}
@@ -1277,7 +1267,6 @@ func main() {
 	showWindow.Call(window, 1)
 	updateWindow.Call(window)
 	setFocus.Call(controls[idRefresh])
-	refreshVersions(true)
 	var ms msg
 	for {
 		n, _, _ := getMessage.Call(uintptr(unsafe.Pointer(&ms)), 0, 0, 0)
