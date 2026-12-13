@@ -362,6 +362,8 @@ apply_comm_support(root,change)
 apply_equipment_extensions_ui(root,change)
 apply_medal_profile_tests(root)
 apply_support_medals(root,change)
+from apply_engineer import apply_engineer
+apply_engineer(root,change)
 apply_final_arsenal(root,change)
 apply_operation_pilot(root,change)
 from modern.apply_modern import apply_modern

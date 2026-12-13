@@ -1,34 +1,38 @@
-# Federation War v0.1.10 — Operation Steady View
+# Federation War v0.1.11 — Operation Clear Horizon
 
-A cumulative Windows mod for **Starship Troopers: Terran Ascendancy** running on
+Federation War expands the **Starship Troopers: Terran Ascendancy** campaign on
 [re-stta 0.3.1](https://github.com/maluramichael/re-stta/releases/tag/v0.3.1).
-You need the original game data and an existing working installation.
+Lead up to four squads, develop your troopers across missions and unlock
+specialist roles, equipment and awards. You need the original game data and
+a working re-stta 0.3.1 installation on Windows.
 
-Lead up to four squads through the original campaign. Develop your troopers
-across missions, research equipment and specialize their roles. Their profiles
-show skill progress, stat bonuses and medal tooltips.
+## What changed
 
-**Operation Steady View** uses the resolution and UI scale saved in re-stta.
-Full screen uses a desktop-sized borderless window to avoid mode switches
-between the 4:3 menu and widescreen missions, including at 4K.
-The main menu shows **Federation War G7.6 #137**.
+- **New renderer enabled by default.** Mission geometry now runs through Direct3D 11 on compatible RTX systems. At 2560×1440, DLAA uses the full pixel grid. At 4K the default is DLSS Quality. Menus and HUD remain separate. The game can fall back to its original rendering path.
+- **Sharper terrain and uniforms.** Opaque surfaces can use up to 16× anisotropic filtering. The detail filter adapts to motion and depth changes to protect silhouettes.
+- **Engineer update.** A standard use of Lay Mines now places ten mines. The base cooldown is 2.5 seconds and placement reach and spread increase by 50%. Existing campaign progress carries over.
+- **FW Updater 3.2.0** installs and backs up the paired renderer and game files in the same transaction.
 
-## Play
+The game package includes the x64 D3D11 renderer and NVIDIA DLSS / NGX components for compatible NVIDIA systems. Review the [NVIDIA RTX SDKs license](https://github.com/NVIDIA/DLSS/blob/9981c6350dc58c0ce21f024fd65e31e851c31689/LICENSE.txt) before installing. The enclosed NVIDIA components are subject to those terms and may only be used with this application. See `FederationWar/Renderer/NOTICE.txt` for credits.
 
-Close the game and your old updater. Get [FW Updater 3.1.4](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.10/FW-Updater.exe)
-and replace the old executable. Select your existing game folder and choose
-**REFRESH LIST**, then **v0.1.10**. You can also use **OPEN LOCAL ZIP** with
-the downloaded game ZIP. Verify and install, then choose **START RE-STTA**
-and press **Play** in the settings window.
+### How to install
 
-The core runs on the native rendering path. The optional x64 renderer and
-NVIDIA binaries are separate from the public game update. The updater does
-not install them. Check [INSTALL.md](INSTALL.md) for existing settings and backups.
+Close the game, launcher and renderer. Replace the old updater with
+[FW Updater 3.2.0](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.11/FW-Updater.exe).
+Older updaters cannot install the new renderer files.
+
+1. Browse to your existing re-stta 0.3.1 folder.
+2. Choose **REFRESH LIST → v0.1.11 → VERIFY SELECTED → INSTALL SELECTED**.
+3. Choose **START RE-STTA**, set your display preferences, and press **Play**.
+   The main menu shows **Federation War G8.2 #141**.
+
+For offline use, open the [complete game ZIP](https://github.com/Dottorpelli/federation-war/releases/download/v0.1.11/Federation-War-v0.1.11.zip) with **OPEN LOCAL ZIP**.
+Keep the archive intact. Your existing graphics switches, saves, portraits and launcher settings are preserved.
 
 ## Documentation
 
 - [Release notes](RELEASE_NOTES.md) cover player-visible changes.
-- [Build instructions](BUILDING.md) cover both the core and optional renderer.
+- [Build instructions](BUILDING.md) cover both the core and renderer.
 - [Source inventory](SOURCE.md) and [technical details](TECHNICAL_NOTES.md) identify these files.
 - [Maintainer guide](MAINTAINING.md) describes the draft and Windows validation process.
 

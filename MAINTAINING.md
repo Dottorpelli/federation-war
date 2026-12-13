@@ -25,18 +25,16 @@ prepared public source snapshot before publication.
    `GO-PATENTS.txt` in the source and updater distribution materials. Retain
    component attribution and the separate artwork scope in `ARTWORK.md`.
 
-The current core has 185 reviewed paths and four preserve-mode files.
-When adding paths review both updater and publisher policies. Set
-`FW_PUBLIC_PACKAGE` and `FW_LOCAL_PACKAGE` to the exact game ZIP before tests.
-Keep the optional host source in its explicit allowlist. The game ZIP and
-release assets must remain free of renderer executables and NVIDIA binaries.
-
-The public runtime ZIP must be copied byte for byte from the accepted private
-build's inner game ZIP. Rename the ZIP for the public tag without unpacking and
-recompressing it. Use the symbols archive from that same successful run attempt
-and verify both DLL/PDB identities before preparing metadata. Public source
-validation rebuilds the code for verification; it must not replace the accepted
-runtime files with those newly compiled DLLs.
+The G8.2 update retains every one of the 185 accepted Win32 files,
+including four preserve-mode settings. Add the renderer executable and
+the matching runtime, license and credits from the same run. Only the
+four pinned paths under FederationWar/Renderer are allowed. The versioned
+ZIP and manifest each have their own digest. The game DLLs and x64 host
+must match the accepted binaries byte for byte. Verify both PDB identities.
+Keep SDK headers, build tools, test programs and original assets out of the
+release. Include the required third-party notices and terms.
+The public Windows gate rebuilds the code for verification and tests
+installation and rollback of the complete archive.
 
 The runtime source allowlist deliberately includes only the named
 `overlay/test_equipment_extensions_native_editor.inc` fixture in addition to
@@ -89,7 +87,7 @@ repository write authorization. Never put tokens or credentials in source,
 release metadata, logs or packages.
 
 After publication, verify anonymous discovery through both `/releases/latest`
-and `/releases/tags/v0.1.10`, then verify the public updater can list and select
+and `/releases/tags/v0.1.11`, then verify the public updater can list and select
 the release and download its expected package. Check the returned tag, runtime
 commit and asset hashes. A successful build or an accessible release page alone
 does not prove that the updater's release feed has been refreshed.

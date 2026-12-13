@@ -1,31 +1,23 @@
-# G7.6 build 137
+# Operation Clear Horizon · v0.1.11
 
-The Win32 binaries and symbols belong to Windows run 49095499790,
-job 151021459901, revision `f523bc0121303c6ccb3ce4c0d1f6ee855a580d62`. Both PE CodeView identities are checked
-against the matching PDB streams, including their GUID and age. The 185 files
-listed in `fw-update.json` include 165 project artwork files. The metadata
-file itself is the 186th regular ZIP member. The exact reviewed ZIP may also
-contain an empty PowerShell directory entry for `FederationWar/medals/`.
+The Windows package combines G8.2 build 141 and its matching x64 host.
+The 185 core files remain unchanged. The new manifest covers 189 files,
+including the renderer, DLSS runtime, license and credits. The Win32 DLLs
+and debug symbols come from the same build. The x64 host uses the
+[DLSS SDK revision recorded here](https://github.com/NVIDIA/DLSS/tree/9981c6350dc58c0ce21f024fd65e31e851c31689).
+The SDK code and binaries have separate terms.
 
-The native core and optional D3D11 companion remain separate. The Win32
-scene bridge shares the scene pixel format and checks the host interface.
-The source snapshot includes the matching optional host for local builds.
-No host executable, NVIDIA runtime or credential is in the public package.
+The mission renderer consumes projected geometry, caches materials, and
+reconstructs motion from camera history, depth and local image changes.
+Individual animated objects still lack per-bone motion vectors.
+Automatic mode requests native-resolution DLAA up to 4,096,000 pixels.
+It can fall back to Quality, then native game rendering. The budget counts
+18 samples over 12 ms within a 24-sample window, excluding material uploads.
+The adaptive detail stage uses two radii before the native HUD.
 
-The updater recognizes the full package, manifest and matched DLL pair.
-The same save family as Arsenal & Doctrine is retained. Before downgrading,
-keep a separate checkpoint because earlier runtimes can discard research,
-modules and awards after saving.
-
-The prepublication gates rebuild the core, run the 58 native regression
-programs, validate the archive and require a reproducible Win32 updater.
-The maintainer accepted G7.6 #137 after a playtest. Automated display
-checks cover 1080p, 1440p, UHD, pointer bounds and the legacy fallback.
-They do not measure performance on a physical 4K display.
-
-The launcher profile is read once per session. A temporary 640×480 menu
-request changes logical coordinates while the desktop stays at its current
-mode. HUD Detail=0 or StableDisplay=0 restores the previous behavior.
-The optional renderer avoids reducing already committed world geometry
-and falls back to native output if repeated transfer costs exceed budget.
-Hardware DLSS performance is outside the public validation suite.
+The maintainer's QHD session with build 141 recorded 5,198 full-resolution
+DLAA composites in 5,199 scenes after two startup windows. The mean reported
+bridge time across complete groups of 240 frames was 6.40 ms. This measures
+one session and excludes the rest of the game frame. WARP covers the QHD
+raster, exact texel transfer, depth, motion and fallback without GPU inference.
+No 4K hardware benchmark was performed.

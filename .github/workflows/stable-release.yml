@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Prepared draft release tag, for example v0.1.10'
+        description: 'Prepared draft release tag, for example v0.1.11'
         required: true
         type: string
 
@@ -69,7 +69,7 @@ jobs:
           $env:GIT_CONFIG_VALUE_0 = 'cr-at-eol'
           python tools/build_runtime.py --work build-release-validation 2>&1 | Tee-Object -FilePath native-windows-tests.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Verify the optional D3D11 host and Win32 transport without the NVIDIA SDK
+      - name: Verify the D3D11 host and Win32 transport without the NVIDIA SDK
         shell: pwsh
         run: |
           cmake -S overlay/modern -B build-warp -G "Visual Studio 17 2022" -A x64 -DFW_ENABLE_NGX=OFF
@@ -126,10 +126,10 @@ jobs:
           require(re.search(r"(?im)\b(?:warning|error) (?:C|LNK)\d+|fatal error|##\[error\]", native) is None, "Native compiler warnings or errors were reported")
           require("FW stable display tests passed:" in native, "Stable display regression did not run")
           publisher = Path("publisher-windows-tests.log").read_text(encoding="utf-8-sig")
-          require(re.search(r"(?m)^test_actual_g76_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
+          require(re.search(r"(?m)^test_actual_g82_package_matches_reviewed_source \([^\n]+\) \.\.\. ok$", publisher) is not None, "Actual accepted package publisher test did not pass")
           updater = Path("updater-windows-tests.log").read_text(encoding="utf-8-sig")
           passed = re.findall(r"(?m)^--- PASS: (\w+) \(", updater)
-          required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock", "TestG73PublicCoreCompatibility", "TestG76PublicCoreCompatibility", "TestInstalledDisplayLauncher", "TestDisplayLauncherProcess"}
+          required = {"TestStablePolicyRealPackage", "TestActualStablePackageInstallAndRollback", "TestActualReviewedLocalPackage", "TestNativeVersionBrowserSelectionAndPreview", "TestWindowsSingleUpdaterLock", "TestG73PublicCoreCompatibility", "TestG76PublicCoreCompatibility", "TestG82PublicCoreCompatibility", "TestInstalledDisplayLauncher", "TestDisplayLauncherProcess"}
           require(required <= set(passed), "Actual package, rollback or native updater tests were skipped")
           exe = Path("review-updater/FW-Updater.exe")
           require(metadata["updater_validation"]["binary"] == {"name": "FW-Updater.exe", "sha256": sha(exe), "size": exe.stat().st_size}, "Reproduced updater differs from reviewed metadata")

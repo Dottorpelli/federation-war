@@ -1,5 +1,6 @@
 #pragma once
 #include "fw_ui_density.h"
+#include "world_capture.h"
 
 // D3D7 submits projected XYZRHW vertices. Keep the native or SceneHD target
 // and viewport bound. Put the mission in the NGX input rectangle at (0,0).
@@ -92,6 +93,18 @@ inline void transform(std::uint8_t* v, std::uint32_t count, XY* saved) noexcept 
 
 template<class Unlock>
 inline int finish_batch(void* owner, void* feature, void* batch, Unlock unlock) noexcept {
+    auto& recording=capture::recorder();
+    if(recording.active) {
+        if(recording.finished(owner,feature,batch)) return 0;
+        // Copy after the native density transform, before the COM mapping
+        // expires. Keep the original VB usable for a native continuation.
+        return hd::finish_batch(owner,batch,[&](void* b) {
+            recording.mapped(owner,feature,b);
+            const int result=unlock(b);
+            if(result<0) recording.replay("G8 native | VB unlock");
+            return result;
+        });
+    }
     if (!batch || !world_draw(owner, feature, hd::field<std::uint32_t>(batch,0x10)))
         return hd::finish_batch(owner, batch, unlock);
     auto* v = hd::field<std::uint8_t*>(batch,0x14);
@@ -110,6 +123,7 @@ inline int finish_batch(void* owner, void* feature, void* batch, Unlock unlock) 
 inline int draw_indexed_batch(void* owner, void* feature, void* batch) noexcept {
     // All coordinates were finalized exactly once while the VB was mapped.
     if (!batch) return -1;
+    if(capture::recorder().indexed(owner,feature,batch)) return 0;
     const auto indices = hd::field<std::uint32_t>(batch,0x20);
     if (world_draw(owner, feature, indices)) {
         // A failed native unlock leaves the batch mapped with restored XY.
@@ -122,6 +136,13 @@ inline int draw_indexed_batch(void* owner, void* feature, void* batch) noexcept 
 
 inline int draw_primitive(void* owner, void* feature, std::uint32_t type,
                           void* vertices, std::uint32_t count) noexcept {
+    auto& recording=capture::recorder();
+    if(recording.active&&vertices&&count&&count<=hd::max_vertices) {
+        alignas(4) std::array<std::uint8_t,hd::max_vertices*hd::tl_stride> full;
+        std::memcpy(full.data(),vertices,count*hd::tl_stride);
+        hd::scale_xy(full.data(),count,hd::tl_stride,hd::raster_scale(owner));
+        if(recording.primitive(owner,feature,type,full.data(),count)) return 0;
+    } else if(recording.active&&count) recording.replay("G8 native | invalid primitive");
     if (!world_draw(owner, feature, count))
         return hd::draw_primitive(owner, type, vertices, count);
     // Never mix an unscaled primitive into an already reduced world.

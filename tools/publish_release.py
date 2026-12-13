@@ -154,6 +154,16 @@ def zip_members(data: bytes, label: str, allowed_directories=()) -> dict[str, by
     return out
 
 
+G82_COMMIT = "d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5"
+G82_PACKAGE = "ee14119b5a465fa86fbf2e6d0c31ac5ca46d35b0b6ef500014156992682d84b7"
+G82_RENDERER = {
+    "FederationWar/Renderer/FW-Renderer.exe": "a20305599d3d3b5e6c833ec93b5b7fb4d21fde73f33e51962ce6862b202200f2",
+    "FederationWar/Renderer/NOTICE.txt": "cb6c752786796dd519c2a98c6d797eefe7cd1fd910d6a1b15acce594133b85e9",
+    "FederationWar/Renderer/NVIDIA-DLSS-LICENSE.txt": "d4216e39ebef5f9b50a6712ebb37beeb5379862a67733a9999c651f21592aaf0",
+    "FederationWar/Renderer/nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e"
+}
+
+
 def payload_modes() -> dict[str, str]:
     replace = {
         "stta-re.dll", "d3d.dll", "federationwar/progression.ini", "federationwar/ranks.ini",
@@ -198,6 +208,7 @@ def verify_runtime(data: bytes, descriptor: dict) -> tuple[dict, dict[str, bytes
     check(len(data) == package["size"] and digest(data) == package["sha256"], "Runtime ZIP hash or size differs from the descriptor")
     # PowerShell emits one empty directory in these exact reviewed packages.
     reviewed = {
+        ("d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5", "66c8cd11c4be49dc03b8f26b2bed45e05df9fcfa0ba23892c507a0b4d79c585f"),
         ("303a64648942070b43743c985192c382b0d4743c", "42a78c557f369f885fa4f67ad1e533ec01421f11c3ed4877cc697f7d680e2e83"),
         ("4ed5b655f2b9ad07f5d4b5148a4c7b8ec15c2efb", "e1792edb343a90b61bc005ed6aaf9e2449ec2a13dc9844d4fbf5b5f9b05e6b30"),
         ("f523bc0121303c6ccb3ce4c0d1f6ee855a580d62", "029dade7b328f18d00a83a4c2079e0c07d90e4c30d5ffa342f883abe73b68cc8"),
@@ -211,6 +222,11 @@ def verify_runtime(data: bytes, descriptor: dict) -> tuple[dict, dict[str, bytes
           manifest["schema"] == 1 and manifest["channel"] == "legacy-0.3.1" and manifest["commit"] == descriptor["commit"], "Runtime manifest identity differs")
     check(isinstance(manifest["files"], list) and 0 < len(manifest["files"]) < 2048, "Invalid runtime manifest file list")
     listed, policy = set(), payload_modes()
+    if descriptor["commit"] == G82_COMMIT and package["sha256"] == G82_PACKAGE:
+        check(len(manifest["files"]) == 189, "Incomplete G8.2 release")
+        for path, pin in G82_RENDERER.items():
+            check(path in files and digest(files[path]) == pin, "Incorrect G8.2 renderer component")
+            policy[path.casefold()] = "replace"
     for entry in manifest["files"]:
         check(isinstance(entry, dict) and set(entry) == {"path", "sha256", "mode"}, "Invalid runtime manifest entry")
         path = entry["path"]
@@ -278,6 +294,10 @@ def reviewed_source_path(path: str, runtime_input: bool) -> bool:
             "overlay/modern/renderer.cpp",
             "overlay/modern/scene_pixels.h",
             "overlay/modern/temporal.h",
+            "overlay/modern/world_capture.h",
+            "overlay/modern/world_fixture.h",
+            "overlay/modern/world_gpu.h",
+            "overlay/modern/world_packet.h",
             "overlay/shadow-lab/fw_shadow_batch.h",
             "overlay/shadow-lab/fw_shadow_gpu_batch.h",
             "overlay/shadow-lab/fw_shadow_map_reference.h",

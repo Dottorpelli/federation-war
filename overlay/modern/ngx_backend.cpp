@@ -16,7 +16,6 @@ using Microsoft::WRL::ComPtr;
 // Stable GUID for Federation War's custom renderer. This is a project ID,
 // independent of the installed user's identity and the NGX application IDs.
 constexpr char projectId[] = "aeb1ff26-4ece-4c29-810a-901be32c7d3f";
-constexpr auto quality = NVSDK_NGX_PerfQuality_Value_MaxQuality;
 
 bool matches(ID3D11Texture2D* texture, unsigned width, unsigned height, DXGI_FORMAT format,
              UINT bind) {
@@ -44,7 +43,7 @@ struct Ngx::State {
 };
 
 bool Ngx::initialize(ID3D11Device* device, ID3D11DeviceContext* context,
-                     unsigned outputWidth, unsigned outputHeight) {
+                     unsigned outputWidth, unsigned outputHeight, bool dlaa) {
     active_.reset();
     if (!device || !context || !outputWidth || !outputHeight)
         return fail("invalid device, context or resolution");
@@ -99,11 +98,14 @@ bool Ngx::initialize(ID3D11Device* device, ID3D11DeviceContext* context,
         return fail("Super Resolution unavailable on this adapter or driver", static_cast<unsigned>(detail));
     }
 
+    const auto quality = dlaa ? NVSDK_NGX_PerfQuality_Value_DLAA : NVSDK_NGX_PerfQuality_Value_MaxQuality;
     unsigned maxW = 0, maxH = 0, minW = 0, minH = 0;
     float sharpness = 0;
     result = NGX_DLSS_GET_OPTIMAL_SETTINGS(params, outputWidth, outputHeight, quality,
         &state->width, &state->height, &maxW, &maxH, &minW, &minH, &sharpness);
-    if (NVSDK_NGX_FAILED(result)) return fail("Quality settings query failed", result);
+    if (NVSDK_NGX_FAILED(result)) return fail("NGX settings query failed", result);
+    if (dlaa && (state->width != outputWidth || state->height != outputHeight))
+        return fail("DLAA unavailable at the requested native resolution");
     if (!state->width || !state->height || state->width > outputWidth || state->height > outputHeight)
         return fail("unsupported Quality resolution");
 
@@ -117,7 +119,8 @@ bool Ngx::initialize(ID3D11Device* device, ID3D11DeviceContext* context,
     result = NGX_D3D11_CREATE_DLSS_EXT(context, &state->feature, params, &create);
     if (NVSDK_NGX_FAILED(result) || !state->feature) return fail("feature creation failed", result);
     active_ = std::move(state);
-    std::snprintf(status_, sizeof(status_), "NVIDIA DLSS Super Resolution Quality %ux%u -> %ux%u",
+    std::snprintf(status_, sizeof(status_), "NVIDIA %s %ux%u -> %ux%u",
+                  dlaa ? "DLAA" : "DLSS Super Resolution Quality",
                   active_->width, active_->height, outputWidth, outputHeight);
     return true;
 }
@@ -161,7 +164,7 @@ bool Ngx::evaluate(ID3D11Texture2D* color, ID3D11Texture2D* depth, ID3D11Texture
 namespace fw::modern {
 struct Ngx::State {};
 
-bool Ngx::initialize(ID3D11Device*, ID3D11DeviceContext*, unsigned, unsigned) {
+bool Ngx::initialize(ID3D11Device*, ID3D11DeviceContext*, unsigned, unsigned, bool) {
     return fail("renderer built without NGX");
 }
 unsigned Ngx::input_width() const { return 0; }

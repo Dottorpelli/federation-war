@@ -1,5 +1,5 @@
 #pragma once
-#include "frame.h"
+#include "world_packet.h"
 #include <windows.h>
 #include <objbase.h>
 #include <cstdio>
@@ -15,7 +15,7 @@ inline void append_log(const char* line) noexcept {
         FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     if(h==INVALID_HANDLE_VALUE) return;
     char msg[320]{};
-    const int n=std::snprintf(msg,sizeof(msg),"FW renderer v2 %lu ms | %.240s\r\n",GetTickCount(),line);
+    const int n=std::snprintf(msg,sizeof(msg),"FW renderer v3 %lu ms | %.240s\r\n",GetTickCount(),line);
     DWORD actual=0;
     if(n>0&&n<static_cast<int>(sizeof(msg))) WriteFile(h,msg,static_cast<DWORD>(n),&actual,nullptr);
     CloseHandle(h);
@@ -42,12 +42,17 @@ inline bool enabled() noexcept {
         std::snprintf(line,sizeof(line),"Session start %04u-%02u-%02u %02u:%02u:%02u UTC | %s",
             unsigned(utc.wYear),unsigned(utc.wMonth),unsigned(utc.wDay),
             unsigned(utc.wHour),unsigned(utc.wMinute),unsigned(utc.wSecond),
-            reason?reason:"DLSS Quality requested - waiting for a mission");
+            reason?reason:"NVIDIA renderer requested - waiting for a mission");
         append_log(line);
         return reason==nullptr;
     }();
     return result;
 #endif
+}
+inline bool geometry() noexcept {
+    static const bool result=GetPrivateProfileIntW(L"Renderer",L"WorldD3D11",1,
+        L".\\FederationWar\\visuals.ini")!=0;
+    return result;
 }
 inline bool adaptive() noexcept {
     static const bool result=GetPrivateProfileIntW(L"Renderer",L"AdaptiveDLSS",1,
@@ -81,9 +86,10 @@ class Link {
     Frame* frame_=nullptr;
     unsigned width_=0,height_=0;
     bool started_=false,pending_=false,reset_=true,failed_=false;
+    bool dlaa_=false,qualityOnly_=false;
     std::uint64_t seq_=0;
     DWORD last_=0,sent_=0,start_=0;
-    unsigned stalls_=0,frames_=0;
+    unsigned stalls_=0,frames_=0,generation_=0;
     static void close_handle(HANDLE& h) noexcept {
         if(h) { CloseHandle(h);h=nullptr; }
     }
@@ -117,13 +123,17 @@ class Link {
         if(!done_||GetLastError()==ERROR_ALREADY_EXISTS) return fail("Completion event unavailable");
         frame_=static_cast<Frame*>(MapViewOfFile(mapping_,FILE_MAP_ALL_ACCESS,0,0,length));
         if(!frame_) return fail("Cannot map images");
+        if(width_!=w||height_!=h) qualityOnly_=false;
         width_=w;height_=h;
         *frame_=Frame{};
         frame_->version=protocol;frame_->width=w;frame_->height=h;
 #if defined(FW_TRANSPORT_TEST)
-        const wchar_t* mode=L"--test-link";
+        dlaa_=!qualityOnly_;
+        const wchar_t* mode=dlaa_?L"--test-link-full":L"--test-link";
 #else
-        const wchar_t* mode=L"--scene";
+        const unsigned setting=GetPrivateProfileIntW(L"Renderer",L"DLAA",2,L".\\FederationWar\\visuals.ini");
+        dlaa_=!qualityOnly_&&prefer_dlaa(w,h,geometry(),setting);
+        const wchar_t* mode=dlaa_?L"--scene-dlaa":L"--scene";
 #endif
         if(swprintf_s(cmd,L"\"%s\" %s %s %u %u %lu",exe,mode,guid,w,h,GetCurrentProcessId())<0)
             return fail("Cannot form host command");
@@ -131,7 +141,7 @@ class Link {
         if(!CreateProcessW(exe,cmd,nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&si,&pi))
             return fail("Cannot start 64-bit D3D11 renderer");
         host_=pi.hProcess;CloseHandle(pi.hThread);
-        start_=GetTickCount();
+        ++generation_;start_=GetTickCount();
         log("Starting scene renderer, native path remains active until ready");
         return false;
     }
@@ -142,11 +152,27 @@ class Link {
         if(!valid()||frame_->completed!=seq_) return fail("Invalid or stale image response");
         if(frame_->state!=expected) {
             frame_->detail[sizeof(frame_->detail)-1]=0;
+            if(frame_->state==Reply::failed&&dlaa_) {
+                log(frame_->detail);
+                // The failed host is exiting. Rebuild the channel and all
+                // cached GPU materials on the next scene, once per size.
+                pending_=false;
+                retry_quality();
+                return false;
+            }
             return fail(frame_->detail[0]?frame_->detail:"Host declined the scene");
         }
         return true;
     }
 public:
+    bool retry_quality() noexcept {
+        if(!dlaa_||pending_||!host_) return false;
+        close();
+        dlaa_=false;qualityOnly_=true;
+        log("G8.2 | retrying with DLSS Quality on next scene");
+        return true;
+    }
+    bool dlaa() const noexcept {return dlaa_;}
     bool ready(unsigned w,unsigned h) noexcept {
         if(failed_||!enabled()||!extent(w,h)) return false;
         if(!host_) return launch(w,h);
@@ -164,14 +190,23 @@ public:
                 frame_->detail[sizeof(frame_->detail)-1]=0;log(frame_->detail);
                 if(!frame_->source_width || !frame_->source_height ||
                    frame_->source_width>width_ || frame_->source_height>height_) return fail("Invalid host extent");
+                if(dlaa_&&(frame_->source_width!=width_||frame_->source_height!=height_)) {
+                    started_=true;
+                    retry_quality();
+                    return false;
+                }
             }
             started_=true;pending_=false;reset_=true;
-            if(stalls_>=3u) return fail("Three late frames, retaining native output");
+            if(stalls_>=3u) {
+                if(retry_quality()) return false;
+                return fail("Three late frames, retaining native output");
+            }
         }
         if(width_!=w||height_!=h) {close();return launch(w,h);}
         if(WaitForSingleObject(host_,0)!=WAIT_TIMEOUT) return fail("Host exited");
         return true;
     }
+    unsigned generation() const noexcept {return generation_;}
     Frame* staging() noexcept { return started_&&!pending_&&valid()?frame_:nullptr; }
     void skip() noexcept {reset_=true;}
     bool resolve(const Camera& c,const std::uint32_t* color,const float* z,std::uint32_t* result) noexcept {
@@ -202,7 +237,9 @@ public:
 #if defined(FW_TRANSPORT_TEST)
         constexpr DWORD deadline=5000;
 #else
-        constexpr DWORD deadline=24;
+        // Only material uploads and the initial pipeline warmup get extra time.
+        const DWORD deadline=(frame_->compact>=stream::draws&&
+                              (!frames_||stream::Packet(*frame_).h->images))?120u:24u;
 #endif
         const DWORD rc=WaitForSingleObject(done_,deadline);
         if(rc!=WAIT_OBJECT_0) {
@@ -214,7 +251,9 @@ public:
         pending_=false;
         if(!reply(Reply::resolved)) return false;
         if(result!=output(frame_)) std::memcpy(result,output(frame_),n);
-        stalls_=0;reset_=false;
+        stalls_=0;
+        if(frame_->compact==stream::preload) {reset_=true;return true;}
+        reset_=false;
         ++frames_;
         if(report) {
             char wait[48]="unavailable";

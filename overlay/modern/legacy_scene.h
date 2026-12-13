@@ -51,13 +51,13 @@ inline History& history() noexcept { static History value; return value; }
 struct Continuity {
     unsigned count=0, rendered=0, reduced=0, physical=0, registered=0, at_end=0;
     unsigned camera=0, changed=0, overlay=0, host=0, backoff=0, target=0, transfer=0;
-    unsigned vertices=0, scale=0, idle=0, native=0;
+    unsigned vertices=0, scale=0, idle=0, native=0, full=0;
     void flush() noexcept {
         if (!count) return;
         char line[240]{};
         std::snprintf(line,sizeof line,
-            "DLSS window | scenes=%u ok=%u reduced=%u physical=%u root=%u end=%u no_camera=%u mixed=%u early_hud=%u host=%u backoff=%u target=%u transfer=%u early_vb=%u scale=%u native=%u",
-            count,rendered,reduced,physical,registered,at_end,camera,changed,overlay,host,backoff,target,transfer,vertices,scale,native);
+            "DLSS window | scenes=%u ok=%u reduced=%u physical=%u root=%u end=%u no_camera=%u mixed=%u early_hud=%u host=%u backoff=%u target=%u transfer=%u early_vb=%u scale=%u native=%u full=%u",
+            count,rendered,reduced,physical,registered,at_end,camera,changed,overlay,host,backoff,target,transfer,vertices,scale,native,full);
         client::log(line);
         *this={};
     }
@@ -71,7 +71,8 @@ struct Continuity {
         if (s.incompatible_scale) ++scale;
         if (s.resolved) {
             ++rendered;
-            if (s.low_width) ++reduced;
+            if (s.low_width==s.width && s.low_height==s.height) ++full;
+            else if (s.low_width) ++reduced;
             if (s.boundary==Boundary::physical_hud) ++physical;
             else if (s.boundary==Boundary::registered_hud) ++registered;
             else ++at_end;
@@ -94,7 +95,14 @@ struct Continuity {
 inline Continuity& continuity() noexcept { static Continuity value;return value; }
 void before_physical_hud(void* owner) noexcept;
 inline void try_reduce(Scene& s) noexcept;
+struct NextWorld {
+    void* owner=nullptr;
+    unsigned width=0,height=0,rest=0;
+};
+inline NextWorld& next_world() noexcept {static NextWorld value;return value;}
 inline void begin(void* owner) noexcept {
+    auto& r=capture::recorder();
+    r.release();
     auto& s = scene();
     if (s.owner) { continuity().record(s);skip();history()={}; }
     s = {};
@@ -102,9 +110,20 @@ inline void begin(void* owner) noexcept {
     static bool announced=false;
     if (s.owner && !announced) { client::log("D3D7 bridge ready, waiting for a mission");announced=true; }
     raster::begin(s.owner);
+    // Launch only after seeing a real mission camera. From the following
+    // BeginScene, collect even the batches that precede that callback.
+    auto& next=next_world();
+    if(!s.owner||!client::geometry()||next.owner!=s.owner) return;
+    if(next.rest) {--next.rest;return;}
+    if((client::adaptive()&&budget().native)||density::drawing_blocked(owner)||
+       (density::state().active&&density::state().frontend)||
+       field<unsigned>(owner,0x3ac)!=next.width||field<unsigned>(owner,0x3b0)!=next.height) return;
+    if(ready(next.width,next.height)) r.begin(owner);
 }
 inline void end() noexcept {
     auto& s = scene();
+    capture::recorder().replay(nullptr);
+    if(!s.world&&next_world().owner!=s.owner) next_world()={};
     raster::end();
     continuity().record(s);
     if (!s.resolved || s.mixed) { skip(); history()={}; }
@@ -114,7 +133,13 @@ inline void hud_draw(void* owner) noexcept {
     auto& s = scene();
     if (s.owner && owner == s.owner && !s.attempted) s.early_hud = true;
 }
-inline void clear(void* owner, unsigned flags=3u) noexcept {
+inline void before_clear(void* owner) noexcept {
+    auto& r=capture::recorder();
+    if(r.owner==owner&&!r.commands.empty()) r.replay("G8 native | mid-scene clear");
+}
+inline void clear(void* owner, unsigned flags=3u,unsigned color=0u) noexcept {
+    auto& r=capture::recorder();
+    if(r.owner==owner&&(flags&1u)) r.background=color;
     auto& s=scene();
     if (!s.owner || owner!=s.owner || s.attempted || !(flags&3u)) return;
     if (s.world) { s.mixed=true; return; }
@@ -143,7 +168,17 @@ inline void world(void* owner, const float* view) noexcept {
     s.z = field<Surface*>(owner,0x36c);
     s.width = field<unsigned>(owner,0x3ac);
     s.height = field<unsigned>(owner,0x3b0);
-    if (client::adaptive() && fw::modern::extent(s.width,s.height)) {
+    const bool geometry=client::geometry();
+    if(geometry&&fw::modern::extent(s.width,s.height)&&
+       static_cast<std::uint64_t>(s.width)*s.height<=density::maximum_target_pixels) {
+        auto& next=next_world();
+        if(next.owner!=owner||next.width!=s.width||next.height!=s.height) {
+            next={owner,s.width,s.height,0};
+            client::log("G8 D3D11 requested | waiting for geometry and x64 host");
+            ready(s.width,s.height);
+        }
+    }
+    if ((geometry||client::adaptive()) && fw::modern::extent(s.width,s.height)) {
         auto& b=budget();
         if (b.width!=s.width || b.height!=s.height) {
             b.select(s.width,s.height);
@@ -151,18 +186,25 @@ inline void world(void* owner, const float* view) noexcept {
             std::snprintf(size,sizeof(size),"Adaptive DLSS | output %ux%u | checking scene cost",s.width,s.height);
             client::log(size);
         }
-        if (b.native) { s.reason=Skip::native;return; }
-        // A world batch already queued at full density cannot be retroactively
-        // reduced. Keep its exact pixels instead of sampling down and back up.
-        density::Extent logical{};
-        s.early_vertices=raster::pass().early;
-        s.incompatible_scale=!s.early_vertices && (!field<void*>(owner,0x164) ||
-            !raster::logical_extent(owner,{static_cast<int>(s.width),static_cast<int>(s.height)},logical));
-        if (s.early_vertices||s.incompatible_scale) {
-            s.reason=Skip::native;
-            notice(s.early_vertices?"Native scene: world vertices already committed":
-                                    "Native scene: incompatible native or SceneHD transform");
-            return;
+        if (client::adaptive()&&b.native) { s.reason=Skip::native;return; }
+        if(geometry) {
+            auto& r=capture::recorder();
+            if(!r.active) {s.reason=next_world().rest?Skip::backoff:Skip::native;return;}
+            r.early=static_cast<unsigned>(r.vertices.size());
+            s.early_vertices=r.early!=0;
+        } else {
+            // A world batch already queued at full density cannot be retroactively
+            // reduced. Keep its exact pixels instead of sampling down and back up.
+            density::Extent logical{};
+            s.early_vertices=raster::pass().early;
+            s.incompatible_scale=!s.early_vertices && (!field<void*>(owner,0x164) ||
+                !raster::logical_extent(owner,{static_cast<int>(s.width),static_cast<int>(s.height)},logical));
+            if (s.early_vertices||s.incompatible_scale) {
+                s.reason=Skip::native;
+                notice(s.early_vertices?"Native scene: world vertices already committed":
+                                        "Native scene: incompatible native or SceneHD transform");
+                return;
+            }
         }
     }
     // Capture the mission projection before any overlay changes render state.
@@ -175,7 +217,7 @@ inline void world(void* owner, const float* view) noexcept {
     c.cx = density::pixel_coordinate(vp[2],scale.x);
     c.cy = density::pixel_coordinate(vp[3],scale.y);
     c.a = vp[20]; c.b = vp[21]; c.k = d3d::global<float>(0x100231c0);
-    try_reduce(s);
+    if(!geometry) try_reduce(s);
 }
 inline bool dimensions(const Scene& s) noexcept {
     return fw::modern::extent(s.width,s.height) &&
@@ -441,10 +483,31 @@ inline bool eligible(void* owner, Boundary boundary=Boundary::end_scene) noexcep
     auto& s=scene();
     if (!owner || s.owner!=owner || s.attempted) return false;
     if (boundary==Boundary::registered_hud) s.registered_hud=true;
-    if (!s.world) return false;
-    if (!dimensions(s)) { s.reason=Skip::target;return false; }
+    if (!s.world) {
+        capture::recorder().replay(nullptr);
+        return false;
+    }
+    if (!dimensions(s)) { capture::recorder().replay(nullptr);s.reason=Skip::target;return false; }
     s.attempted=true;
     s.boundary=boundary;
+    if(client::geometry()) {
+        auto& r=capture::recorder();
+        if(!r.active) return false;
+        density::Extent logical{};
+        const bool scale=field<void*>(owner,0x164)&&raster::logical_extent(owner,
+            {static_cast<int>(s.width),static_cast<int>(s.height)},logical);
+        if(!scale||s.early_hud||s.mixed||!legacy_camera(s.camera)||!bound(s)) {
+            s.incompatible_scale=!scale;
+            s.reason=!scale?Skip::native:s.early_hud?Skip::overlay:s.mixed?Skip::changed:
+                     !legacy_camera(s.camera)?Skip::camera:Skip::target;
+            r.replay(!scale?"G8 native | scale":s.early_hud?"G8 native | early HUD":
+                     s.mixed?"G8 native | mixed camera":!legacy_camera(s.camera)?
+                     "G8 native | camera":"G8 native | target");
+            return false;
+        }
+        s.reason=Skip::transfer;
+        return true;
+    }
     if (!s.low_width && s.reason==Skip::native) return false;
     s.reason=Skip::transfer;
     if (s.low_width) return true; // Always finish a reduced raster, including host failures.
@@ -457,12 +520,107 @@ inline bool eligible(void* owner, Boundary boundary=Boundary::end_scene) noexcep
     if (!bound(s)) { s.reason=Skip::target;notice("incomplete D3D7 target or viewport"); return false; }
     return true;
 }
+struct Measurement {
+    unsigned frames=0,warm=0;
+    long long total=0;
+    unsigned long long bytes=0,draws=0,vertices=0,early=0,reused=0;
+    void finish(const Scene& s,const capture::Recorder& r,long long us,unsigned size,bool changed) noexcept {
+        const auto& m=capture::materials();
+        total+=us;bytes+=size;draws+=r.commands.size();vertices+=r.vertices.size();early+=r.early;reused+=r.reused;
+        if(m.uploaded) ++warm;
+        ++frames;
+        if(!changed&&frames<240u) return;
+        char line[240]{};
+        std::snprintf(line,sizeof line,
+            "G8 D3D11 world | %s %ux%u -> %ux%u | native HUD | frames=%u draws=%llu vertices=%llu early=%llu avg_bytes=%llu uploads=%u avg_us=%lld vb_reuse=%llu",
+            client::link().dlaa()?"DLAA":"DLSS Quality",s.low_width,s.low_height,s.width,s.height,
+            frames,draws/frames,vertices/frames,early,bytes/frames,warm,total/frames,reused);
+        client::log(line);
+        *this={};
+    }
+};
+template<class Stop,class Start>
+inline void resolve_world(Scene& s,Stop stop,Start start) noexcept {
+    auto& r=capture::recorder();
+    auto* f=client::link().staging();
+    DDPIXELFORMAT pixel{};
+    if(!r.active||r.commands.empty()||!f||!bound(s)||!describe(s.color,s,pixel)||
+       format(pixel)==Color::invalid||s.mixed||s.early_hud||r.target!=s.color||r.dev!=s.device) {
+        r.replay("G8 native | changed or empty scene");s.reason=Skip::native;return;
+    }
+    const Color fmt=format(pixel);
+    const bool wide=fmt==Color::bgrx||fmt==Color::rgbx;
+    const bool direct=wide&&!(pixel.dwFlags&DDPF_ALPHAPIXELS);
+    auto& prev=history();
+    const bool changed=!prev.same(s);
+    if(changed) {skip();prev={s.owner,s.color,s.z,s.width,s.height,0,0};}
+    const auto jx=jitter(prev.phase,2),jy=jitter(prev.phase,3);
+    static const long long freq=[] {LARGE_INTEGER t{};return QueryPerformanceFrequency(&t)?t.QuadPart:0LL;}();
+    LARGE_INTEGER before{},after{};
+    QueryPerformanceCounter(&before);
+    if(stop(s.owner)!=1) {
+        r.replay("G8 native | EndScene failed");s.reason=Skip::transfer;return;
+    }
+    // No target or depth lock is held during rendering or IPC. The host can
+    // abandon a request without damaging this frame's native fallback.
+    const char* error=r.submit(*f,s.camera,jx,jy,direct&&fmt==Color::bgrx);
+    if(!error) {
+        Locked lock;
+        if(!lock.open(s.color,s,wide?4u:2u,direct?DDLOCK_WRITEONLY:0)) error="G8 native | output busy";
+        else {
+            const auto pitch=s.width*4u;
+            if(direct) {
+                if(lock.row(1)-lock.row(0)==static_cast<std::ptrdiff_t>(pitch))
+                    std::memcpy(lock.row(0),output(f),static_cast<std::size_t>(pitch)*s.height);
+                else for(unsigned y=0;y<s.height;++y) std::memcpy(lock.row(y),output(f)+y*s.width,pitch);
+            } else convert<true>(lock,s.width,s.height,fmt,output(f));
+            if(!lock.close()) error="G8 native | output unlock";
+        }
+    }
+    if(start(s.owner)!=1) {
+        r.release();notice("G8 scene restart failed");s.reason=Skip::transfer;return;
+    }
+    if(error) {
+        r.replay(error);s.reason=Skip::native;
+        if(client::link().staging()&&std::strcmp(error,"G8 native | warming material cache")!=0) {
+            auto& a=access_state();
+            a.failed();
+            if(a.cooldown) {next_world().rest=a.cooldown;a={};}
+        }
+        return;
+    }
+    QueryPerformanceCounter(&after);
+    const auto delta=after.QuadPart-before.QuadPart;
+    const auto us=delta>0&&freq>0&&delta<freq*60?delta*1000000LL/freq:0LL;
+    access_state()={};
+    s.low_width=f->source_width;s.low_height=f->source_height;
+    s.resolved=true;s.reason=Skip::none;
+    const bool expensive=client::adaptive()&&!capture::materials().uploaded&&budget().record(us);
+    const auto& header=*stream::Packet(*f).h;
+    const auto size=static_cast<unsigned>(sizeof(header)+header.images*sizeof(stream::Image)+
+        capture::materials().uploaded+header.commands*sizeof(stream::Draw)+
+        header.vertices*sizeof(stream::Vertex)+header.indices*sizeof(stream::I));
+    static Measurement samples;
+    samples.finish(s,r,us,size,changed||expensive);
+    ++prev.phase;
+    r.release();
+    // The mapping holds the packet header. Only close it after the last
+    // read and a successful full-size composite. Quality has its own budget.
+    if(expensive) {
+        if(client::link().retry_quality()) {
+            budget()={};budget().select(s.width,s.height);
+            history()={};
+        } else client::log("Adaptive DLSS | native next frame | G8 world exceeded 12 ms for 18/24 steady frames");
+    }
+}
+
 // Only interrupt the native device scene, never the outer SPPD lifecycle:
 // SPPD_BeginScene presents the previous frame and must not run twice.
 template<class Stop,class Start>
 inline void resolve_before_hud(Stop stop,Start start) noexcept {
     auto& s=scene();
     raster::end();
+    if(client::geometry()) {resolve_world(s,stop,start);return;}
     DDPIXELFORMAT color{},depth{};
     if (!bound(s) || !describe(s.color,s,color) || format(color)==Color::invalid) {
         s.reason=Skip::target;notice("Unsupported D3D7 color target or multisampling"); return;

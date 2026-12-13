@@ -1,5 +1,5 @@
 #pragma once
-#include "frame.h"
+#include "world_packet.h"
 #include <d3d11.h>
 #include <d3dcompiler.h>
 #include <wrl/client.h>
@@ -207,6 +207,7 @@ class Temporal {
         desc.Width=iw_;desc.Height=ih_;desc.Format=format;
         desc.MipLevels=1;desc.ArraySize=1;desc.SampleDesc.Count=1;
         desc.BindFlags=D3D11_BIND_UNORDERED_ACCESS|D3D11_BIND_SHADER_RESOURCE;
+        if(format==DXGI_FORMAT_R8G8B8A8_UNORM) desc.BindFlags|=D3D11_BIND_RENDER_TARGET;
         return SUCCEEDED(device_->CreateTexture2D(&desc,nullptr,out.texture.GetAddressOf()))&&
                SUCCEEDED(device_->CreateShaderResourceView(out.texture.Get(),nullptr,out.srv.GetAddressOf()))&&
                SUCCEEDED(device_->CreateUnorderedAccessView(out.texture.Get(),nullptr,out.uav.GetAddressOf()));
@@ -269,6 +270,9 @@ public:
         *this=std::move(next);
         return true;
     }
+    unsigned incoming() const noexcept {return slot_^1u;}
+    ID3D11Texture2D* render_color() const noexcept {return frames_[incoming()].rgb.texture.Get();}
+    ID3D11Texture2D* render_z() const noexcept {return frames_[incoming()].z.texture.Get();}
     // Compact frames already contain jittered RGBA8 and normalized R32 depth.
     // Upload them to the inactive history pair, preserving the previous frame
     // for reprojection. Never bind a texture for reading and writing together.
@@ -276,12 +280,12 @@ public:
                  float jitterX,float jitterY,bool reset) {
         using namespace temporal_detail;
         const auto& current=frame.camera;
-        const bool compact=frame.compact==1u;
+        const bool compact=frame.compact!=0u;
         const bool useHistory=valid_&&!reset&&!cut(previous_,current);
         valid_=false;
         if(!cs_||!rigid(current)||!std::isfinite(jitterX)||!std::isfinite(jitterY)||
            std::abs(jitterX)>.5f||std::abs(jitterY)>.5f||
-           frame.width!=width_||frame.height!=height_||frame.compact>1u||
+           frame.width!=width_||frame.height!=height_||frame.compact>stream::draws||
            frame.source_width!=iw_||frame.source_height!=ih_) return false;
         if(!compact&&(!source(0,fullColor,DXGI_FORMAT_R8G8B8A8_UNORM)||
                       !source(1,fullDepth,DXGI_FORMAT_R32_FLOAT))) return false;
@@ -296,8 +300,10 @@ public:
         const auto& last=frames_[slot_];
         auto& next=frames_[slot_^1u];
         const UINT pitch=(compact?iw_:width_)*4u;
-        ctx->UpdateSubresource(compact?next.rgb.texture.Get():fullColor,0,nullptr,rgb(&frame),pitch,0);
-        ctx->UpdateSubresource(compact?next.z.texture.Get():fullDepth,0,nullptr,depth_data(&frame),pitch,0);
+        if(frame.compact!=stream::draws) {
+            ctx->UpdateSubresource(compact?next.rgb.texture.Get():fullColor,0,nullptr,rgb(&frame),pitch,0);
+            ctx->UpdateSubresource(compact?next.z.texture.Get():fullDepth,0,nullptr,depth_data(&frame),pitch,0);
+        }
         ctx->UpdateSubresource(constants_.Get(),0,nullptr,&cb,0,0);
         ID3D11ShaderResourceView* read[]={
             compact?next.rgb.srv.Get():sources_[0].Get(),compact?next.z.srv.Get():sources_[1].Get(),
@@ -325,6 +331,8 @@ public:
         return true;
     }
     ID3D11Texture2D* color() const noexcept {return valid_?frames_[slot_].rgb.texture.Get():nullptr;}
+    ID3D11ShaderResourceView* depth_view() const noexcept {return valid_?frames_[slot_].z.srv.Get():nullptr;}
+    ID3D11ShaderResourceView* motion_view() const noexcept {return valid_?motion_.srv.Get():nullptr;}
     ID3D11Texture2D* depth() const noexcept {return valid_?frames_[slot_].z.texture.Get():nullptr;}
     ID3D11Texture2D* motion() const noexcept {return valid_?motion_.texture.Get():nullptr;}
 };

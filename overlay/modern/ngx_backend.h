@@ -17,7 +17,8 @@ public:
     Ngx(const Ngx&) = delete;
     Ngx& operator=(const Ngx&) = delete;
 
-    bool initialize(ID3D11Device*, ID3D11DeviceContext*, unsigned outputWidth, unsigned outputHeight);
+    bool initialize(ID3D11Device*, ID3D11DeviceContext*, unsigned outputWidth, unsigned outputHeight,
+                    bool dlaa=false);
     unsigned input_width() const;
     unsigned input_height() const;
 

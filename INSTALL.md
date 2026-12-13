@@ -1,11 +1,21 @@
 # Install Federation War
 
-Use **FW Updater 3.1.4** for G7.6. Replace an older updater manually.
-Choose **OPEN LOCAL ZIP** to verify a downloaded `Federation-War-v0.1.10.zip`
+Use **FW Updater 3.2.0** for G8.2. Replace an older updater manually.
+Choose **OPEN LOCAL ZIP** to verify a downloaded `Federation-War-v0.1.11.zip`
 before installation. The public release list only displays published versions.
-The core works without the optional x64 renderer. If a separate renderer is
-already installed, set `DLSS=0` under `[Renderer]` in `FederationWar/visuals.ini`
-and restart to disable that stage.
+The game package includes the x64 D3D11 renderer and NVIDIA DLSS / NGX components for compatible NVIDIA systems. Review the [NVIDIA RTX SDKs license](https://github.com/NVIDIA/DLSS/blob/9981c6350dc58c0ce21f024fd65e31e851c31689/LICENSE.txt) before installing. The enclosed NVIDIA components are subject to those terms and may only be used with this application. See `FederationWar/Renderer/NOTICE.txt` for credits.
+
+The renderer starts with the game on x64 Windows. At 2560×1440 the default
+is DLAA on a supported RTX GPU. Look in `FederationWar/renderer.log` after
+starting a mission for `G8 D3D11 world | DLAA 2560x1440 -> 2560x1440`.
+A sustained performance limit or an unsupported mode can switch to DLSS
+Quality or the original rendering path. Earlier releases did not install
+the matching host. To go back to those versions, use **ROLLBACK** first.
+
+The updater preserves existing `FederationWar/visuals.ini` settings.
+Under [Renderer], DLAA=2 selects automatic mode, DLAA=1 requests full
+resolution at any size and DLAA=0 requests Quality. DLSS=0 disables the
+host. WorldD3D11=0 keeps the older rendering path. Restart after changes.
 
 ## Requirements
 
@@ -22,17 +32,17 @@ established by this release. The mod does not supply the retail executable,
 
 ## Recommended: public updater
 
-1. Download `FW-Updater.exe` 3.1.4 from the
+1. Download `FW-Updater.exe` 3.2.0 from the
    [latest stable release](https://github.com/Dottorpelli/federation-war/releases/latest),
    replacing your older public updater executable.
 2. Use **BROWSE** to select your existing re-stta game installation.
-3. Use **REFRESH LIST** and choose **v0.1.10 — Operation Steady View**. Its runtime
-   revision is **f523bc0**.
+3. Use **REFRESH LIST** and choose **v0.1.11 — Operation Clear Horizon**. Its runtime
+   revision is **d77eefc**.
 4. Use **VERIFY SELECTED** to download and validate that exact package.
 5. Close the game and launcher, review the changes and use **INSTALL SELECTED**.
    The updater backs up changed files and snapshots current campaign saves.
 6. Choose **START RE-STTA**, select your resolution and UI scale, then press
-   **Play**. Look for **Federation War G7.6 #137** in the main menu.
+   **Play**. Look for **Federation War G8.2 #141** in the main menu.
 
 On a standard installation this opens the installed re-stta settings window.
 If the button still reads **LAUNCH STTA**, replace the old updater and check
@@ -98,12 +108,12 @@ Useful settings, applied after restarting the game:
 
 ## Manual installation
 
-1. Download `Federation-War-v0.1.10.zip` and `SHA256SUMS.txt` from the same release
+1. Download `Federation-War-v0.1.11.zip` and `SHA256SUMS.txt` from the same release
    page. Compare the package's SHA-256 with its entry in that checksum file.
    Windows PowerShell can calculate it with:
 
    ```powershell
-   Get-FileHash .\Federation-War-v0.1.10.zip -Algorithm SHA256
+   Get-FileHash .\Federation-War-v0.1.11.zip -Algorithm SHA256
    ```
 
 2. Back up the existing `stta-re.dll`, `D3D.dll`, `FederationWar` folder and
@@ -116,7 +126,7 @@ Useful settings, applied after restarting the game:
    does not implement these preservation rules for you.
 5. Launch through the existing re-stta launcher.
 
-Use the matched pair of DLLs from one package. The ZIP is a cumulative update,
+Keep both DLLs and the entire FederationWar/Renderer folder together. The ZIP is a cumulative update,
 so earlier Federation War releases do not need to be installed in sequence.
 
 ## Saves and rollback

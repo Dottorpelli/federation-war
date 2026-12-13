@@ -4,11 +4,11 @@
 | --- | --- |
 | Public baseline | [re-stta 0.3.1](https://github.com/maluramichael/re-stta/tree/86b09fb9666b5cdabc0cf05d503260a80d25c5e6) by Michael Malura |
 | Fullscreen pointer adaptation | [re-stta upstream change](https://github.com/maluramichael/re-stta/commit/c1192257c1a46a6ca3a60e8fe2dec9a15a73c3a5) |
-| Cumulative revision | `f523bc0121303c6ccb3ce4c0d1f6ee855a580d62` · build 137 |
-| Optional host | `overlay/modern/` includes the host, Win32 interface, CMake files and local test notice |
-| Updater | English 3.1.4, anonymous public Releases only |
+| Cumulative revision | `d77eefcbd8abf35d0299f5dbc9b9ea762dcef2c5` · build 141 |
+| Default renderer | `overlay/modern/` includes the host, Win32 interface, CMake files and component credits |
+| Updater | English 3.2.0, anonymous public Releases only |
 
-`source-inputs.json` identifies the overlay and optional host by SHA-256,
+`source-inputs.json` identifies the overlay and renderer by SHA-256,
 size and Git blob ID. `distribution-inputs.json` inventories the public
 updater, notices, documentation, tooling and manual validation workflow.
 `release.json` identifies the accepted game archive and symbols, and

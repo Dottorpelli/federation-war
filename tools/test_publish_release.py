@@ -469,7 +469,7 @@ class ReleaseDirectoryTests(unittest.TestCase):
             release.verify_directory(fixture.assets)
 
     @unittest.skipUnless(os.environ.get("FW_PUBLIC_PACKAGE"), "FW_PUBLIC_PACKAGE not supplied")
-    def test_actual_g76_package_matches_reviewed_source(self):
+    def test_actual_g82_package_matches_reviewed_source(self):
         for candidate in ("overlay/modern/unknown.cpp", "overlay/modern/nvsdk_ngx.h",
                           "overlay/shadow-lab/test_shadow_gpu.cpp", "overlay/modern/nvngx_dlss.dll"):
             self.assertFalse(release.reviewed_source_path(candidate, True))
@@ -479,15 +479,19 @@ class ReleaseDirectoryTests(unittest.TestCase):
         descriptor = release.strict_json((root / "fw-stable.json").read_bytes(), "candidate descriptor")
         metadata = release.strict_json((root / "release.json").read_bytes(), "candidate metadata")
         manifest, files = release.verify_runtime(Path(os.environ["FW_PUBLIC_PACKAGE"]).read_bytes(), descriptor)
-        self.assertEqual(len(manifest["files"]), 185)
-        self.assertEqual(descriptor["version"], "v0.1.10")
-        self.assertEqual(metadata["updater_validation"]["version"], "3.1.4")
-        self.assertEqual(metadata["optional_host_distributed_as"], "source only")
-        self.assertFalse(any(name.lower().endswith(".exe") or name.lower().startswith("federationwar/renderer/") for name in files))
-        self.assertEqual({name for name in files if name.lower().endswith(".dll")}, {"stta-re.dll", "D3D.dll"})
+        self.assertEqual(len(manifest["files"]), 189)
+        self.assertEqual(descriptor["version"], "v0.1.11")
+        self.assertEqual(metadata["updater_validation"]["version"], "3.2.0")
+        self.assertTrue(metadata["renderer_default"])
+        self.assertEqual({n for n in files if n.lower().endswith(".exe")}, {"FederationWar/Renderer/FW-Renderer.exe"})
+        self.assertEqual({n for n in files if n.lower().endswith(".dll")}, {"stta-re.dll", "D3D.dll", "FederationWar/Renderer/nvngx_dlss.dll"})
+        self.assertEqual({n:release.digest(b) for n,b in files.items() if n.startswith("FederationWar/Renderer/")}, release.G82_RENDERER)
+        self.assertIn(b"world=G8.2", files["FederationWar/Renderer/FW-Renderer.exe"])
+        self.assertIn("--scene-dlaa".encode("utf-16le"), files["D3D.dll"])
+        self.assertIn(b"DLAA=2", files["FederationWar/visuals.ini"])
         self.assertEqual(files["SHA256.txt"].decode("ascii").splitlines(),
                          [release.digest(files[name]) + "  " + name for name in ("stta-re.dll", "D3D.dll")])
-        label = "Federation War G7.6  #" + str(metadata["accepted_windows_build"])
+        label = "Federation War G8.2  #" + str(metadata["accepted_windows_build"])
         self.assertIn(label.encode("ascii"), files["stta-re.dll"])
         self.assertIn("StableDisplay".encode("utf-16le"), files["D3D.dll"])
         self.assertIn(b"Display | %s %s | launcher=", files["D3D.dll"])
@@ -498,7 +502,7 @@ class ReleaseDirectoryTests(unittest.TestCase):
         for file in ("frame.h", "scene_pixels.h", "renderer.cpp", "ngx.cmake", "NOTICE.txt"):
             path = "overlay/modern/" + file
             self.assertTrue(release.reviewed_source_path(path, True) and (root / path).is_file())
-        self.assertEqual(len(files), 186)
+        self.assertEqual(len(files), 190)
         self.assertEqual(manifest["commit"], metadata["runtime_commit"])
         self.assertEqual({e["path"] for e in manifest["files"] if e["mode"] == "preserve"},
                          {f"FederationWar/{name}.ini" for name in ("medals","ui","enemies","visuals")})
