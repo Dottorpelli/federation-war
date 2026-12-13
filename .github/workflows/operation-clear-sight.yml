@@ -34,126 +34,6 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
-      - name: Stage the reviewed v0.1.9 assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          @'
-          import base64, json, os, hashlib, subprocess, zipfile, io, time
-          from pathlib import Path
-          from concurrent.futures import ThreadPoolExecutor
-          refs = '''
-          12cff42bae55efa1b06c286e551dad768702f20c
-          867144a16e161c81ffe3455671317ecbd7ad9e66
-          9c3789cad412ad2383c9c279d034039afee4683d
-          9d829e092a9486207bcfd1e97ad834dfd32f2404
-          ec69ea7446e86a02d09ae6e5b52555e55e9d5362
-          30036b981e7b597b6167029a2dfc33cb00b9bbe7
-          1993cc2fdaaffcb42027789cc99f9bff05cef9c6
-          6c131dcc5cf37c04638ee191461c52b2768a25e6
-          15cc854c157ade96d6eb4a362f31f53edc7137e7
-          fe50c6c1296a5559faa2364c57f6ce63fb110a55
-          2048a7bf2d9e9af112decc8ae449705815efeb1d
-          aa16f6bff0500dd617cc89921c8a118d4107fa77
-          d01c10b554c3b814427d206d406ca4145610dd25
-          bc7b068e0bc8abe5d160ae9960084da020fb4eb4
-          785839faea48f70cccd183a7b0acbf0c61ebda34
-          d5841891035eb0717ffe92934c8a4dfe76b0be0c
-          8fa8b531a0147cab0a3381cd4fbbde701462a376
-          25caccc0ff50b1408ccb5cf05c029925dfdddae4
-          3ae9266b4fcb706168552649429db1e97be53f12
-          526bbf0fce45c8745fa50f8f5a30a1d18b0f65e1
-          877a05e05fec2003eee8862e0c40db176ba44e2b
-          69e128a45774cc6ecc0b5984e75535199302dd82
-          bdac4508f12358874962ef03eef586322049edc4
-          4320fdfa3f33d7864934f57f47bf24b2f2c4d64a
-          c81bea036634105d13fc01b9b7aa91319ed3c861
-          d35359cf764f5d8fe1f1ed449c0ede2c9a57aa8b
-          7a99126633deb3604c3a264b92cccd5c97d55504
-          9ee3b4729dc31de8a3aeff02ef320dda58161120
-          5e5df099891ac2eda67ec12b4b52757132bebd25
-          98278ad235ac616311d8fb64773b53fbce65e772
-          96435807c175db28385426bdd7f8d0d8529633aa
-          55d44e23535c7416b9256f6d73542f8a33100041
-          420c8a7d88a1ffa3e0dcf832c6ea26d303745ae0
-          d2c6df7c00a39ca61c1a3c8029f49e744c154bd2
-          325f71427844b1fdcf4c6d9d0ab89795c55aa9a0
-          33f6f9185b39121b902518669a9c33ac60e7a4dc
-          20d3fe7a2c4ef02f48d5b36f32d531b8636dc081
-          546f1ff7c141d8cc6c51bedc43710ebb3ec901de
-          d4176e241806ec47fb9a272982cb07789a13f7a1
-          c5d83527810475cc023198fb5d6f3f396e8cda63
-          936a3493d802193cabe6ac8d3f832df56e4f3e76
-          46df6c5a1cd9711b7ce91701029947caf6b25b8b
-          717428dec1e3c691f2d1223202e4dbd0fd7a8b90
-          590e8ab1044500f107ae697acb670f01b4491bf2
-          5646c3f7453f8bd98e983f57bd2fea7e9b0f710c
-          92013a7eb96f78ca562bf2ca4730bbb7b6ce1188
-          3cc039a0f810b97218dddedb1b701b20d83e6266
-          204539b5e90c20bace87bec5b26251f4e81cbaa8
-          45073fa2627aa08fabf34244d06207df1e0ed4e5
-          e30849b0e518929bf98fce20cf8ba82405796518
-          ed3c58ef1edefcfe5f241339e02950ca06ba89b9
-          aa4dc63690c6927b83c4c55b4bd1a77c76b124f9
-          acb42bdde560d21808b5949a141869ababdd6941
-          2dad871fed61dc38293064098e5fccb325c0678b
-          7a1d35532e88b04143a70c9c706249d837979c24
-          b3db81bd4e37d2087c8c34987e02335d4a5b09c5
-          0be895584f5bc4ee1b9d44efde14f901d2a7d061
-          af2dbe723723bd419865158a94d61f1f46b63186
-          4bc9d277968f2e803ce40e9d1d301c694fb95d66
-          cbfb8ddcc41b1f0be9f995fa2613c91d1eb89904
-          898cc8de0a57e9104258387d97d45111e31f04c6
-          f4da91331552ad5d7a41477b88a1e36e08e39790
-          354bb404ad6f688846d3ba254b28d5667da1662d
-          c4622da97c3d9c9a0f28f8ef2163ea57722efc61
-          20c951d3b3cc65e62c63b2bea072d231c1ce406b
-          80f08c18524e446fc8920717789f9bbb8ea8c1e6
-          72ae38ca923a7e8a120f842cd9a4f19e4eaf4f6b
-          0ab3c07ec062b7d30c9432628a5c7a927a86e1de
-          603005163b84fa80655437212f7f2829d7ae7159
-          31a5ebbec60ecc8341c25c882398d7f09a583f5c
-          f165f00df83859bfb9eccd77fdc8ce718709606b
-          91956a45b8dd68fb0f722ff2fea362fd230efa16
-          1261613eed20e8a7d525a2bfb6d5c67ddfa7a11c
-          e4c4275909459a48104eef360ccafb8c736bd946
-          e319ace1282e13c7de989c766faa4e70754288a3
-          c61233be20952c8b974d5c429d5f31bcda254de0
-          0101439e41349846dbf9ec11b29b5ebe6ab7a848
-          39edc853d69c2f765cf4dcf44394da6ce007482f
-          76a137abf9b7fac5d5f96110d172925039d14c5e
-          fc16dace3af01e10d604beb836d253b550e1865f
-          831c25c66157af5fa7ccd84ebf798abdf6302823
-          e8f612f1197e1774a6d9d127aec96c6931aba3fc
-          30c5d5af2be7a4c3671aeb23e24bfd9a3e2dd095
-          f296a0b680635076de42c1e50370907e1ffa429d
-          741f2b799362b3558b955a216f838092524a4fee
-          ee06c626afcae46657b2c47597532819cf01fb05
-          7a21f1ff8e71ed87c51490ae559abc2e26740d77
-          f91ffa1e77aba6567166d7dd8bd7b53b41b4a8c4
-          a26f733f097a333d24a661d98cdec2c03c7a50c5
-          de6e955d70a4bd3fefab7d71834705d11a86d010
-          f4208d04e4e2c9153092ae350731844ab0e799c2
-          '''.split()
-          def fetch(sha):
-              for attempt in range(4):
-                  try:
-                      blob=json.loads(subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/git/blobs/'+sha]))
-                      if blob['sha']!=sha: raise ValueError(sha)
-                      return base64.b64decode(blob['content'])
-                  except Exception:
-                      if attempt==3: raise
-                      time.sleep(2**attempt)
-          with ThreadPoolExecutor(4) as pool:
-              data=b''.join(pool.map(fetch,refs))
-          if hashlib.sha256(data).hexdigest()!='c22c1103979ba2e1d6f2dd49dabaa0da8516faffa63841ed26344d4f4a2c3576': raise SystemExit('Incorrect release bundle digest')
-          with zipfile.ZipFile(io.BytesIO(data)) as z:
-              z.extractall(Path(os.environ['RUNNER_TEMP'])/'approved')
-          '@ | python -
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tools/publish_release.py stage "$env:RUNNER_TEMP/approved" --repository $env:GITHUB_REPOSITORY --target-commit 18851946981d0c848dc59f069877def2ea7e8ba2 --source-root . --notes RELEASE_NOTES.md
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Fetch and verify the draft assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -179,6 +59,10 @@ jobs:
         run: |
           python -m pip install Pillow==11.3.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Recognize Windows CRLF in generated CMake lines while checking trailing spaces.
+          $env:GIT_CONFIG_COUNT = '1'
+          $env:GIT_CONFIG_KEY_0 = 'core.whitespace'
+          $env:GIT_CONFIG_VALUE_0 = 'cr-at-eol'
           python tools/build_runtime.py --work build-release-validation 2>&1 | Tee-Object -FilePath native-windows-tests.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Verify the optional D3D11 host and Win32 transport without the NVIDIA SDK
