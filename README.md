@@ -5,6 +5,12 @@ Lead up to four squads and follow each trooper from their first deployment to co
 Specialist roles, equipment research and individual awards carry across missions.
 You need your own game data and a working Windows installation of re-stta.
 
+## Field Guide
+
+[**Federation War Field Dossier (English PDF)**](docs/Federation_War_Field_Dossier_EN_v0.1.14.pdf) · v0.1.14, build #164
+
+See what changed from the original *Terran Ascendancy*, with a guide to campaign and combat systems and an illustrated catalogue of medals, service ribbons, qualifications, and rank bonuses.
+
 ## Changes since v0.1.13
 
 - **Operation Hell Razor** has smaller waves. Alerted nests now aim for 64 insects each, down from 76. The reinforcement limit for this mission drops from 602 to 480. Nearby nests send their first reinforcements in smaller groups.
